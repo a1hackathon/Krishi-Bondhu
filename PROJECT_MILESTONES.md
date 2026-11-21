@@ -72,7 +72,7 @@ Establish the server-side identity and authorization base before building role s
 
 ### M3 — Authenticated shell, profile, and location
 
-**Status: In progress** · Depends on M2
+**Status: Complete** · Depends on M2 · Browser acceptance passed 2026-11-21 (desktop and mobile)
 
 - Replace the current public location-picker landing page with session-aware routing to login or the correct role workspace.
 - Build shared top/profile navigation, responsive section navigation, logout, and role-aware page shells.
@@ -194,7 +194,9 @@ Establish the server-side identity and authorization base before building role s
 - Verification: `tsc --noEmit` and `pnpm lint` pass; `pnpm test` passes 18 (3 live DB skipped); `pnpm test:e2e` passes 14 standard checks (6 live-auth skipped).
 - Deployed migration `20261120130000_user_location_profile` to the Neon database with `prisma migrate deploy` using the unpooled owner URL (migration-only); `migrate status` now reports the schema up to date (7 migrations).
 - **Officer verification (added ahead of M8 at user request):** migration `20261120140000_officer_verification` adds `app_current_admin_id()` plus `admin_list_pending_officers()` and `admin_verify_officer(uuid)`. Both list/approve functions re-check an active, undisabled Admin in the database; `app_runtime` gets EXECUTE on those two only, and `PUBLIC` gets none on the helper. Approval sets `ACTIVE` and `officerVerifiedAt`. Admin "officers" tab lists pending Officers with a Verify button. Rolled-back check passed: Farmer sees none and cannot verify; Admin lists and verifies; a second verify is a no-op. Applied to Neon. Browser run still pending.
-- **M3 remains In progress.** Not yet verified: no signed-in browser run covers the workspace shell, logout, profile name/location save, or mobile navigation. Next: deploy the migration (needs approval), run an authenticated Farmer flow for session routing, logout, and location save, check mobile and desktop navigation, then mark M3 complete.
+- **M3 complete.** Live browser run (`RUN_AUTH_DB_INTEGRATION=1`, production build, Neon via `DATABASE_IP_OVERRIDE` resolved at run time): Farmer signup lands in the workspace, reload keeps the session, bottom/side navigation switches sections, profile name save and location save (Division→District→Upazila→Area) persist, and logout returns to sign-in and the workspace is no longer served. Passed on desktop and mobile. New spec: `e2e/workspace.integration.spec.ts`.
+- **M3 limits:** the optional list filters in `app_flow.txt` belong to Admin/Officer list screens that are still placeholders, so they are not testable yet and move with those screens. The Admin and Officer demo signup cases in `e2e/auth-flow.integration.spec.ts` fail on a local production build because demo codes are off outside local/Preview; they were passing on Preview earlier. Re-run them against Preview before the next release.
+- Local runs against Neon can time out (`ETIMEDOUT`) on restricted networks; the fix is `DATABASE_IP_OVERRIDE` with a resolved IPv4, not committed.
 
 ### 2026-11-20 — M2 resumed; reset-token policy fixed, browser path remains
 
