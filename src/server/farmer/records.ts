@@ -1,0 +1,134 @@
+import "server-only";
+
+import { withAuthRlsContext } from "@/server/auth/rls";
+import type { LandUnit } from "./calculations";
+
+export type FarmTaskItem = { id: string; title: string; dueDate: string | null; isCompleted: boolean };
+export type CashRecord = { id: string; title: string; category: string | null; amountTaka: number; recordDate: string; note: string | null };
+export type PlotItem = { id: string; label: string; amount: number; unit: LandUnit };
+export type CropPlanItem = { id: string; cropName: string; startDate: string; totalDays: number };
+
+export type TaskInput = { title: string; dueDate: string | null };
+export type CostInput = { title: string; category: string; amountTaka: number; recordDate: string; note: string | null };
+export type IncomeInput = { title: string; amountTaka: number; recordDate: string; note: string | null };
+export type PlotInput = { label: string; amount: number; unit: LandUnit };
+export type CropPlanInput = { cropName: string; startDate: string; totalDays: number };
+
+const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
+const toDate = (isoDate: string) => new Date(`${isoDate}T00:00:00.000Z`);
+
+export async function listFarmTasks(userId: string): Promise<FarmTaskItem[]> {
+  const rows = await withAuthRlsContext({ userId }, (tx) => tx.farmTask.findMany({
+    orderBy: [{ isCompleted: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
+    take: 100,
+  }));
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    dueDate: row.dueDate ? dateOnly(row.dueDate) : null,
+    isCompleted: row.isCompleted,
+  }));
+}
+
+export async function createFarmTask(userId: string, input: TaskInput): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.farmTask.create({
+    data: { userId, title: input.title, dueDate: input.dueDate ? toDate(input.dueDate) : null },
+  }));
+}
+
+export async function setFarmTaskCompleted(userId: string, taskId: string, completed: boolean): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const result = await tx.farmTask.updateMany({
+      where: { id: taskId, userId },
+      data: { isCompleted: completed, completedAt: completed ? new Date() : null, updatedAt: new Date() },
+    });
+    return result.count === 1;
+  });
+}
+
+export async function listCashflow(userId: string): Promise<{ costs: CashRecord[]; incomes: CashRecord[] }> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const [costs, incomes] = await Promise.all([
+      tx.costRecord.findMany({ orderBy: [{ recordDate: "desc" }, { createdAt: "desc" }], take: 200 }),
+      tx.incomeRecord.findMany({ orderBy: [{ recordDate: "desc" }, { createdAt: "desc" }], take: 200 }),
+    ]);
+    return {
+      costs: costs.map((row) => ({ id: row.id, title: row.title, category: row.category, amountTaka: row.amountTaka, recordDate: dateOnly(row.recordDate), note: row.note })),
+      incomes: incomes.map((row) => ({ id: row.id, title: row.title, category: null, amountTaka: row.amountTaka, recordDate: dateOnly(row.recordDate), note: row.note })),
+    };
+  });
+}
+
+export async function createCostRecord(userId: string, input: CostInput): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.costRecord.create({
+    data: { userId, title: input.title, category: input.category, amountTaka: input.amountTaka, recordDate: toDate(input.recordDate), note: input.note },
+  }));
+}
+
+export async function createIncomeRecord(userId: string, input: IncomeInput): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.incomeRecord.create({
+    data: { userId, title: input.title, amountTaka: input.amountTaka, recordDate: toDate(input.recordDate), note: input.note },
+  }));
+}
+
+export async function updateCostRecord(userId: string, recordId: string, input: CostInput): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const result = await tx.costRecord.updateMany({
+      where: { id: recordId, userId },
+      data: { title: input.title, category: input.category, amountTaka: input.amountTaka, recordDate: toDate(input.recordDate), note: input.note },
+    });
+    return result.count === 1;
+  });
+}
+
+export async function updateIncomeRecord(userId: string, recordId: string, input: IncomeInput): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const result = await tx.incomeRecord.updateMany({
+      where: { id: recordId, userId },
+      data: { title: input.title, amountTaka: input.amountTaka, recordDate: toDate(input.recordDate), note: input.note },
+    });
+    return result.count === 1;
+  });
+}
+
+export async function listPlots(userId: string): Promise<PlotItem[]> {
+  const rows = await withAuthRlsContext({ userId }, (tx) => tx.cultivatedPlot.findMany({ orderBy: { createdAt: "asc" }, take: 200 }));
+  return rows.map((row) => ({ id: row.id, label: row.label, amount: Number(row.amount), unit: row.unit as LandUnit }));
+}
+
+export async function createPlot(userId: string, input: PlotInput): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.cultivatedPlot.create({
+    data: { userId, label: input.label, amount: input.amount, unit: input.unit },
+  }));
+}
+
+export async function updatePlot(userId: string, plotId: string, input: PlotInput): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const result = await tx.cultivatedPlot.updateMany({
+      where: { id: plotId, userId },
+      data: { label: input.label, amount: input.amount, unit: input.unit },
+    });
+    return result.count === 1;
+  });
+}
+
+export async function listCropPlans(userId: string): Promise<CropPlanItem[]> {
+  const rows = await withAuthRlsContext({ userId }, (tx) => tx.cropPlan.findMany({ orderBy: { startDate: "desc" }, take: 200 }));
+  return rows.map((row) => ({ id: row.id, cropName: row.cropName, startDate: dateOnly(row.startDate), totalDays: row.totalDays }));
+}
+
+export async function createCropPlan(userId: string, input: CropPlanInput): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.cropPlan.create({
+    data: { userId, cropName: input.cropName, startDate: toDate(input.startDate), totalDays: input.totalDays },
+  }));
+}
+
+export async function updateCropPlan(userId: string, planId: string, input: CropPlanInput): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const result = await tx.cropPlan.updateMany({
+      where: { id: planId, userId },
+      data: { cropName: input.cropName, startDate: toDate(input.startDate), totalDays: input.totalDays },
+    });
+    return result.count === 1;
+  });
+}

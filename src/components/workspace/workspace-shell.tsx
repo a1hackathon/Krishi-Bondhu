@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { CalendarDays, CheckCircle2, CircleHelp, ClipboardList, House, Leaf, LogOut, MapPin, MessageCircle, MessagesSquare, Pencil, ShieldCheck, Sprout, Users, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
+import { FarmerHome } from "@/components/farmer/farmer-home";
+import { FarmerSuggestions } from "@/components/farmer/farmer-suggestions";
+import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocationPicker, type LocationSelection } from "@/components/location-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -323,7 +326,17 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">{homeDescription}</p>
                 {!profile.location && <Button type="button" variant="outline" className="mt-6" onClick={() => setProfileOpen(true)}><MapPin aria-hidden="true" />{t("setLocation")}</Button>}
               </section>
-            ) : (
+            ) : null}
+            {current.id === "home" && role === "FARMER" && (
+              <div className="mt-6"><FarmerHome locationName={profile.location ? localizedLocation : null} /></div>
+            )}
+            {current.id === "suggestions" && role === "FARMER" && (
+              <FarmerSuggestions />
+            )}
+            {current.id === "assistant" && role === "FARMER" && (
+              <KrishiAiAssistant />
+            )}
+            {current.id !== "home" && !(role === "FARMER" && (current.id === "suggestions" || current.id === "assistant")) && (
               <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-9">
                 <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-muted text-primary"><current.icon aria-hidden="true" className="size-6" /></div>
                 <h2 className="text-2xl font-semibold tracking-tight">{t(current.title)}</h2>

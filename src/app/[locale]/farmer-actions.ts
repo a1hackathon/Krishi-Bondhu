@@ -1,0 +1,355 @@
+"use server";
+
+import { headers } from "next/headers";
+import { z } from "zod";
+import { isSameOriginAction } from "@/server/auth/csrf";
+import { getCurrentUser } from "@/server/auth/service";
+import { logger } from "@/server/logger";
+import { currentCropStage, daysPassed, netProfit, sumAmounts, totalLandDecimals, type CropStage } from "@/server/farmer/calculations";
+import {
+  createCostRecord, createCropPlan, createFarmTask, createIncomeRecord, createPlot, listCashflow, listCropPlans,
+  listFarmTasks, listPlots, setFarmTaskCompleted, updateCostRecord, updateCropPlan, updateIncomeRecord, updatePlot,
+  type CashRecord, type CropPlanItem, type FarmTaskItem, type PlotItem,
+} from "@/server/farmer/records";
+import { listFarmerSuggestions, refreshFarmerSuggestions, type SuggestionItem } from "@/server/farmer/suggestions";
+import {
+  deleteFarmerConversation, getFarmerConversation, listFarmerConversations, sendFarmerMessage,
+  type ConversationDetail, type ConversationSummary, type ChatMessageItem,
+} from "@/server/farmer/ai-assistant";
+
+export type FarmActionState = { ok: boolean; message: string };
+export type SectionResult<T> = { ok: true; data: T } | { ok: false };
+
+const messages = {
+  en: {
+    origin: "This request could not be verified. Refresh and try again.",
+    session: "Your session has ended. Sign in again.",
+    farmerOnly: "Only Farmer accounts can use these records.",
+    invalid: "Check the highlighted fields and try again.",
+    saved: "Saved.",
+    taskNotFound: "This task could not be found.",
+    recordNotFound: "This record could not be found. It may have been removed.",
+    failed: "Could not save. Please try again.",
+  },
+  bn: {
+    origin: "অনুরোধটি যাচাই করা যায়নি। পৃষ্ঠাটি রিফ্রেশ করে আবার চেষ্টা করুন।",
+    session: "আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার সাইন ইন করুন।",
+    farmerOnly: "শুধুমাত্র কৃষক অ্যাকাউন্ট এই তথ্যগুলো ব্যবহার করতে পারবে।",
+    invalid: "চিহ্নিত ঘরগুলো দেখে আবার চেষ্টা করুন।",
+    saved: "সংরক্ষণ হয়েছে।",
+    taskNotFound: "এই কাজটি খুঁজে পাওয়া যায়নি।",
+    recordNotFound: "এই তথ্যটি খুঁজে পাওয়া যায়নি। এটি মুছে ফেলা হয়ে থাকতে পারে।",
+    failed: "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  },
+} as const;
+
+function copyFor(locale: string) {
+  return locale === "bn" ? messages.bn : messages.en;
+}
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, "Invalid date");
+const optionalNote = z.string().trim().max(300).transform((value) => value || null);
+const amountTaka = z.number().int().min(1).max(100_000_000);
+
+const taskSchema = z.object({
+  title: z.string().trim().min(3).max(120),
+  dueDate: z.union([isoDate, z.literal("")]).transform((value) => value || null),
+});
+const costSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  category: z.string().trim().min(1).max(60),
+  amountTaka,
+  recordDate: isoDate,
+  note: optionalNote,
+});
+const incomeSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  amountTaka,
+  recordDate: isoDate,
+  note: optionalNote,
+});
+const plotSchema = z.object({
+  label: z.string().trim().min(1).max(120),
+  amount: z.number().positive().max(100_000).multipleOf(0.01),
+  unit: z.enum(["decimal", "acre"]),
+});
+const cropSchema = z.object({
+  cropName: z.string().trim().min(1).max(80),
+  startDate: isoDate,
+  totalDays: z.number().int().min(1).max(365),
+});
+const taskIdSchema = z.string().uuid();
+
+async function canMutate(): Promise<boolean> {
+  return isSameOriginAction(await headers());
+}
+
+/** Resolves the signed-in Farmer, or returns the reason it failed. */
+async function currentFarmer(): Promise<{ id: string } | "session" | "role"> {
+  const user = await getCurrentUser();
+  if (!user) return "session";
+  if (user.role !== "FARMER") return "role";
+  return { id: user.id };
+}
+
+function failureMessage(t: ReturnType<typeof copyFor>, reason: "session" | "role") {
+  return reason === "session" ? t.session : t.farmerOnly;
+}
+
+class RecordNotFoundError extends Error {}
+
+async function runMutation(locale: string, work: (userId: string) => Promise<void>, parsed: boolean): Promise<FarmActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  if (!parsed) return { ok: false, message: t.invalid };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false, message: failureMessage(t, farmer) };
+  try {
+    await work(farmer.id);
+    return { ok: true, message: t.saved };
+  } catch (error) {
+    if (error instanceof RecordNotFoundError) return { ok: false, message: t.recordNotFound };
+    logger.error("Farmer record save failed.", { errorCode: error instanceof Error ? error.name : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+
+/** Runs an update for one record the farmer owns; a foreign or missing id reports not found. */
+async function runUpdate(
+  locale: string,
+  recordId: unknown,
+  parsed: boolean,
+  work: (userId: string, id: string) => Promise<boolean>,
+): Promise<FarmActionState> {
+  const id = z.string().uuid().safeParse(recordId);
+  if (!id.success) return { ok: false, message: copyFor(locale).recordNotFound };
+  return runMutation(locale, async (userId) => {
+    if (!(await work(userId, id.data))) throw new RecordNotFoundError("record-not-found");
+  }, parsed);
+}
+
+export async function loadTasksAction(): Promise<SectionResult<FarmTaskItem[]>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await listFarmTasks(farmer.id) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function createTaskAction(input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = taskSchema.safeParse(input);
+  return runMutation(locale, (userId) => createFarmTask(userId, parsed.data!), parsed.success);
+}
+
+export async function setTaskCompletedAction(taskId: unknown, completed: boolean, locale: string): Promise<FarmActionState> {
+  const t = copyFor(locale);
+  const parsed = taskIdSchema.safeParse(taskId);
+  if (!parsed.success) return { ok: false, message: t.taskNotFound };
+  return runMutation(locale, async (userId) => {
+    const updated = await setFarmTaskCompleted(userId, parsed.data, completed);
+    if (!updated) throw new Error("task-not-found");
+  }, true);
+}
+
+export async function loadCashflowAction(): Promise<SectionResult<{ costs: CashRecord[]; incomes: CashRecord[]; totals: { cost: number; income: number; profit: number } }>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const { costs, incomes } = await listCashflow(farmer.id);
+    const cost = sumAmounts(costs);
+    const income = sumAmounts(incomes);
+    return { ok: true, data: { costs, incomes, totals: { cost, income, profit: netProfit(income, cost) } } };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function createCostAction(input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = costSchema.safeParse(input);
+  return runMutation(locale, (userId) => createCostRecord(userId, parsed.data!), parsed.success);
+}
+
+export async function updateCostAction(recordId: unknown, input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = costSchema.safeParse(input);
+  return runUpdate(locale, recordId, parsed.success, (userId, id) => updateCostRecord(userId, id, parsed.data!));
+}
+
+export async function createIncomeAction(input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = incomeSchema.safeParse(input);
+  return runMutation(locale, (userId) => createIncomeRecord(userId, parsed.data!), parsed.success);
+}
+
+export async function updateIncomeAction(recordId: unknown, input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = incomeSchema.safeParse(input);
+  return runUpdate(locale, recordId, parsed.success, (userId, id) => updateIncomeRecord(userId, id, parsed.data!));
+}
+
+export async function loadLandAction(): Promise<SectionResult<{ plots: PlotItem[]; totalDecimals: number }>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const plots = await listPlots(farmer.id);
+    return { ok: true, data: { plots, totalDecimals: totalLandDecimals(plots) } };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function createPlotAction(input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = plotSchema.safeParse(input);
+  return runMutation(locale, (userId) => createPlot(userId, parsed.data!), parsed.success);
+}
+
+export async function updatePlotAction(plotId: unknown, input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = plotSchema.safeParse(input);
+  return runUpdate(locale, plotId, parsed.success, (userId, id) => updatePlot(userId, id, parsed.data!));
+}
+
+export type CropPlanView = CropPlanItem & { daysPassed: number; stage: CropStage };
+
+export async function loadCropPlansAction(): Promise<SectionResult<CropPlanView[]>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const today = new Date();
+    const plans = await listCropPlans(farmer.id);
+    return {
+      ok: true,
+      data: plans.map((plan) => {
+        const start = new Date(`${plan.startDate}T00:00:00.000Z`);
+        const passed = daysPassed(start, plan.totalDays, today);
+        return { ...plan, daysPassed: passed, stage: currentCropStage(passed, plan.totalDays) };
+      }),
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function createCropPlanAction(input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = cropSchema.safeParse(input);
+  return runMutation(locale, (userId) => createCropPlan(userId, parsed.data!), parsed.success);
+}
+
+export async function updateCropPlanAction(planId: unknown, input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = cropSchema.safeParse(input);
+  return runUpdate(locale, planId, parsed.success, (userId, id) => updateCropPlan(userId, id, parsed.data!));
+}
+
+// -------------------------------------------------------------
+// Suggestions & Krishi AI Assistant Actions (M5)
+// -------------------------------------------------------------
+
+export async function loadSuggestionsAction(locale?: string): Promise<SectionResult<SuggestionItem[]>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const data = await listFarmerSuggestions(farmer.id, locale);
+    return { ok: true, data };
+  } catch (error) {
+    logger.error("Failed to load suggestions.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function refreshSuggestionsAction(locale?: string): Promise<SectionResult<SuggestionItem[]>> {
+  if (!(await canMutate())) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const data = await refreshFarmerSuggestions(farmer.id, locale);
+    return { ok: true, data };
+  } catch (error) {
+    logger.error("Failed to refresh suggestions.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function loadConversationsAction(): Promise<SectionResult<ConversationSummary[]>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const data = await listFarmerConversations(farmer.id);
+    return { ok: true, data };
+  } catch (error) {
+    logger.error("Failed to load AI conversations.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function loadConversationDetailAction(conversationId: unknown): Promise<SectionResult<ConversationDetail>> {
+  const parsed = z.string().uuid().safeParse(conversationId);
+  if (!parsed.success) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const data = await getFarmerConversation(farmer.id, parsed.data);
+    if (!data) return { ok: false };
+    return { ok: true, data };
+  } catch (error) {
+    logger.error("Failed to load conversation detail.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function deleteConversationAction(conversationId: unknown, locale: string): Promise<FarmActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = z.string().uuid().safeParse(conversationId);
+  if (!parsed.success) return { ok: false, message: t.recordNotFound };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false, message: failureMessage(t, farmer) };
+  try {
+    const deleted = await deleteFarmerConversation(farmer.id, parsed.data);
+    if (!deleted) return { ok: false, message: t.recordNotFound };
+    return { ok: true, message: t.saved };
+  } catch (error) {
+    logger.error("Failed to delete conversation.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+
+const messageInputSchema = z.object({
+  conversationId: z.string().uuid().optional(),
+  prompt: z.string().trim().min(1).max(1000),
+  locale: z.string().max(10).optional(),
+});
+
+export type SendMessageResult =
+  | {
+      ok: true;
+      data: {
+        conversationId: string;
+        conversationTitle: string;
+        userMessage: ChatMessageItem;
+        assistantMessage: ChatMessageItem;
+      };
+    }
+  | { ok: false; message: string };
+
+export async function sendAssistantMessageAction(input: unknown, locale = "en"): Promise<SendMessageResult> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = messageInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t.invalid };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false, message: failureMessage(t, farmer) };
+
+  try {
+    const result = await sendFarmerMessage(farmer.id, {
+      conversationId: parsed.data.conversationId,
+      prompt: parsed.data.prompt,
+      locale: parsed.data.locale ?? locale,
+    });
+    return { ok: true, data: result };
+  } catch (error) {
+    logger.error("Failed to generate assistant message.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+

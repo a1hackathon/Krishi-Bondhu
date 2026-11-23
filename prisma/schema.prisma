@@ -37,6 +37,9 @@ model User {
   updatedAt           DateTime      @updatedAt @db.Timestamptz(6)
   sessions            AuthSession[]
   passwordResetTokens PasswordResetToken[]
+  suggestions         AiSuggestion[]
+  conversations       AiConversation[]
+  aiMessages          AiMessage[]
 
   @@map("users")
 }
@@ -74,4 +77,128 @@ model AuthRateLimit {
   attempts        Int      @default(0)
 
   @@map("auth_rate_limits")
+}
+
+model FarmTask {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  title       String    @db.VarChar(120)
+  dueDate     DateTime? @db.Date
+  isCompleted Boolean   @default(false)
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@index([userId, createdAt])
+  @@map("farm_tasks")
+}
+
+model CostRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  title       String   @db.VarChar(120)
+  category    String   @db.VarChar(60)
+  amountTaka  Int
+  recordDate  DateTime @db.Date
+  note        String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, recordDate])
+  @@map("cost_records")
+}
+
+model IncomeRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  title       String   @db.VarChar(120)
+  amountTaka  Int
+  recordDate  DateTime @db.Date
+  note        String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, recordDate])
+  @@map("income_records")
+}
+
+model CultivatedPlot {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  label     String   @db.VarChar(120)
+  amount    Decimal  @db.Decimal(10, 2)
+  unit      String   @db.VarChar(8)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("cultivated_plots")
+}
+
+model CropPlan {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  cropName  String   @db.VarChar(80)
+  startDate DateTime @db.Date
+  totalDays Int
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, startDate])
+  @@map("crop_plans")
+}
+
+enum SuggestionCadence {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model AiSuggestion {
+  id                   String            @id @default(uuid()) @db.Uuid
+  userId               String            @db.Uuid
+  cadence              SuggestionCadence
+  title                String            @db.VarChar(160)
+  description          String?           @db.VarChar(500)
+  isActionable         Boolean           @default(false)
+  suggestedTaskTitle   String?           @db.VarChar(120)
+  suggestedTaskDueDays Int?
+  createdAt            DateTime          @default(now()) @db.Timestamptz(6)
+  expiresAt            DateTime          @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([userId, cadence])
+  @@map("ai_suggestions")
+}
+
+model AiConversation {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @db.Uuid
+  title     String      @db.VarChar(120)
+  context   String      @default("") @db.Text
+  createdAt DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime    @default(now()) @updatedAt @db.Timestamptz(6)
+  expiresAt DateTime    @db.Timestamptz(6)
+  messages  AiMessage[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@index([userId, expiresAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @db.Uuid
+  userId         String   @db.Uuid
+  role           String   @db.VarChar(10)
+  content        String   @db.Text
+  options        Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([userId])
+  @@map("ai_messages")
 }

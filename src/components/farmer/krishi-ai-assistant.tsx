@@ -1,0 +1,422 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { ArrowLeft, Bot, History, Plus, Send, Sparkles, Trash2, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  deleteConversationAction,
+  loadConversationDetailAction,
+  loadConversationsAction,
+  sendAssistantMessageAction,
+} from "@/app/[locale]/farmer-actions";
+import { PRE_SUGGESTED_PROMPTS, type ChatMessageItem, type ConversationSummary } from "@/server/farmer/ai-types";
+
+function formatDateTime(iso: string, locale: string) {
+  try {
+    return new Date(iso).toLocaleDateString(locale === "bn" ? "bn-BD" : "en-GB", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+export function KrishiAiAssistant() {
+  const t = useTranslations("assistant");
+  const locale = useLocale();
+
+  const [view, setView] = useState<"chat" | "history">("chat");
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [currentConvId, setCurrentConvId] = useState<string | null>(null);
+  const [currentConvTitle, setCurrentConvTitle] = useState<string>("");
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [inputPrompt, setInputPrompt] = useState("");
+  const [isSending, startSendTransition] = useTransition();
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const counterRef = useRef(0);
+
+  // Auto-scroll to bottom of chat
+  useEffect(() => {
+    if (view === "chat" && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, isSending, view]);
+
+  const loadHistory = () => {
+    setHistoryLoading(true);
+    loadConversationsAction()
+      .then((res) => {
+        if (res.ok) {
+          setConversations(res.data);
+        }
+      })
+      .finally(() => setHistoryLoading(false));
+  };
+
+  const handleOpenHistory = () => {
+    setView("history");
+    loadHistory();
+  };
+
+  const handleStartNewChat = () => {
+    setCurrentConvId(null);
+    setCurrentConvTitle("");
+    setMessages([]);
+    setErrorMessage("");
+    setView("chat");
+  };
+
+  const handleSelectConversation = (convId: string) => {
+    setView("chat");
+    setErrorMessage("");
+    loadConversationDetailAction(convId).then((res) => {
+      if (res.ok) {
+        setCurrentConvId(res.data.id);
+        setCurrentConvTitle(res.data.title);
+        setMessages(res.data.messages);
+      }
+    });
+  };
+
+  const handleDeleteConversation = (e: React.MouseEvent, convId: string) => {
+    e.stopPropagation();
+    deleteConversationAction(convId, locale).then((res) => {
+      if (res.ok) {
+        setConversations((prev) => prev.filter((c) => c.id !== convId));
+        if (currentConvId === convId) {
+          handleStartNewChat();
+        }
+      }
+    });
+  };
+
+  const handleSendMessage = (promptText: string) => {
+    const trimmed = promptText.trim();
+    if (!trimmed || isSending) return;
+
+    setErrorMessage("");
+    setInputPrompt("");
+
+    // Optimistically add user message
+    counterRef.current += 1;
+    const tempId = `temp-${counterRef.current}`;
+    const optimisticUserMsg: ChatMessageItem = {
+      id: tempId,
+      role: "user",
+      content: trimmed,
+      createdAt: "",
+    };
+    setMessages((prev) => [...prev, optimisticUserMsg]);
+
+    startSendTransition(async () => {
+      const res = await sendAssistantMessageAction(
+        {
+          conversationId: currentConvId ?? undefined,
+          prompt: trimmed,
+          locale,
+        },
+        locale
+      );
+
+      if (res.ok) {
+        setCurrentConvId(res.data.conversationId);
+        setCurrentConvTitle(res.data.conversationTitle);
+        setMessages((prev) => {
+          // Replace optimistic user message and append assistant message
+          const withoutTemp = prev.filter((m) => m.id !== tempId);
+          return [...withoutTemp, res.data.userMessage, res.data.assistantMessage];
+        });
+      } else {
+        setErrorMessage(res.message);
+      }
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSendMessage(inputPrompt);
+  };
+
+  return (
+    <div
+      className="flex h-[min(82vh,46rem)] flex-col rounded-3xl border border-border bg-card shadow-sm overflow-hidden"
+      data-testid="krishi-ai-assistant"
+    >
+      {/* Top Header */}
+      <div className="flex items-center justify-between border-b border-border bg-card/80 px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3 min-w-0">
+          {view === "history" ? (
+            <button
+              type="button"
+              onClick={() => setView("chat")}
+              className="grid size-9 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={t("backToChat")}
+            >
+              <ArrowLeft className="size-5" aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+              <Bot className="size-5" aria-hidden="true" />
+            </div>
+          )}
+
+          <div className="min-w-0">
+            <h2 className="truncate font-semibold text-sm sm:text-base">
+              {view === "history" ? t("historyTitle") : currentConvTitle || t("title")}
+            </h2>
+            <p className="truncate text-xs text-muted-foreground">
+              {view === "history" ? t("historySubtitle") : t("subtitle")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {view === "chat" ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleStartNewChat}
+                className="text-xs"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{t("newChat")}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleOpenHistory}
+                className="text-xs"
+              >
+                <History className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{t("chatHistory")}</span>
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleStartNewChat}
+              className="text-xs"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t("newChat")}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Main Container */}
+      {view === "history" ? (
+        /* History View */
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
+          {historyLoading && (
+            <div className="space-y-3 animate-pulse">
+              <div className="h-16 rounded-2xl bg-muted" />
+              <div className="h-16 rounded-2xl bg-muted" />
+              <div className="h-16 rounded-2xl bg-muted" />
+            </div>
+          )}
+
+          {!historyLoading && conversations.length === 0 && (
+            <div className="rounded-3xl border border-dashed border-border p-8 text-center my-8">
+              <History className="mx-auto size-10 text-muted-foreground/60" aria-hidden="true" />
+              <p className="mt-3 text-sm text-muted-foreground">{t("noHistory")}</p>
+              <Button type="button" variant="outline" size="sm" onClick={handleStartNewChat} className="mt-4">
+                {t("newChat")}
+              </Button>
+            </div>
+          )}
+
+          {!historyLoading &&
+            conversations.map((conv) => (
+              <div
+                key={conv.id}
+                onClick={() => handleSelectConversation(conv.id)}
+                className={`group flex items-center justify-between gap-3 rounded-2xl border p-4 cursor-pointer transition ${
+                  currentConvId === conv.id
+                    ? "border-primary bg-primary/5"
+                    : "border-border bg-card hover:border-primary/40 hover:bg-muted/40"
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate font-medium text-sm text-foreground">{conv.title}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {formatDateTime(conv.updatedAt, locale)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  title={t("deleteChat")}
+                  aria-label={t("deleteChat")}
+                  onClick={(e) => handleDeleteConversation(e, conv.id)}
+                  className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/15 hover:text-destructive opacity-70 group-hover:opacity-100 transition"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+        </div>
+      ) : (
+        /* Chat View */
+        <div className="flex flex-1 flex-col min-h-0">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+            {/* Empty State / Pre-suggested Prompts */}
+            {messages.length === 0 && (
+              <div className="my-auto max-w-2xl mx-auto space-y-6 text-center py-6">
+                <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+                  <Sparkles className="size-7" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-foreground sm:text-xl">
+                    {t("emptyTitle")}
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+                    {t("emptySubtitle")}
+                  </p>
+                </div>
+
+                <div className="text-left space-y-3 pt-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t("suggestedPrompts")}
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {PRE_SUGGESTED_PROMPTS.map((prompt) => {
+                      const text = locale === "bn" ? prompt.bn : prompt.en;
+                      return (
+                        <button
+                          key={prompt.topicId}
+                          type="button"
+                          onClick={() => handleSendMessage(text)}
+                          className="flex items-start gap-2.5 rounded-2xl border border-border bg-card p-3.5 text-left text-xs font-medium leading-relaxed transition hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <Sparkles className="size-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{text}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Message Stream */}
+            {messages.map((message) => {
+              const isUser = message.role === "user";
+              return (
+                <div
+                  key={message.id}
+                  className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}
+                >
+                  {!isUser && (
+                    <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary mt-1">
+                      <Bot className="size-4" aria-hidden="true" />
+                    </div>
+                  )}
+
+                  <div className={`space-y-2 max-w-[85%] sm:max-w-[75%]`}>
+                    <div
+                      className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                        isUser
+                          ? "bg-primary text-primary-foreground font-medium rounded-br-none"
+                          : "border border-border bg-card text-foreground rounded-bl-none shadow-sm"
+                      }`}
+                    >
+                      <p className="whitespace-pre-line">{message.content}</p>
+                    </div>
+
+                    {/* Clarifying Interactive Option Chips */}
+                    {!isUser && message.options && message.options.length > 0 && (
+                      <div className="pt-1.5 space-y-1.5">
+                        <p className="text-[0.7rem] font-medium text-muted-foreground">
+                          {t("selectOption")}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {message.options.map((opt, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => handleSendMessage(opt)}
+                              disabled={isSending}
+                              className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary hover:text-primary-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {isUser && (
+                    <div className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground mt-1">
+                      <User className="size-4" aria-hidden="true" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Thinking indicator */}
+            {isSending && (
+              <div className="flex gap-3 justify-start">
+                <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary mt-1">
+                  <Bot className="size-4" aria-hidden="true" />
+                </div>
+                <div className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm animate-pulse">
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-primary animate-bounce" />
+                    <span className="size-2 rounded-full bg-primary animate-bounce [animation-delay:0.2s]" />
+                    <span className="size-2 rounded-full bg-primary animate-bounce [animation-delay:0.4s]" />
+                    <span className="text-xs">{t("thinking")}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {errorMessage && (
+              <p role="alert" className="rounded-xl bg-destructive/15 p-3 text-xs text-destructive text-center">
+                {errorMessage}
+              </p>
+            )}
+          </div>
+
+          {/* Bottom Chat Input Form */}
+          <form
+            onSubmit={handleSubmit}
+            className="border-t border-border bg-card/90 p-3 sm:p-4 backdrop-blur-sm"
+          >
+            <div className="relative flex items-center gap-2">
+              <input
+                type="text"
+                value={inputPrompt}
+                onChange={(e) => setInputPrompt(e.target.value)}
+                placeholder={t("inputPlaceholder")}
+                disabled={isSending}
+                className="h-12 flex-1 rounded-2xl border border-input bg-background pl-4 pr-12 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={isSending || !inputPrompt.trim()}
+                aria-label={t("send")}
+                className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Send className="size-4.5" aria-hidden="true" />
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

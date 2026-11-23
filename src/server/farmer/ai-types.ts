@@ -1,0 +1,69 @@
+export type PreSuggestedPrompt = {
+  topicId: string;
+  en: string;
+  bn: string;
+};
+
+export const PRE_SUGGESTED_PROMPTS: ReadonlyArray<PreSuggestedPrompt> = [
+  {
+    topicId: "cultivate",
+    en: "What crops are best to cultivate in this season?",
+    bn: "এই মৌসুমে কোন ফসল চাষ করা সবচেয়ে লাভজনক?",
+  },
+  {
+    topicId: "disease",
+    en: "How do I identify and prevent common crop diseases?",
+    bn: "ফসলের ক্ষতিকর রোগবালাই শনাক্ত ও প্রতিকার কীভাবে করব?",
+  },
+  {
+    topicId: "guide",
+    en: "What are the essential steps for soil and fertilizer preparation?",
+    bn: "মাটি পরীক্ষা ও সুষম সার প্রয়োগের সঠিক নিয়ম কী?",
+  },
+  {
+    topicId: "weather",
+    en: "How should I plan my farming activities with the current weather?",
+    bn: "বর্তমান আবহাওয়ায় সেচ ও রোপণ কীভাবে পরিকল্পনা করব?",
+  },
+  {
+    topicId: "finance",
+    en: "How can I minimize farming costs and maximize net profit?",
+    bn: "কীভাবে চাষের খরচ কমিয়ে নিট মুনাফা বাড়ানো যায়?",
+  },
+];
+
+export type SuggestionItem = {
+  id: string;
+  cadence: "DAILY" | "WEEKLY" | "MONTHLY";
+  title: string;
+  description: string | null;
+  isActionable: boolean;
+  suggestedTaskTitle: string | null;
+  suggestedTaskDueDays: number | null;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export type ConversationSummary = {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+};
+
+export type ChatMessageItem = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  options?: string[];
+  createdAt: string;
+};
+
+export type ConversationDetail = {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: ChatMessageItem[];
+};
