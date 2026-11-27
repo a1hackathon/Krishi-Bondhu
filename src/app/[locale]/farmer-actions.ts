@@ -8,8 +8,9 @@ import { logger } from "@/server/logger";
 import { currentCropStage, daysPassed, netProfit, sumAmounts, totalLandDecimals, type CropStage } from "@/server/farmer/calculations";
 import {
   createCostRecord, createCropPlan, createFarmTask, createIncomeRecord, createPlot, listCashflow, listCropPlans,
-  listFarmTasks, listPlots, setFarmTaskCompleted, updateCostRecord, updateCropPlan, updateIncomeRecord, updatePlot,
-  type CashRecord, type CropPlanItem, type FarmTaskItem, type PlotItem,
+  listFarmerActiveAlerts, listFarmTasks, listPlots, setFarmTaskCompleted, updateCostRecord, updateCropPlan,
+  updateIncomeRecord, updatePlot, type CashRecord, type CropPlanItem, type FarmerAlertItem, type FarmTaskItem,
+  type PlotItem,
 } from "@/server/farmer/records";
 import { listFarmerSuggestions, refreshFarmerSuggestions, type SuggestionItem } from "@/server/farmer/suggestions";
 import { loadPostForAssistant } from "@/server/community/community";
@@ -227,6 +228,16 @@ export async function loadCropPlansAction(): Promise<SectionResult<CropPlanView[
         return { ...plan, daysPassed: passed, stage: currentCropStage(passed, plan.totalDays) };
       }),
     };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function loadFarmerAlertsAction(): Promise<SectionResult<FarmerAlertItem[]>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await listFarmerActiveAlerts(farmer.id) };
   } catch {
     return { ok: false };
   }

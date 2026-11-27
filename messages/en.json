@@ -130,6 +130,7 @@
   },
   "farmer": {
     "weather": "Weather", "weatherUnavailable": "Weather unavailable right now",
+    "alerts": "Local alerts", "alertEndsOn": "Ends {date}",
     "tasks": "Tasks", "tasksDone": "{done} / {total} completed", "addTask": "Add task", "noTasks": "No tasks yet. Add your first task.", "taskTitle": "Task title", "taskTitleHelp": "3 to 120 characters", "dueDate": "Due date (optional)", "due": "Due {date}",
     "cashflow": "Cashflow", "totalCost": "Total cost", "totalIncome": "Total income", "netProfit": "Net profit", "addCost": "Add cost", "addIncome": "Add income", "seeDetails": "See details", "cashflowDetails": "Cashflow details", "cashflowDetailsHelp": "Newest records first.", "noCashflow": "No cost or income records yet.",
     "recordTitle": "Title", "category": "Category", "amount": "Amount (BDT)", "date": "Date", "note": "Note (optional)", "costKind": "Cost", "incomeKind": "Income",

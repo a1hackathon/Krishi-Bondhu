@@ -132,3 +132,36 @@ export async function updateCropPlan(userId: string, planId: string, input: Crop
     return result.count === 1;
   });
 }
+
+export type FarmerAlertItem = {
+  id: string;
+  title: string;
+  body: string;
+  districtName: string;
+  upazilaName: string | null;
+  endsAt: string | null;
+  createdAt: string;
+};
+
+export async function listFarmerActiveAlerts(userId: string): Promise<FarmerAlertItem[]> {
+  const rows = await withAuthRlsContext({ userId }, (tx) => tx.$queryRaw<
+    {
+      id: string;
+      title: string;
+      body: string;
+      districtName: string;
+      upazilaName: string | null;
+      endsAt: Date | null;
+      createdAt: Date;
+    }[]
+  >`SELECT * FROM farmer_active_alerts()`);
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    districtName: row.districtName,
+    upazilaName: row.upazilaName,
+    endsAt: row.endsAt ? row.endsAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}

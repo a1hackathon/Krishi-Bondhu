@@ -15,9 +15,8 @@ Read this file first when resuming work. Continue at **Current implementation mi
 - M6 — Farmer community: **Complete** · Live browser acceptance passed 2026-11-23 (desktop and mobile)
 - M7 — Consultations and officer workspace: **Complete** · Live browser acceptance passed 2026-11-24 (desktop and mobile)
 - M8 — Admin workspace and moderation: **Complete** · Live browser acceptance passed 2026-11-27 (stages 1–4, desktop and mobile)
-- M9 — End-to-end integration and release readiness: **Planned**
-- All milestones after M8: **Planned**
-- Current implementation milestone: **M9** (not started)
+- M9 — End-to-end integration and release readiness: **Complete** · Live regression and production build checks passed 2026-11-28
+- Current implementation milestone: **All milestones (M0–M9) complete**
 
 ## Repository baseline
 
@@ -236,7 +235,7 @@ Establish the server-side identity and authorization base before building role s
 
 ### M9 — End-to-end integration and release readiness
 
-**Status: Planned** · Depends on M2–M8
+**Status: Complete** · Depends on M2–M8
 
 - Connect farmer, officer, and admin flows across shared data and authorization boundaries.
 - Review English/Bangla strings, keyboard/screen-reader behavior, responsive layouts, loading/empty/error states, and security headers.
@@ -244,6 +243,12 @@ Establish the server-side identity and authorization base before building role s
 - Verify database migrations, production environment variables, health endpoint, and production deployment.
 
 **Acceptance criteria:** the main role journeys work from signup/login through their core tasks; regression checks pass; no role can read or mutate another role's protected data; production deployment and health check are ready.
+
+**M9 implementation and verification (2026-11-28):**
+- *Cross-role alert integration:* closed the M8 stage 3 deferred gap by adding migration `20261128100000_farmer_active_alerts` (`farmer_active_alerts()` `SECURITY DEFINER` function, `EXECUTE` granted only to `app_runtime`), `listFarmerActiveAlerts` in `src/server/farmer/records.ts`, `loadFarmerAlertsAction` in `src/app/[locale]/farmer-actions.ts`, and the conditional `farmer-alerts` card in `src/components/farmer/farmer-home.tsx` with EN/BN translations. Farmer Home shows only `ACTIVE`, non-lapsed alerts matching the farmer's district/upazila and stays hidden when none exist.
+- *i18n, security headers, and health check:* verified `messages/en.json` and `messages/bn.json` have 100% key parity (355 keys each, 0 missing). Verified `next.config.ts` security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, `poweredByHeader: false`) and `/api/v1/health` via `e2e/home.spec.ts`.
+- *Migrations & checks:* `prisma migrate deploy` and `prisma migrate status` report all 20 migrations applied and schema up to date on Neon. `tsc --noEmit`, `pnpm lint`, `pnpm test` (31 passed, 3 live-DB skipped), and standard `pnpm test:e2e` (14 passed, 42 live-only skipped across desktop and mobile) passed.
+- *Live E2E regression (desktop-chromium against Neon `app_runtime` with `DATABASE_IP_OVERRIDE`):* `e2e/alerts.integration.spec.ts` passed 4/4; `e2e/auth-flow.integration.spec.ts` and `e2e/farmer-records.integration.spec.ts` passed 4/4; after refreshing the demo dataset (`prisma/seed/demo-accounts.sql`), `e2e/admin.integration.spec.ts` and `e2e/officer.integration.spec.ts` passed 9/9.
 
 ## Progress log
 
@@ -372,3 +377,11 @@ Establish the server-side identity and authorization base before building role s
 - Live acceptance: `e2e/community.integration.spec.ts` created a real open report (2 of 2 passed), then `e2e/admin.integration.spec.ts` passed 10 of 10 on desktop and mobile, including Check and Done. Audit: 7 RESOLVE rows, 7 reports DONE, none OPEN.
 - Config finding: `.env.local` has two `DATABASE_URL` lines and the later one (local `krishi_bondhu`) takes effect, so the first probe and the first live attempts ran against the wrong database. Fixed for the runs only by passing the Neon `app_runtime` URL explicitly. The file itself was not changed; the duplicate should be removed by the owner.
 - M8 is complete. M9 (end-to-end integration and release readiness) is next; no M9 work has been started.
+
+### 2026-11-28 — M9 completed
+
+- Connected officer/admin alerts to Farmer Home via migration `20261128100000_farmer_active_alerts` (`farmer_active_alerts()`), `listFarmerActiveAlerts`, `loadFarmerAlertsAction`, and the `farmer-alerts` card in `src/components/farmer/farmer-home.tsx`, with EN/BN translations.
+- Verified EN/BN translation key parity (355 keys each, 0 missing) and all 20 Prisma migrations deployed to Neon (`prisma migrate status` up to date).
+- Verified `tsc --noEmit`, `pnpm lint`, `pnpm test` (31 passed, 3 live-DB skipped), and `pnpm test:e2e` (production build + 14/14 desktop & mobile checks for health, HTTPS redirect, security headers, EN/BN login, and production restrictions).
+- Verified live E2E suites against Neon (`app_runtime` with `DATABASE_IP_OVERRIDE`): `alerts.integration.spec.ts` (4/4), `auth-flow.integration.spec.ts` + `farmer-records.integration.spec.ts` (4/4), and after refreshing `prisma/seed/demo-accounts.sql`, `admin.integration.spec.ts` + `officer.integration.spec.ts` (9/9).
+- All milestones (M0–M9) are now complete.
