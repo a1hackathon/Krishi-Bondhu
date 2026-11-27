@@ -23,23 +23,42 @@ enum AccountStatus {
 }
 
 model User {
-  id                  String        @id @default(uuid()) @db.Uuid
-  phoneNumber         String        @unique @db.VarChar(20)
-  role                UserRole
-  fullName            String        @db.VarChar(120)
-  passwordHash        String?       @db.VarChar(100)
-  status              AccountStatus @default(ACTIVE)
-  officerVerifiedAt   DateTime?     @db.Timestamptz(6)
-  disabledAt          DateTime?     @db.Timestamptz(6)
-  upazilaId           Int?
-  areaId              Int?
-  createdAt           DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime      @updatedAt @db.Timestamptz(6)
-  sessions            AuthSession[]
-  passwordResetTokens PasswordResetToken[]
-  suggestions         AiSuggestion[]
-  conversations       AiConversation[]
-  aiMessages          AiMessage[]
+  id                        String                    @id @default(uuid()) @db.Uuid
+  phoneNumber               String                    @unique @db.VarChar(20)
+  role                      UserRole
+  fullName                  String                    @db.VarChar(120)
+  passwordHash              String?                   @db.VarChar(100)
+  status                    AccountStatus             @default(ACTIVE)
+  officerVerifiedAt         DateTime?                 @db.Timestamptz(6)
+  disabledAt                DateTime?                 @db.Timestamptz(6)
+  upazilaId                 Int?
+  areaId                    Int?
+  createdAt                 DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime                  @updatedAt @db.Timestamptz(6)
+  sessions                  AuthSession[]
+  passwordResetTokens       PasswordResetToken[]
+  suggestions               AiSuggestion[]
+  conversations             AiConversation[]
+  aiMessages                AiMessage[]
+  communityPosts            CommunityPost[]
+  communityLikes            CommunityPostLike[]
+  communityComments         CommunityComment[]
+  communityReports          CommunityReport[]
+  notificationsReceived     AppNotification[]         @relation("NotificationRecipient")
+  notificationsSent         AppNotification[]         @relation("NotificationActor")
+  expertProfile             ExpertProfile?
+  expertWeeklyHours         ExpertWeeklyHour[]
+  consultationsAsFarmer     Consultation[]            @relation("ConsultationFarmer")
+  consultationsAsOfficer    Consultation[]            @relation("ConsultationOfficer")
+  expertThreadsAsFarmer     ExpertThread[]            @relation("ThreadFarmer")
+  expertThreadsAsOfficer    ExpertThread[]            @relation("ThreadOfficer")
+  expertMessages            ExpertMessage[]
+  moderationActionsAsActor  AccountModerationAction[] @relation("ModerationActor")
+  moderationActionsAsTarget AccountModerationAction[] @relation("ModerationTarget")
+  alertsSubmitted           FarmAlert[]               @relation("AlertSubmitter")
+  alertsConfirmed           FarmAlert[]               @relation("AlertConfirmer")
+  alertActions              FarmAlertAction[]
+  reportActions             CommunityReportAction[]
 
   @@map("users")
 }
@@ -94,27 +113,27 @@ model FarmTask {
 }
 
 model CostRecord {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @db.Uuid
-  title       String   @db.VarChar(120)
-  category    String   @db.VarChar(60)
-  amountTaka  Int
-  recordDate  DateTime @db.Date
-  note        String?  @db.VarChar(300)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  title      String   @db.VarChar(120)
+  category   String   @db.VarChar(60)
+  amountTaka Int
+  recordDate DateTime @db.Date
+  note       String?  @db.VarChar(300)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([userId, recordDate])
   @@map("cost_records")
 }
 
 model IncomeRecord {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @db.Uuid
-  title       String   @db.VarChar(120)
-  amountTaka  Int
-  recordDate  DateTime @db.Date
-  note        String?  @db.VarChar(300)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  title      String   @db.VarChar(120)
+  amountTaka Int
+  recordDate DateTime @db.Date
+  note       String?  @db.VarChar(300)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([userId, recordDate])
   @@map("income_records")
@@ -201,4 +220,236 @@ model AiMessage {
   @@index([conversationId, createdAt])
   @@index([userId])
   @@map("ai_messages")
+}
+
+model CommunityPost {
+  id        String   @id @default(uuid()) @db.Uuid
+  authorId  String   @db.Uuid
+  body      String   @db.VarChar(500)
+  imageData Bytes?   @db.ByteA
+  imageMime String?  @db.VarChar(20)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  author        User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes         CommunityPostLike[]
+  comments      CommunityComment[]
+  reports       CommunityReport[]
+  notifications AppNotification[]
+  reportActions CommunityReportAction[]
+
+  @@index([createdAt(sort: Desc), id])
+  @@index([authorId])
+  @@map("community_posts")
+}
+
+model CommunityPostLike {
+  postId    String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@map("community_post_likes")
+}
+
+model CommunityComment {
+  id        String   @id @default(uuid()) @db.Uuid
+  postId    String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String   @db.VarChar(300)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  post   CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("community_comments")
+}
+
+model CommunityReport {
+  id         String   @id @default(uuid()) @db.Uuid
+  postId     String   @db.Uuid
+  reporterId String   @db.Uuid
+  reason     String?  @db.VarChar(300)
+  status     String   @default("OPEN") @db.VarChar(10)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  post     CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporter User          @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, reporterId], map: "community_reports_post_reporter_key")
+  @@index([status, createdAt])
+  @@map("community_reports")
+}
+
+model AppNotification {
+  id          String    @id @default(uuid()) @db.Uuid
+  recipientId String    @db.Uuid
+  actorId     String    @db.Uuid
+  postId      String?   @db.Uuid
+  kind        String    @db.VarChar(20)
+  readAt      DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  recipient User           @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User           @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  post      CommunityPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@map("notifications")
+}
+
+// M7 consultation tables. Constraints, RLS policies, and the SECURITY DEFINER helpers live in
+// migration 20261124100000_consultations_and_officer_workspace. The partial unique index
+// (BOOKED rows only) is not expressible here, so Prisma tooling does not report it.
+model ExpertProfile {
+  userId      String   @id @db.Uuid
+  title       String   @db.VarChar(80)
+  specialties String[] @db.VarChar(20)
+  feeTaka     Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("expert_profiles")
+}
+
+model ExpertWeeklyHour {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String @db.Uuid
+  weekday     Int    @db.SmallInt
+  startMinute Int    @db.SmallInt
+  endMinute   Int    @db.SmallInt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, weekday], map: "expert_weekly_hours_userId_weekday_idx")
+  @@map("expert_weekly_hours")
+}
+
+model Consultation {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmerId    String    @db.Uuid
+  officerId   String    @db.Uuid
+  startsAt    DateTime  @db.Timestamptz(6)
+  endsAt      DateTime  @db.Timestamptz(6)
+  callType    String    @db.VarChar(5)
+  location    String?   @db.VarChar(120)
+  reason      String    @db.VarChar(300)
+  status      String    @default("BOOKED") @db.VarChar(10)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  cancelledAt DateTime? @db.Timestamptz(6)
+
+  farmer  User @relation("ConsultationFarmer", fields: [farmerId], references: [id], onDelete: Cascade)
+  officer User @relation("ConsultationOfficer", fields: [officerId], references: [id], onDelete: Cascade)
+
+  @@index([farmerId, startsAt])
+  @@index([officerId, startsAt])
+  @@map("consultations")
+}
+
+model ExpertThread {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmerId  String   @db.Uuid
+  officerId String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  farmer   User            @relation("ThreadFarmer", fields: [farmerId], references: [id], onDelete: Cascade)
+  officer  User            @relation("ThreadOfficer", fields: [officerId], references: [id], onDelete: Cascade)
+  messages ExpertMessage[]
+
+  @@unique([farmerId, officerId], map: "expert_threads_farmer_officer_key")
+  @@index([officerId])
+  @@map("expert_threads")
+}
+
+model ExpertMessage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId  String   @db.Uuid
+  senderId  String   @db.Uuid
+  body      String   @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  thread ExpertThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("expert_messages")
+}
+
+// M8 stage 2 moderation audit. Append-only: rows are written only by admin_warn_account and
+// admin_set_account_banned (migration 20261126100000_admin_account_moderation). RLS is enabled
+// with no runtime grants, so the app reaches it only through those functions.
+model AccountModerationAction {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String   @db.Uuid
+  targetId  String   @db.Uuid
+  kind      String   @db.VarChar(10)
+  reason    String   @db.VarChar(300)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  actor  User @relation("ModerationActor", fields: [actorId], references: [id])
+  target User @relation("ModerationTarget", fields: [targetId], references: [id])
+
+  @@index([targetId, createdAt])
+  @@map("account_moderation_actions")
+}
+
+// M8 stage 3 alerts. Written only by the SECURITY DEFINER functions in migration
+// 20261126110000_admin_alerts (officer_submit_alert, admin_issue_alert, admin_confirm_alert,
+// admin_complete_alert). RLS is enabled with no runtime grants.
+model FarmAlert {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submittedById String    @db.Uuid
+  confirmedById String?   @db.Uuid
+  districtId    Int
+  upazilaId     Int?
+  title         String    @db.VarChar(120)
+  body          String    @db.VarChar(1000)
+  status        String    @db.VarChar(10)
+  endsAt        DateTime? @db.Timestamptz(6)
+  confirmedAt   DateTime? @db.Timestamptz(6)
+  completedAt   DateTime? @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  // District and upazila are reference tables with no Prisma model; the FK is enforced in SQL.
+  submittedBy User              @relation("AlertSubmitter", fields: [submittedById], references: [id])
+  confirmedBy User?             @relation("AlertConfirmer", fields: [confirmedById], references: [id])
+  actions     FarmAlertAction[]
+
+  @@index([status, createdAt])
+  @@index([districtId])
+  @@map("farm_alerts")
+}
+
+model FarmAlertAction {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  alertId   String   @db.Uuid
+  actorId   String   @db.Uuid
+  kind      String   @db.VarChar(10)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  alert FarmAlert @relation(fields: [alertId], references: [id])
+  actor User      @relation(fields: [actorId], references: [id])
+
+  @@index([alertId, createdAt])
+  @@map("farm_alert_actions")
+}
+
+model CommunityReportAction {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId      String   @db.Uuid
+  actorId     String   @db.Uuid
+  kind        String   @db.VarChar(10)
+  reportCount Int
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  post  CommunityPost @relation(fields: [postId], references: [id])
+  actor User          @relation(fields: [actorId], references: [id])
+
+  @@index([postId, createdAt])
+  @@map("community_report_actions")
 }

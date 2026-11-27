@@ -12,8 +12,12 @@ Read this file first when resuming work. Continue at **Current implementation mi
 - M3 — Authenticated shell, profile, and location: **Complete**
 - M4 — Farmer Home and personal records: **Complete** · Browser acceptance passed 2026-11-21 (desktop and mobile)
 - M5 — Suggestions and Krishi AI: **Complete** · Browser acceptance passed 2026-11-23 (desktop and mobile)
-- All milestones after M5: **Planned**
-- Current implementation milestone: **M6**
+- M6 — Farmer community: **Complete** · Live browser acceptance passed 2026-11-23 (desktop and mobile)
+- M7 — Consultations and officer workspace: **Complete** · Live browser acceptance passed 2026-11-24 (desktop and mobile)
+- M8 — Admin workspace and moderation: **Complete** · Live browser acceptance passed 2026-11-27 (stages 1–4, desktop and mobile)
+- M9 — End-to-end integration and release readiness: **Planned**
+- All milestones after M8: **Planned**
+- Current implementation milestone: **M9** (not started)
 
 ## Repository baseline
 
@@ -126,28 +130,56 @@ Establish the server-side identity and authorization base before building role s
 
 ### M6 — Farmer community
 
-**Status: Planned** · Depends on M3 and M5
+**Status: Complete** · Depends on M3 and M5 · Live browser acceptance passed 2026-11-23 (desktop and mobile). Admin queue screen remains with M8; reports are stored and readable only by their reporter until then.
 
 - Build the feed and new-question flow from `rules/ui/farmer/community.txt`.
 - Implement posts with optional images, comments, likes, notifications, report flow, and expert badges for verified officers.
 - Connect “Ask AI” to the assistant with the post as read-only context.
 - Omit follow, share, and copy-link actions as specified in `app_flow.txt`.
 
+**M6 UI and architecture decisions (recorded before implementation):**
+- *Posts:* text 1–500 characters, plus one optional image (JPEG, PNG or WebP, 2 MB maximum). No object storage is configured, so image bytes are stored in Postgres (`bytea`) and checked by file signature on upload. Images are served only through an authenticated route that requires a signed-in farmer.
+- *Visibility:* every active farmer can read the feed, newest first, 20 per page with "Load more". Only the author creates a post. Any active farmer can like (toggle), comment, and report another farmer's post; a farmer can report a given post once and cannot report their own. Posts cannot be edited or deleted in M6 because the spec does not list those actions. This is recorded as a gap.
+- *Author identity:* a narrow `SECURITY DEFINER` function returns author name, role, and the Expert flag (verified officer) for posts shown to farmers. Phone number is returned only for the profile dialog, which the spec requires.
+- *Comments:* 1–300 characters, newest last inside a bottom sheet. The comment count is shown on the post.
+- *Notifications:* created when someone else likes or comments on your post. Only the recipient can read or mark them read. The bell shows an unread count and a floating list.
+- *Reports:* stored as open reports with an optional reason of up to 300 characters. Admins can read open reports through an admin `SECURITY DEFINER` function. The admin queue screen belongs to M8, so the "appears in the admin queue" criterion is met at the data level only until M8 is complete.
+- *Ask AI:* the post text and author name go to the assistant as read-only context on the first message of a new chat. The assistant still has no write path to posts or records.
+- *Officers:* officers have no Community section in `app_flow.txt`, so only farmers post and comment. Officer posts display the Expert badge only when they exist.
+
 **Acceptance criteria:** feed actions persist and are permission-checked; reported content appears in the admin queue; “Ask AI” carries context without granting the assistant write access to posts or farmer records.
 
 ### M7 — Consultations and officer workspace
 
-**Status: Planned** · Depends on M1 and M3
+**Status: Complete** · Depends on M1 and M3 · Live browser acceptance passed 2026-11-24 (desktop and mobile)
+
+**M7 UI and architecture decisions (recorded before implementation):**
+- *Experts:* an expert is a verified, active Officer with an `expert_profiles` row (title, specialty codes, fee in BDT, 0 = Free). Only experts with a profile are listed to farmers. Demo experts are created by an idempotent SQL seed file that is run by hand against the owner connection, not by a deployed migration. Seeded experts have no password, so they cannot sign in.
+- *Availability:* weekly windows per expert (`expert_weekly_hours`). Bookable slots are 30 minutes, generated in Asia/Dhaka time (fixed UTC+6) for the next 7 days, and must start after now. Booked slots are removed server-side.
+- *Booking states:* `consultations.status` is `BOOKED` or `CANCELLED`. A BOOKED consultation whose end time has passed is shown as "Completed". A partial unique index on (officer, start) for BOOKED rows prevents double booking. Call type is `CALL` (phone) or `VISIT` (location text required). The reason is 10–300 characters. Fees are shown but no payment is collected (demo).
+- *Cancellation:* the farmer cancels their own booking, which frees the slot. Officer-initiated cancellation is not in the spec and is not built.
+- *Chat:* one thread per farmer–expert pair. Messages are 1–500 characters and both sides can read and reply. There is no realtime push; the thread refreshes when opened and after sending.
+- *Contact details:* a phone number is shown only to a user who shares a booking or thread with that person, via a narrow `SECURITY DEFINER` function.
+- *Filters:* "Crop doctor", "Soil & fertilizer", "Livestock", and "Market advice" match specialty codes. "Active Now" means the expert has a free slot in the next 24 hours, because no presence data exists.
+- *Reminder:* the next upcoming booking shows at the top of Consult, labelled "Today" when it falls on today's date.
+- *Officer Home:* appointment counts for today and the next 7 days, plus the number of distinct farmers consulted. The spec includes a rating, but no rating flow exists, so the card shows "No ratings yet". This is a recorded gap.
+- *Issue Alert:* the officer button opens a dialog explaining that alerts go to admin confirmation. Submission belongs to M8's alert queue, so M7 creates no alert table. This is a recorded gap.
+- *Schedule and Messages:* the Schedule lists the next 7 days grouped by day. Messages lists the officer's farmer threads with reply.
 
 - Build Consult from `rules/ui/farmer/expert.txt`: specialty/activity filters, available experts, fees, chat entry, call booking, reminders, cancellation, and consultation history.
+  - *Progress (2026-11-24):* code, migration `20261124100000_consultations_and_officer_workspace`, and demo seed `prisma/seed/expert-demo.sql` are in the working tree. Not yet deployed or browser-verified.
 - Build the Officer Home, Schedule, and Messages sections described in `app_flow.txt`, including today's roadmap and the issue-alert action.
 - Define booking states, availability, and seeded demo experts; record decisions before implementation because no officer/booking UI sketch exists.
+- **Demo dataset for the demo accounts (done 2026-11-24):** `prisma/seed/demo-accounts.sql` populates the existing Farmer, Officer, and Admin demo accounts. It is idempotent (fixed ids and upserts) and is run by hand against the owner connection with the phone numbers passed as psql variables, so no credentials or phone numbers are in the file. Farmer Demo: 2 land plots, 2 crop plans, 4 tasks, 3 costs, 2 incomes, 2 community posts, 4 consultations (2 upcoming, 1 completed, 1 cancelled), and a chat thread with the officer. Officer Demo: expert profile and weekly availability, so bookings and threads show in the officer workspace. Admin queue: 1 open community report and 1 pending officer applicant without a password (for M8). Re-run verified with no errors. The browser acceptance for the officer side is the next M7 step.
 
 **Acceptance criteria:** a farmer can book and cancel an appointment; appointments appear for both farmer and officer; officer schedule and messages are role-protected; empty and unavailable states are clear.
 
 ### M8 — Admin workspace and moderation
 
-**Status: Planned** · Depends on M1, M3, M6, and M7
+**Status: Complete** · Depends on M1, M3, M6, and M7 · Delivered in four stages, each with a migration, RLS probe, and live browser check. Live acceptance for all stages passed on desktop and mobile.
+
+- *Stage 1 progress (2026-11-25):* migration `20261125100000_admin_workspace_lists` applied to Neon (`admin_home_metrics`, `admin_recent_activity`, `admin_list_users`; EXECUTE for `app_runtime` only). Owner-role probe: no admin session returns zero rows; an active admin session returns metrics, activity and the filtered list. Code: `src/server/admin-workspace.ts`, the admin actions in `workspace-actions.ts`, `src/components/admin/admin-workspace.tsx`, and i18n keys in both locales. `tsc --noEmit` and eslint pass on the changed files.
+- *Stage 1 live acceptance (2026-11-25):* `e2e/admin.integration.spec.ts` passes on desktop-chromium and mobile-chromium (6 of 6). The run used `DEMO_ADMIN_ACCESS_CODE` from `.env` with `ENABLE_DEMO_AUTH_CODES=true` for the production build, so the reads ran through `app_runtime`. Admin list and Home actions check same-origin before the session and ADMIN checks. Stage 1 is complete. Stage 2 is next.
 
 - Build Admin Home metrics and recent activity.
 - Implement location-filtered, paginated farmer/officer lists, warnings, account bans, officer verification, and verification badges.
@@ -156,6 +188,51 @@ Establish the server-side identity and authorization base before building role s
 - Define missing admin UI sketches and safe destructive-action confirmations before implementation.
 
 **Acceptance criteria:** admin-only actions are enforced on the server; list loading/filtering works; verification, alerts, and report queues update consistently; ban/complete actions are auditable and confirmed.
+
+**Stage 1 decisions (recorded 2026-11-25, before implementation):**
+- *Admin Home metrics:* farmer count, verified-officer count, pending-officer count, and open-report count, read through one `SECURITY DEFINER` function `admin_home_metrics()` that re-checks `app_current_admin_id()`. Open alerts are added in stage 3.
+- *Recent activity:* last 10 events across new accounts and newly opened reports, from `admin_recent_activity(limit)`, same admin check.
+- *Lists:* `admin_list_users(role, district_id, upazila_id, page_size, page_offset)` for FARMER or OFFICER only, sorted newest first, paginated with a total count. The location filter is district, then optional upazila, using the existing reference tables. Admins never appear in these lists.
+- *Verification badge:* a verified officer (`officerVerifiedAt` set) shows a badge in the list. Pending officers show a Pending label and keep the Verify action in the existing panel.
+- *Empty and error states:* empty lists and filters with no matches show a message; load failures show the same error pattern as the existing verification panel.
+- *Access:* every function and server action checks for an active Admin, both in the database and in the server action. Runtime roles get EXECUTE only; no direct UPDATE or SELECT is granted for these queries.
+- *Not in stage 1:* warnings, bans, alerts, report review (stages 2–4).
+
+**Stage 2 decisions (recorded 2026-11-26, before the TypeScript/UI work):**
+- *Warnings:* an Admin adds a warning to a farmer or officer with a required note (1–300 characters). A warning is informational and does not restrict access. Warning count appears in the account list.
+- *Bans:* a ban sets `users.disabledAt` and deletes the target's sessions. `getCurrentUser` and sign-in already refuse disabled accounts, so access ends at the next request. Restore clears `disabledAt`. Both require a note (1–300 characters) and an inline confirmation step before the action runs.
+- *Protected targets:* Admins cannot warn, ban, or restore themselves or any Admin account. Only FARMER and OFFICER rows can be targeted.
+- *Audit:* every warning, ban, and restore writes one row to `account_moderation_actions` (actor, target, kind, note, time) in the same function call as the change. The table has no runtime grants; only the SECURITY DEFINER functions write to it.
+- *Access:* `admin_warn_account`, `admin_set_account_banned`, and the new `admin_list_users` each re-check `app_current_admin_id()`. `app_runtime` gets EXECUTE only.
+- *Status:* migration `20261126100000_admin_account_moderation` is drafted in the working tree and not yet deployed. Deployment and a rolled-back RLS probe are required before this stage is marked complete.
+- *Stage 2 code (2026-11-26):* `admin_list_users` now returns `banned` and `warningCount`; `warnAccount` / `setAccountBanned` wrappers in `src/server/admin-workspace.ts`; `moderateAccountAction` in `workspace-actions.ts` (same-origin, ADMIN, note 1–300 characters); Warn / Ban / Restore controls with a required-note confirmation panel in `AccountDirectory`; EN and BN strings. `tsc --noEmit`, eslint on changed files, JSON validation, and `pnpm test` (31 passed, 3 live skipped) pass.
+- *Stage 2 deployment and RLS probe (2026-11-26):* `prisma migrate status` against the Neon unpooled URL (from `.env.local`) reports 16 migrations, schema up to date; `20261126100000_admin_account_moderation` is applied with `account_moderation_actions`, `admin_warn_account`, `admin_set_account_banned` and the new `admin_list_users` present. Rolled-back probe as `app_runtime`: an Admin warns and bans a Farmer; the repeat ban is a no-op; the ban flag shows and the warning count increments in the list; restore works; Admin self-target and blank note are refused; a Farmer caller can neither warn nor ban and lists zero rows; direct SELECT on `account_moderation_actions` and direct UPDATE on `users` are denied to `app_runtime`.
+- *Stage 2 live acceptance (2026-11-26):* `e2e/admin.integration.spec.ts` passes 8 of 8 on desktop-chromium and mobile-chromium (warn, ban, and restore on the first farmer, with the confirm button disabled until a note is typed). Afterwards no account is banned and no session belongs to a banned account. Audit rows: 2 WARNING, 2 BAN, 2 UNBAN (one set per project). `pnpm test:e2e` (standard): 14 passed, 32 skipped because the live integration specs need `RUN_AUTH_DB_INTEGRATION`. Stage 2 is complete. Stage 3 is next.
+
+**Stage 3 decisions (recorded 2026-11-26, before the migration and TypeScript/UI work):**
+- *Scope:* closes the M7 gap. Verified officers submit alerts from the existing Issue Alert dialog; admins confirm them, issue their own directly, mark them Done, and review past alerts. Admin Alerts section: "{x} alerts need confirmation", "+ New alert", "Previous alerts", and a location filter (not applied on first load), per `rules/app_flow.txt`.
+- *Table:* `farm_alerts` (id, title 1–120 characters, body 1–1000 characters, district required, upazila optional, status `PENDING` / `ACTIVE` / `COMPLETED`, submitted-by, confirmed-by, optional `endsAt`, timestamps). A `farm_alert_actions` audit table records SUBMIT, ISSUE, CONFIRM and COMPLETE, with actor, alert, kind and time. Both tables have RLS on and no runtime grants.
+- *Lifecycle:* officer submission creates `PENDING`. Confirm moves `PENDING` to `ACTIVE`. Admin issue creates `ACTIVE` directly, with the admin as confirmer. Done moves `ACTIVE` to `COMPLETED`. An `ACTIVE` alert whose `endsAt` has passed counts as past at query time, so no background job is needed.
+- *Lists:* `admin_list_alerts(scope, district, upazila, limit, offset)`. The ONGOING scope returns `PENDING` first, then `ACTIVE` alerts still inside `endsAt`, sorted by time. The PAST scope returns `COMPLETED` and expired `ACTIVE` alerts, newest first. Both return a total count. `admin_alert_pending_count()` feeds the confirmation badge.
+- *Access:* officer submission requires role OFFICER with `officerVerifiedAt` set. Confirm, issue, complete, and both lists require an active Admin, checked in the database as well as in the server action. Officers can only submit, never confirm or read other alerts.
+- *Deferred:* the farmer Home alert card stays hidden. It needs a farmer-facing read of `ACTIVE` alerts, which is not part of M8's acceptance; this is recorded as a gap to address in a later milestone.
+- *Status (2026-11-27): complete.* Migrations `20261126110000_admin_alerts` and `20261126120000_alert_input_fix` are on Neon (the fix's first attempt was rolled back and its retry applied; `migrate status` reports 18 migrations up to date). The fix renames the `alert_input_valid` parameters, because the old names were shadowed by the `upazilas.district_id` column and let an upazila from another district through. Deployed function signatures match the files.
+- *Stage 3 RLS probe (2026-11-27):* run as `app_runtime` in rolled-back transactions. A Farmer lists zero alerts, gets a NULL submit and issue, and gets false on confirm. A verified Officer's submission is refused when the upazila belongs to another district; a valid submission succeeds, but the Officer lists zero alerts and cannot confirm. An Admin issues an alert and gets NULL for a mismatched upazila and for an end time in the past. Direct SELECT on `farm_alerts` and `farm_alert_actions` is denied to `app_runtime`. Note: two early probe attempts ran through the owner connection by mistake (an unset variable fell back to `neondb_owner`, which bypasses RLS); the second attempt was redone as `app_runtime` and passed. One early officer probe was committed by mistake; that single test row and its SUBMIT action were deleted by the owner, and no `Probe%` rows remain.
+- *Stage 3 live acceptance (2026-11-27):* `e2e/alerts.integration.spec.ts` passes 8 of 8 across desktop and mobile (officer submits; admin confirms, marks Done, and finds it under Previous alerts; admin issues directly and marks it Done; the Officer cannot see the Alerts section). The desktop project timed out once in `beforeAll` on the first run and passed on rerun; the cause was not investigated further. Afterwards every alert is COMPLETED with no pending or active rows.
+
+**Stage 4 decisions (recorded 2026-11-27, before the migration and TypeScript/UI work):**
+- *Scope:* closes the last M6 gap. Admin Reports section per `rules/app_flow.txt`: list of reported posts, oldest first, with post ID, post owner name, number of reports, and "Check" and "Done" buttons. A location filter sits above the list and is not applied on first load. The Reports tab shows a badge with the number of reported posts still open.
+- *Grouping:* one list row per post with at least one OPEN report. Report count = number of OPEN reports on that post. "Done" marks all OPEN reports on the post DONE, which removes the row. The post itself is not deleted or hidden (the spec does not ask for removal).
+- *Location filter:* posts have no location, so a post's district and upazila come from its author's account location (`users.upazilaId` → district). This is recorded as a proxy. Posts whose author has no location appear only when no filter is applied.
+- *Check preview:* a dialog shows the post text, the author name, the post's created time, whether an image is attached (the image is not rendered in the admin preview; this is a recorded gap), and the comments with author names, newest last. Opening Check writes nothing.
+- *Audit:* `community_report_actions` records RESOLVE with actor, post, and time, in the same function call as the status change. RLS is on and there are no runtime grants.
+- *Reporter behaviour:* the existing unique (post, reporter) constraint still applies. A farmer whose report was resolved cannot report the same post again. Recorded as a gap; a later milestone can allow re-reporting.
+- *Access:* `admin_list_reports`, `admin_report_preview`, `admin_resolve_report`, and `admin_open_report_count` each re-check `app_current_admin_id()` in the database. `app_runtime` gets EXECUTE only. The farmer SELECT policy on `community_reports` stays as it is.
+- *Badges:* the Alerts badge (stage 3) and the Reports badge both come from SECURITY DEFINER count functions, so no direct table read is needed.
+- *Stage 4 status (2026-11-27): complete.* Migration `20261127100000_admin_report_review` is on Neon (`migrate status` up to date, 19 migrations). Code: `src/server/admin-reports.ts`, the report actions in `workspace-actions.ts`, and the Reports section in `src/components/admin/admin-workspace.tsx`, with EN/BN strings. `tsc --noEmit`, `pnpm lint`, and `pnpm test` (31 passed, 3 live skipped) pass.
+- *Stage 4 RLS probe (2026-11-27):* as `app_runtime`, a farmer lists zero reports, gets zero from the open-count function, and gets NULL from resolve. Direct SELECT on `community_report_actions` is denied. With no caller context the list is empty.
+- *Stage 4 live acceptance (2026-11-27):* the community spec created a real open report on desktop and mobile (2 passed). `e2e/admin.integration.spec.ts` then passed 10 of 10 on both projects, including Check (read-only preview), then Done with confirmation. Afterwards the audit table holds 7 RESOLVE rows covering 7 reports, all DONE, and no reports are OPEN.
+- *Run notes:* `.env.local` defines `DATABASE_URL` twice, and the later line (local `krishi_bondhu`) wins when Next loads it, so live runs must set the Neon `app_runtime` URL explicitly. Neon connections needed a resolved `DATABASE_IP_OVERRIDE` on this network. The admin suite needs `E2E_ADMIN_PHONE` and `E2E_ADMIN_PASSWORD` in the environment, plus `ENABLE_DEMO_AUTH_CODES=true`.
 
 ### M9 — End-to-end integration and release readiness
 
@@ -229,6 +306,26 @@ Establish the server-side identity and authorization base before building role s
 - **M3 limits:** the optional list filters in `app_flow.txt` belong to Admin/Officer list screens that are still placeholders, so they are not testable yet and move with those screens. The Admin and Officer demo signup cases in `e2e/auth-flow.integration.spec.ts` fail on a local production build because demo codes are off outside local/Preview; they were passing on Preview earlier. Re-run them against Preview before the next release.
 - Local runs against Neon can time out (`ETIMEDOUT`) on restricted networks; the fix is `DATABASE_IP_OVERRIDE` with a resolved IPv4, not committed.
 
+### 2026-11-23 — M6 in progress: code review, type fixes, migration deployed, RLS verified
+
+- Found the M6 implementation already in the working tree (migration `20261123120000_farmer_community`, `src/server/community/`, community API image route, feed/compose/dialog components, Ask AI hook). It had not been verified or logged.
+- Fixed `tsc` error: the Prisma `Bytes` write now receives a `Uint8Array` copy of the upload buffer. Removed an unused `eslint-disable` directive in `community-feed.tsx`.
+- Privacy fix before deploying: `community_author_profiles` no longer returns phone numbers. Phone is returned only by the new `community_author_contact(uuid)` function, used by `loadAuthorContact` for the profile dialog only. The edit was made in the unapplied migration, so no deployed migration changed.
+- Verification: `tsc --noEmit`, `pnpm lint` (0 warnings), and `pnpm test` (31 passed, 3 live skipped) all pass.
+- Deployed `20261123120000_farmer_community` to Neon with `prisma migrate deploy` (unpooled owner URL, migration-only). The first attempt hit a transient `P1001`; the retry connected. `migrate status` reports the schema up to date.
+- Runtime RLS probe as `app_runtime` in one transaction, rolled back: a farmer inserts a post as themselves; the same farmer sees it; another farmer sees it in the feed; the author-profile function returns name and Expert flag without phone; the contact function returns phone for one author; inserting a post with another user's `authorId` is rejected by RLS.
+- **Still open for M6:** live browser acceptance (feed, post with image, like/comment, notifications, report, Ask AI context, and image route access) on desktop and mobile. M6 stays In Progress until that passes.
+
+### 2026-11-23 — M6 live acceptance passed
+
+- Live run found two real defects, both fixed:
+  1. **Feed load denied (42501).** The `community_reports` SELECT policy called `app_current_admin_id()`, which `app_runtime` cannot execute, so every farmer feed load failed. Migration `20261123130000_community_reports_select_scope` narrows the policy to the reporter's own rows. The deployed M6 migration was not edited. Admin report review in M8 will use its own `SECURITY DEFINER` function.
+  2. **Likes and comments rolled back (42501).** Prisma `create()` on `notifications` runs `INSERT … RETURNING`, and the SELECT policy lets only the recipient read, so the actor's insert was rejected. `src/server/community/community.ts` now inserts notifications with a parameterized `INSERT` that has no `RETURNING`. The INSERT policy still requires `actorId` = caller and `recipientId` <> caller. No migration was needed.
+- Test fixes in `e2e/community.integration.spec.ts`: removed temporary diagnostics; the photo, like, comment, and report steps are scoped to this run's post because the feed is shared; the like button is matched by its real label (`Like · n`); timeouts raised for Neon round trips on this network.
+- Verification: `pnpm exec tsc --noEmit` and `pnpm lint` pass; `pnpm test` passes 31 (3 live DB skipped); `pnpm test:e2e` (standard) passes 14 with 14 live cases skipped; `RUN_AUTH_DB_INTEGRATION=1` community spec passes on desktop and mobile (post with PNG, feed visibility for second farmer, like/unlike, comment, author notifications for like and comment, report once showing Reported, Ask AI opens the assistant). Owner-role check after the runs: 2 likes, 2 comments, 4 LIKE and 2 COMMENT notifications, 2 reports stored (counts accumulate across runs).
+- Limits: the image is checked for its alt text being visible, not that the authenticated image bytes decode; the admin queue is not yet built (M8); the other live specs were not rerun after the two changes, since they do not touch community or reports.
+- M6 is complete. M7 (Consultations and officer workspace) is next; no M7 work has been started.
+
 ### 2026-11-23 — M5 completed
 
 - Reviewed the uncommitted M5 work already in the tree: categorized suggestions with expiry and task dialog, shadow-copy snapshot, Krishi AI assistant with prompts, option chips, incremental context, 7-day history, and Groq provider with localized fallback. Migration `20261121120000_ai_suggestions_and_assistant` is applied to Neon (`migrate status` up to date).
@@ -248,3 +345,30 @@ Establish the server-side identity and authorization base before building role s
 - The same harness's browser signup tests still timed out with the form left in its pending state; all 3 browser cases failed to observe completion. It then removed its temporary schema. A later attempt to rerun with a longer timeout was interrupted by the user; process inspection found no Node/psql runner still active, and a read-only Neon check found no leftover `auth_m2_*` schemas.
 - Latest local checks before this update: `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm test` passed (15 passed; 3 live DB tests skipped in the default suite). The 12 standard production desktop/mobile browser checks passed in the previous run; the 3 live browser flows are still failing/unverified.
 - **Resume next:** read the latest auth flow E2E error details and inspect why the Next `webServer` action remains pending while service integration passes. Then rerun `/tmp/krishi-m2-auth-integration.cjs` (with network permission) to verify Farmer signup/signout/signin, Officer pending signup, and Admin code signup/login. If `/tmp` no longer contains the harness, reconstruct it from its role described here: create a uniquely named temp schema as the migration owner, apply the existing base schema shape plus both auth migrations, grant schema usage to `app_runtime`, run the opt-in Vitest and Playwright suites with `DATABASE_IP_OVERRIDE` set to a resolved IPv4, and always drop the schema in `finally`. Keep M2 open until live browser flows and server-side acceptance criteria pass; only then begin M3.
+
+### 2026-11-24 — M7 verification (in progress)
+
+- Reviewed the M7 working tree: migration `20261124100000_consultations_and_officer_workspace` and the RLS policies (the helper it calls is granted to `app_runtime`). Migration is already applied to Neon (`migrate status` up to date; `expert_profiles`/`consultations` exist; the demo seed loaded 3 experts).
+- Verification: `tsc --noEmit`, `pnpm lint`, and `pnpm test` (31 passed, 3 live skipped) pass. Standard `pnpm test:e2e` passes 14 with 16 live cases skipped.
+- Live farmer acceptance (`e2e/consult.integration.spec.ts`, `RUN_AUTH_DB_INTEGRATION=1`, resolved `DATABASE_IP_OVERRIDE`): passes on desktop and mobile when run with `--workers=1`. It covers expert listing, filters, chat send, call booking, history, and cancellation.
+- A parallel run failed once: both projects booked the same first slot, and the partial unique index correctly rejected the second booking ("That time was just taken"). The spec should either pick a slot per worker or run serially. Not yet changed.
+- Officer data visibility checked as `app_runtime` with the expert's user context in a rolled-back transaction: the expert sees their own consultation rows.
+- **Still open for M7:** officer Home, Schedule, and Messages in the browser, and the farmer–officer thread reply path. The demo officer account exists in `.env.local`, but the M7 demo dataset task above must be done first. M7 stays In Progress until these pass.
+- Website logo: replaced the default favicon with the CC0 rice icon from openfarmcc/open-crop-icons (`public/krishi-bondhu-logo.svg`; `src/app/favicon.ico` rebuilt from its 64px PNG). The in-app brand marks still use Lucide icons.
+
+### 2026-11-24 — M7 completed
+
+- Officer browser acceptance (`e2e/officer.integration.spec.ts`, `RUN_AUTH_DB_INTEGRATION=1`, resolved `DATABASE_IP_OVERRIDE`, `--workers=1`) passed 8/8 on desktop and mobile: officer navigation without Consult or Community, Home counts and rating placeholder, 7-day Schedule with empty days and the demo booking, Messages reply shown in the thread, and the Issue Alert dialog.
+- The first officer run failed for every test at sign-in because the per-phone sign-in limit (10 per 15 minutes) was used up by per-test sign-ins. The spec now runs as a serial describe that signs in once per project and shares that session; the limit was not cleared or bypassed.
+- Earlier farmer acceptance (`e2e/consult.integration.spec.ts`) covers booking, cancellation, chat send, and history on both projects. The parallel booking collision is fixed: each project starts at its own slot offset and tries every available slot. The consult spec passed three parallel runs (desktop and mobile).
+- Verification: `eslint` and `tsc --noEmit` pass on the changed spec.
+- Recorded gaps: officer-initiated cancellation, officer ratings, and alert submission (M8) are not built, as recorded in the M7 decisions.
+- M8 is next; no M8 work has been started.
+
+### 2026-11-27 — M8 completed (stage 4 verified)
+
+- Stage 4 code was already in the working tree (migration `20261127100000_admin_report_review`, `src/server/admin-reports.ts`, the admin Reports section, and EN/BN strings). It was verified, not rewritten.
+- Verification: `tsc --noEmit`, `pnpm lint`, and `pnpm test` (31 passed, 3 live skipped) pass. Migration status reports the schema up to date on Neon. Rolled-back RLS probe as `app_runtime` passed for farmer and no-context callers; direct table access is denied.
+- Live acceptance: `e2e/community.integration.spec.ts` created a real open report (2 of 2 passed), then `e2e/admin.integration.spec.ts` passed 10 of 10 on desktop and mobile, including Check and Done. Audit: 7 RESOLVE rows, 7 reports DONE, none OPEN.
+- Config finding: `.env.local` has two `DATABASE_URL` lines and the later one (local `krishi_bondhu`) takes effect, so the first probe and the first live attempts ran against the wrong database. Fixed for the runs only by passing the Neon `app_runtime` URL explicitly. The file itself was not changed; the duplicate should be removed by the owner.
+- M8 is complete. M9 (end-to-end integration and release readiness) is next; no M9 work has been started.

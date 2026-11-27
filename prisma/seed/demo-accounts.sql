@@ -1,0 +1,160 @@
+-- Demo dataset for the existing demo accounts (Farmer, Officer, Admin).
+-- Idempotent: every row has a fixed id (or a unique key) and is upserted, so re-running
+-- refreshes the same rows instead of duplicating them.
+--
+-- Run by hand against the OWNER connection, after migrations are applied:
+--   psql "$DATABASE_URL_UNPOOLED" -v ON_ERROR_STOP=1 \
+--     -v farmer_phone="$E2E_FARMER_PHONE" \
+--     -v officer_phone="$E2E_OFFICER_PHONE" \
+--     -v admin_phone="$E2E_ADMIN_PHONE" \
+--     -f prisma/seed/demo-accounts.sql
+--
+-- Phone numbers are passed as psql variables so they never appear in this file.
+-- Passwords are not touched. Dates are relative to now (Asia/Dhaka), so bookings
+-- stay upcoming or past as the demo ages; re-run to refresh them.
+
+BEGIN;
+
+CREATE TEMP TABLE demo_ids AS
+SELECT
+  (SELECT id FROM "users" WHERE "phoneNumber" = :'farmer_phone'  AND role = 'FARMER')  AS farmer,
+  (SELECT id FROM "users" WHERE "phoneNumber" = :'officer_phone' AND role = 'OFFICER') AS officer,
+  (SELECT id FROM "users" WHERE "phoneNumber" = :'admin_phone'   AND role = 'ADMIN')   AS admin;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM demo_ids WHERE farmer IS NULL OR officer IS NULL OR admin IS NULL) THEN
+    RAISE EXCEPTION 'A demo account was not found for the given phone number';
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Officer: a verified expert with a profile and weekly availability.
+-- ---------------------------------------------------------------------------
+INSERT INTO "expert_profiles" ("userId", "title", "specialties", "feeTaka")
+SELECT officer, 'Agriculture Officer, Upazila Office', '{CROP_DOCTOR,MARKET_ADVICE}', 0 FROM demo_ids
+ON CONFLICT ("userId") DO UPDATE SET
+  "title" = EXCLUDED."title",
+  "specialties" = EXCLUDED."specialties",
+  "feeTaka" = EXCLUDED."feeTaka";
+
+DELETE FROM "expert_weekly_hours" WHERE "userId" = (SELECT officer FROM demo_ids);
+
+-- Sunday–Thursday, 10:00–13:00 and 16:00–18:00 (Dhaka).
+INSERT INTO "expert_weekly_hours" ("userId", "weekday", "startMinute", "endMinute")
+SELECT d.officer, w.weekday, v.start_min, v.end_min
+FROM demo_ids d
+CROSS JOIN (VALUES (0), (1), (2), (3), (4)) AS w(weekday)
+CROSS JOIN (VALUES (600, 780), (960, 1080)) AS v(start_min, end_min);
+
+-- ---------------------------------------------------------------------------
+-- Farmer: land, crops, tasks, cashflow, community posts.
+-- ---------------------------------------------------------------------------
+INSERT INTO "cultivated_plots" ("id", "userId", "label", "amount", "unit") VALUES
+  ('00000000-0000-4000-8000-00000000d001', (SELECT farmer FROM demo_ids), 'North plot', 150, 'decimal'),
+  ('00000000-0000-4000-8000-00000000d002', (SELECT farmer FROM demo_ids), 'Riverside plot', 0.5, 'acre')
+ON CONFLICT ("id") DO UPDATE SET "label" = EXCLUDED."label", "amount" = EXCLUDED."amount", "unit" = EXCLUDED."unit";
+
+INSERT INTO "crop_plans" ("id", "userId", "cropName", "startDate", "totalDays") VALUES
+  ('00000000-0000-4000-8000-00000000d010', (SELECT farmer FROM demo_ids), 'Boro Rice', current_date - 40, 120),
+  ('00000000-0000-4000-8000-00000000d011', (SELECT farmer FROM demo_ids), 'Potato', current_date + 20, 90)
+ON CONFLICT ("id") DO UPDATE SET "cropName" = EXCLUDED."cropName", "startDate" = EXCLUDED."startDate", "totalDays" = EXCLUDED."totalDays";
+
+INSERT INTO "farm_tasks" ("id", "userId", "title", "dueDate", "isCompleted", "completedAt") VALUES
+  ('00000000-0000-4000-8000-00000000d020', (SELECT farmer FROM demo_ids), 'Apply urea top-dressing on North plot', current_date, false, NULL),
+  ('00000000-0000-4000-8000-00000000d021', (SELECT farmer FROM demo_ids), 'Check paddy field for stem borers', current_date + 1, false, NULL),
+  ('00000000-0000-4000-8000-00000000d022', (SELECT farmer FROM demo_ids), 'Buy certified potato seed', current_date - 2, true, now() - interval '2 days'),
+  ('00000000-0000-4000-8000-00000000d023', (SELECT farmer FROM demo_ids), 'Clean irrigation channel before rain', current_date + 3, false, NULL)
+ON CONFLICT ("id") DO UPDATE SET
+  "title" = EXCLUDED."title", "dueDate" = EXCLUDED."dueDate",
+  "isCompleted" = EXCLUDED."isCompleted", "completedAt" = EXCLUDED."completedAt";
+
+INSERT INTO "cost_records" ("id", "userId", "title", "category", "amountTaka", "recordDate", "note") VALUES
+  ('00000000-0000-4000-8000-00000000d030', (SELECT farmer FROM demo_ids), 'Boro seed (BRRI dhan29)', 'Seed', 1800, current_date - 40, '5 kg bag from the upazila agriculture office'),
+  ('00000000-0000-4000-8000-00000000d031', (SELECT farmer FROM demo_ids), 'Urea fertilizer', 'Fertilizer', 1200, current_date - 20, NULL),
+  ('00000000-0000-4000-8000-00000000d032', (SELECT farmer FROM demo_ids), 'Irrigation pump diesel', 'Irrigation', 950, current_date - 9, NULL)
+ON CONFLICT ("id") DO UPDATE SET
+  "title" = EXCLUDED."title", "category" = EXCLUDED."category", "amountTaka" = EXCLUDED."amountTaka",
+  "recordDate" = EXCLUDED."recordDate", "note" = EXCLUDED."note";
+
+INSERT INTO "income_records" ("id", "userId", "title", "amountTaka", "recordDate", "note") VALUES
+  ('00000000-0000-4000-8000-00000000d040', (SELECT farmer FROM demo_ids), 'Paddy sale at Sadar bazar', 28500, current_date - 6, 'Sold 40 maund of last season paddy'),
+  ('00000000-0000-4000-8000-00000000d041', (SELECT farmer FROM demo_ids), 'Vegetable sale', 4200, current_date - 3, NULL)
+ON CONFLICT ("id") DO UPDATE SET
+  "title" = EXCLUDED."title", "amountTaka" = EXCLUDED."amountTaka",
+  "recordDate" = EXCLUDED."recordDate", "note" = EXCLUDED."note";
+
+INSERT INTO "community_posts" ("id", "authorId", "body", "createdAt") VALUES
+  ('00000000-0000-4000-8000-00000000d050', (SELECT farmer FROM demo_ids),
+   'Boro paddy is at tillering. Has anyone seen yellowing on the lower leaves after the recent rain?',
+   now() - interval '1 day'),
+  ('00000000-0000-4000-8000-00000000d051', (SELECT farmer FROM demo_ids),
+   'Tip: check field drainage before applying urea so it does not wash away in the rain.',
+   now() - interval '3 hours')
+ON CONFLICT ("id") DO UPDATE SET "body" = EXCLUDED."body", "createdAt" = EXCLUDED."createdAt";
+
+-- Admin queue: one open community report from the farmer on another farmer's post.
+INSERT INTO "community_reports" ("id", "postId", "reporterId", "reason", "status")
+SELECT '00000000-0000-4000-8000-00000000d090', p.id, d.farmer,
+       'Post looks like an advert for a pesticide shop', 'OPEN'
+FROM demo_ids d
+JOIN LATERAL (SELECT id FROM "community_posts" WHERE "authorId" <> d.farmer ORDER BY "createdAt" LIMIT 1) p ON true
+ON CONFLICT ("postId", "reporterId") DO UPDATE SET "reason" = EXCLUDED."reason", "status" = 'OPEN';
+
+-- ---------------------------------------------------------------------------
+-- Consultations between the farmer and the officer (expert), and one with another expert.
+-- Times are Asia/Dhaka, on a 30-minute grid, relative to today.
+-- ---------------------------------------------------------------------------
+INSERT INTO "consultations" ("id", "farmerId", "officerId", "startsAt", "endsAt", "callType", "location", "reason", "status", "createdAt", "cancelledAt")
+SELECT v.id, d.farmer, v.officer, v.starts, v.starts + interval '30 minutes', v.call_type, v.location, v.reason, v.status, now() - interval '4 days', v.cancelled
+FROM demo_ids d
+CROSS JOIN LATERAL (VALUES
+  ('00000000-0000-4000-8000-00000000d070'::uuid, d.officer,
+   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '1 day 10 hours') AT TIME ZONE 'Asia/Dhaka',
+   'CALL', NULL::text, 'Yellowing on lower paddy leaves after the rain. Need advice on the nitrogen dose.', 'BOOKED', NULL::timestamptz),
+  ('00000000-0000-4000-8000-00000000d071'::uuid, '00000000-0000-4000-8000-0000000000e1'::uuid,
+   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '2 days 11 hours') AT TIME ZONE 'Asia/Dhaka',
+   'VISIT', 'North plot, Sadar Upazila', 'Soil test report needs review before the potato planting.', 'BOOKED', NULL::timestamptz),
+  ('00000000-0000-4000-8000-00000000d072'::uuid, '00000000-0000-4000-8000-0000000000e2'::uuid,
+   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '-3 days 10 hours') AT TIME ZONE 'Asia/Dhaka',
+   'CALL', NULL::text, 'The cow has not eaten well for two days. Asking about feed and symptoms.', 'BOOKED', NULL::timestamptz),
+  ('00000000-0000-4000-8000-00000000d073'::uuid, '00000000-0000-4000-8000-0000000000e3'::uuid,
+   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '-5 days 16 hours') AT TIME ZONE 'Asia/Dhaka',
+   'CALL', NULL::text, 'Want to check the market price trend before selling the boro harvest.', 'CANCELLED', now() - interval '6 days')
+) AS v(id, officer, starts, call_type, location, reason, status, cancelled)
+ON CONFLICT ("id") DO UPDATE SET
+  "startsAt" = EXCLUDED."startsAt", "endsAt" = EXCLUDED."endsAt", "callType" = EXCLUDED."callType",
+  "location" = EXCLUDED."location", "reason" = EXCLUDED."reason", "status" = EXCLUDED."status",
+  "cancelledAt" = EXCLUDED."cancelledAt";
+
+-- ---------------------------------------------------------------------------
+-- Farmer–officer chat thread with three messages.
+-- ---------------------------------------------------------------------------
+INSERT INTO "expert_threads" ("id", "farmerId", "officerId", "createdAt")
+SELECT '00000000-0000-4000-8000-00000000d060', farmer, officer, now() - interval '3 days' FROM demo_ids
+ON CONFLICT ("farmerId", "officerId") DO NOTHING;
+
+INSERT INTO "expert_messages" ("id", "threadId", "senderId", "body", "createdAt")
+SELECT v.id, t.id, v.sender, v.body, v.created
+FROM demo_ids d
+JOIN "expert_threads" t ON t."farmerId" = d.farmer AND t."officerId" = d.officer
+CROSS JOIN LATERAL (VALUES
+  ('00000000-0000-4000-8000-00000000d061'::uuid, d.farmer,
+   'Could you look at my paddy leaves before our call tomorrow?', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-00000000d062'::uuid, d.officer,
+   'Yes. Please describe how far the yellowing has spread and the water depth in the field. I will confirm the nitrogen dose on the call.', now() - interval '47 hours'),
+  ('00000000-0000-4000-8000-00000000d063'::uuid, d.farmer,
+   'It started after three days of rain. The water is about 5 cm deep.', now() - interval '3 hours')
+) AS v(id, sender, body, created)
+ON CONFLICT ("id") DO UPDATE SET "body" = EXCLUDED."body", "createdAt" = EXCLUDED."createdAt";
+
+-- ---------------------------------------------------------------------------
+-- Admin queue: one officer applicant awaiting verification. No password, so this
+-- account cannot sign in; it exists only to populate the verification queue (M8).
+-- ---------------------------------------------------------------------------
+INSERT INTO "users" ("id", "phoneNumber", "role", "fullName", "passwordHash", "status", "officerVerifiedAt", "createdAt", "updatedAt")
+VALUES ('00000000-0000-4000-8000-0000000000a1', '01900000104', 'OFFICER', 'Rafiqul Islam', NULL, 'ACTIVE', NULL, now(), now())
+ON CONFLICT ("phoneNumber") DO UPDATE SET
+  "role" = 'OFFICER', "status" = 'ACTIVE', "officerVerifiedAt" = NULL, "updatedAt" = now();
+
+COMMIT;

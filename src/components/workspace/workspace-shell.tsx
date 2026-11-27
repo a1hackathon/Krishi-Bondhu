@@ -8,12 +8,16 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { FarmerHome } from "@/components/farmer/farmer-home";
 import { FarmerSuggestions } from "@/components/farmer/farmer-suggestions";
 import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
+import { FarmerCommunity } from "@/components/farmer/community-feed";
+import { FarmerConsult } from "@/components/farmer/farmer-consult";
+import { OfficerHome, OfficerMessages, OfficerScheduleView } from "@/components/officer/officer-workspace";
+import { AccountDirectory, AdminHome, AlertDirectory, ReportDirectory } from "@/components/admin/admin-workspace";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocationPicker, type LocationSelection } from "@/components/location-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/[locale]/auth-actions";
-import { approveOfficerAction, loadLocationOptionsAction, loadPendingOfficersAction, updateProfileLocationAction, updateProfileNameAction, type ProfileActionState } from "@/app/[locale]/workspace-actions";
+import { approveOfficerAction, loadLocationOptionsAction, loadOpenReportCountAction, loadPendingOfficersAction, updateProfileLocationAction, updateProfileNameAction, type ProfileActionState } from "@/app/[locale]/workspace-actions";
 import type { LocationData } from "@/server/location/types";
 import type { AccountProfile } from "@/server/profile";
 import type { PendingOfficer } from "@/server/officer-verification";
@@ -69,18 +73,22 @@ function selectionFromProfile(profile: AccountProfile): LocationSelection {
     : { divisionId: "", districtId: "", upazilaId: "", areaId: "" };
 }
 
-function NavItem({ section, active, compact, onClick }: { section: Section; active: boolean; compact?: boolean; onClick: () => void }) {
+function NavItem({ section, active, compact, badge, onClick }: { section: Section; active: boolean; compact?: boolean; badge?: number | null; onClick: () => void }) {
   const t = useTranslations("workspace");
   const Icon = section.icon;
+  const showBadge = typeof badge === "number" && badge > 0;
   return (
     <button
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"} ${compact ? "min-w-0 flex-col justify-center gap-1 px-1 py-2 text-[0.65rem]" : "w-full"}`}
+      className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"} ${compact ? "min-w-0 flex-col justify-center gap-1 px-1 py-2 text-[0.65rem]" : "w-full"}`}
     >
       <Icon aria-hidden="true" className="size-5 shrink-0" />
       <span className={compact ? "max-w-full truncate" : ""}>{t(section.title)}</span>
+      {showBadge && (
+        <span className={`${compact ? "absolute right-1 top-1" : "ml-auto"} min-w-5 rounded-full px-1.5 text-center text-xs font-semibold leading-5 ${active ? "bg-primary-foreground text-primary" : "bg-destructive text-destructive-foreground"}`}>{badge}</span>
+      )}
     </button>
   );
 }
@@ -280,8 +288,19 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
   const t = useTranslations("workspace");
   const locale = useLocale();
   const [activeSection, setActiveSection] = useState("home");
+  const [assistantContextPostId, setAssistantContextPostId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [openReports, setOpenReports] = useState<number | null>(null);
   const role = profile.role as Role;
+
+  useEffect(() => {
+    if (role !== "ADMIN") return;
+    let active = true;
+    loadOpenReportCountAction()
+      .then((count) => { if (active && count !== null) setOpenReports(count); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [role]);
   const sections = sectionConfig[role];
   const current = sections.find((section) => section.id === activeSection) ?? sections[0];
   const homeDescription = role === "FARMER" ? t("farmerHome") : role === "OFFICER" ? t("officerHome") : t("adminHome");
@@ -311,7 +330,7 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
       <div className="mx-auto flex max-w-[1440px]">
         <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-64 shrink-0 flex-col border-r border-border p-4 md:flex">
           <nav aria-label={t("workspaceNavigation")} className="space-y-1">
-            {sections.map((section) => <NavItem key={section.id} section={section} active={current.id === section.id} onClick={() => setActiveSection(section.id)} />)}
+            {sections.map((section) => <NavItem key={section.id} section={section} active={current.id === section.id} badge={role === "ADMIN" && section.id === "reports" ? openReports : null} onClick={() => setActiveSection(section.id)} />)}
           </nav>
           <div className="mt-auto rounded-2xl bg-muted/60 p-4"><p className="text-sm font-semibold">{profile.fullName}</p><p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin aria-hidden="true" className="size-3.5" />{localizedLocation}</p></div>
         </aside>
@@ -334,15 +353,29 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
               <FarmerSuggestions />
             )}
             {current.id === "assistant" && role === "FARMER" && (
-              <KrishiAiAssistant />
+              <KrishiAiAssistant contextPostId={assistantContextPostId} onContextUsed={() => setAssistantContextPostId(null)} />
             )}
-            {current.id !== "home" && !(role === "FARMER" && (current.id === "suggestions" || current.id === "assistant")) && (
+            {current.id === "community" && role === "FARMER" && (
+              <FarmerCommunity onAskAi={(postId) => { setAssistantContextPostId(postId); setActiveSection("assistant"); }} />
+            )}
+            {current.id === "consult" && role === "FARMER" && <FarmerConsult />}
+            {current.id === "home" && role === "OFFICER" && <div className="mt-6"><OfficerHome /></div>}
+            {current.id === "home" && role === "ADMIN" && <div className="mt-6"><AdminHome /></div>}
+            {current.id === "schedule" && role === "OFFICER" && <OfficerScheduleView />}
+            {current.id === "messages" && role === "OFFICER" && <OfficerMessages />}
+            {current.id !== "home" && !(role === "FARMER" && ["suggestions", "assistant", "community", "consult"].includes(current.id)) && !(role === "OFFICER" && ["schedule", "messages"].includes(current.id)) && (
               <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-9">
                 <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-muted text-primary"><current.icon aria-hidden="true" className="size-6" /></div>
                 <h2 className="text-2xl font-semibold tracking-tight">{t(current.title)}</h2>
                 {role === "ADMIN" && current.id === "officers"
-                  ? <div className="mt-4"><OfficerVerificationPanel /></div>
-                  : <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">{t("comingSoon")}</p>}
+                  ? <div className="mt-4 space-y-8"><OfficerVerificationPanel /><AccountDirectory role="OFFICER" /></div>
+                  : role === "ADMIN" && current.id === "farmers"
+                    ? <div className="mt-4"><AccountDirectory role="FARMER" /></div>
+                    : role === "ADMIN" && current.id === "alerts"
+                      ? <div className="mt-4"><AlertDirectory /></div>
+                      : role === "ADMIN" && current.id === "reports"
+                        ? <div className="mt-4"><ReportDirectory onCountChange={setOpenReports} /></div>
+                        : <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">{t("comingSoon")}</p>}
               </section>
             )}
           </div>
@@ -351,7 +384,7 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
 
       <nav aria-label={t("workspaceNavigation")} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl md:hidden">
         <div className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${sections.length}, minmax(0, 1fr))` }}>
-          {sections.map((section) => <NavItem key={section.id} section={section} active={current.id === section.id} compact onClick={() => setActiveSection(section.id)} />)}
+          {sections.map((section) => <NavItem key={section.id} section={section} active={current.id === section.id} compact badge={role === "ADMIN" && section.id === "reports" ? openReports : null} onClick={() => setActiveSection(section.id)} />)}
         </div>
       </nav>
 

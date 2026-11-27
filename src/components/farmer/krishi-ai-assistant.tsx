@@ -25,7 +25,7 @@ function formatDateTime(iso: string, locale: string) {
   }
 }
 
-export function KrishiAiAssistant() {
+export function KrishiAiAssistant({ contextPostId = null, onContextUsed }: { contextPostId?: string | null; onContextUsed?: () => void } = {}) {
   const t = useTranslations("assistant");
   const locale = useLocale();
 
@@ -121,11 +121,14 @@ export function KrishiAiAssistant() {
           conversationId: currentConvId ?? undefined,
           prompt: trimmed,
           locale,
+          contextPostId: currentConvId ? undefined : contextPostId ?? undefined,
         },
         locale
       );
 
       if (res.ok) {
+        // The community post context applies only to the chat it started.
+        if (!currentConvId && contextPostId) onContextUsed?.();
         setCurrentConvId(res.data.conversationId);
         setCurrentConvTitle(res.data.conversationTitle);
         setMessages((prev) => {

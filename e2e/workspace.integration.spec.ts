@@ -39,7 +39,7 @@ test("signed-in farmer lands in the workspace, navigates, edits name and locatio
   // Responsive navigation: the visible nav (sidebar on desktop, bottom bar on mobile) switches sections.
   const nav = page.getByRole("navigation", { name: "Workspace navigation" }).filter({ visible: true }).first();
   await nav.getByRole("button", { name: "Suggestions" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Suggestions" })).toBeVisible();
+  await expect(page.getByText("Personalized agricultural suggestions", { exact: false })).toBeVisible();
 
   // Profile name edit.
   await page.getByRole("button", { name: "Open profile" }).click();

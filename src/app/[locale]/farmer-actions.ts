@@ -12,6 +12,7 @@ import {
   type CashRecord, type CropPlanItem, type FarmTaskItem, type PlotItem,
 } from "@/server/farmer/records";
 import { listFarmerSuggestions, refreshFarmerSuggestions, type SuggestionItem } from "@/server/farmer/suggestions";
+import { loadPostForAssistant } from "@/server/community/community";
 import {
   deleteFarmerConversation, getFarmerConversation, listFarmerConversations, sendFarmerMessage,
   type ConversationDetail, type ConversationSummary, type ChatMessageItem,
@@ -318,6 +319,7 @@ const messageInputSchema = z.object({
   conversationId: z.string().uuid().optional(),
   prompt: z.string().trim().min(1).max(1000),
   locale: z.string().max(10).optional(),
+  contextPostId: z.string().uuid().optional(),
 });
 
 export type SendMessageResult =
@@ -341,10 +343,15 @@ export async function sendAssistantMessageAction(input: unknown, locale = "en"):
   if (typeof farmer === "string") return { ok: false, message: failureMessage(t, farmer) };
 
   try {
+    // A community post is passed as read-only context; it is loaded only if the farmer can read it.
+    const contextNote = parsed.data.contextPostId && !parsed.data.conversationId
+      ? await loadPostForAssistant(farmer.id, parsed.data.contextPostId)
+      : null;
     const result = await sendFarmerMessage(farmer.id, {
       conversationId: parsed.data.conversationId,
       prompt: parsed.data.prompt,
       locale: parsed.data.locale ?? locale,
+      contextNote,
     });
     return { ok: true, data: result };
   } catch (error) {

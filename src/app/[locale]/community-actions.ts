@@ -1,0 +1,220 @@
+"use server";
+
+import { headers } from "next/headers";
+import { z } from "zod";
+import { isSameOriginAction } from "@/server/auth/csrf";
+import { getCurrentUser } from "@/server/auth/service";
+import { logger } from "@/server/logger";
+import {
+  addComment, createCommunityPost, detectImageMime, listComments, listCommunityPosts, listNotifications,
+  loadAuthorContact, MAX_IMAGE_BYTES, markNotificationsRead, reportPost, setPostLiked,
+  type AuthorContact, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
+} from "@/server/community/community";
+
+export type CommunityActionState = { ok: boolean; message: string };
+export type CommunitySectionResult<T> = { ok: true; data: T } | { ok: false };
+
+const messages = {
+  en: {
+    origin: "This request could not be verified. Refresh and try again.",
+    session: "Your session has ended. Sign in again.",
+    farmerOnly: "Only Farmer accounts can use the community.",
+    invalid: "Check the highlighted fields and try again.",
+    posted: "Your post has been shared.",
+    commented: "Your comment has been added.",
+    reported: "Thank you. The post has been sent for review.",
+    alreadyReported: "You have already reported this post.",
+    ownPost: "You cannot report your own post.",
+    notFound: "This post could not be found. It may have been removed.",
+    imageType: "Upload a JPEG, PNG or WebP image.",
+    imageSize: "The image must be 2 MB or smaller.",
+    failed: "Could not save. Please try again.",
+  },
+  bn: {
+    origin: "অনুরোধটি যাচাই করা যায়নি। পৃষ্ঠাটি রিফ্রেশ করে আবার চেষ্টা করুন।",
+    session: "আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার সাইন ইন করুন।",
+    farmerOnly: "শুধুমাত্র কৃষক অ্যাকাউন্ট কমিউনিটিতে অংশ নিতে পারবে।",
+    invalid: "চিহ্নিত ঘরগুলো দেখে আবার চেষ্টা করুন।",
+    posted: "আপনার পোস্ট প্রকাশ হয়েছে।",
+    commented: "আপনার মন্তব্য যোগ হয়েছে।",
+    reported: "ধন্যবাদ। পোস্টটি পর্যালোচনার জন্য পাঠানো হয়েছে।",
+    alreadyReported: "আপনি এই পোস্টটি আগেই রিপোর্ট করেছেন।",
+    ownPost: "আপনি নিজের পোস্ট রিপোর্ট করতে পারবেন না।",
+    notFound: "এই পোস্টটি খুঁজে পাওয়া যায়নি। এটি মুছে ফেলা হয়ে থাকতে পারে।",
+    imageType: "JPEG, PNG বা WebP ছবি আপলোড করুন।",
+    imageSize: "ছবিটি ২ MB বা তার কম হতে হবে।",
+    failed: "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  },
+} as const;
+
+function copyFor(locale: string) {
+  return locale === "bn" ? messages.bn : messages.en;
+}
+
+const postBodySchema = z.string().trim().min(1).max(500);
+const commentBodySchema = z.string().trim().min(1).max(300);
+const reasonSchema = z.string().trim().max(300).transform((value) => value || null);
+const uuidSchema = z.string().uuid();
+
+async function canMutate(): Promise<boolean> {
+  return isSameOriginAction(await headers());
+}
+
+/** Resolves the signed-in Farmer, or the reason the request was refused. */
+async function currentFarmer(): Promise<{ id: string } | "session" | "role"> {
+  const user = await getCurrentUser();
+  if (!user) return "session";
+  if (user.role !== "FARMER") return "role";
+  return { id: user.id };
+}
+
+function refusal(t: ReturnType<typeof copyFor>, reason: "session" | "role"): CommunityActionState {
+  return { ok: false, message: reason === "session" ? t.session : t.farmerOnly };
+}
+
+export async function loadCommunityFeedAction(before?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  const cursor = before ? z.string().datetime().safeParse(before) : null;
+  if (cursor && !cursor.success) return { ok: false };
+  try {
+    return { ok: true, data: await listCommunityPosts(farmer.id, cursor?.data) };
+  } catch (error) {
+    logger.error("Failed to load community feed.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+/** Creates a post from a multipart form: `body` text and an optional `image` file. */
+export async function createCommunityPostAction(_previous: CommunityActionState, formData: FormData): Promise<CommunityActionState> {
+  const locale = String(formData.get("locale") ?? "en");
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsedBody = postBodySchema.safeParse(formData.get("body"));
+  if (!parsedBody.success) return { ok: false, message: t.invalid };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return refusal(t, farmer);
+
+  let image: ImageInput | null = null;
+  const file = formData.get("image");
+  if (file instanceof File && file.size > 0) {
+    if (file.size > MAX_IMAGE_BYTES) return { ok: false, message: t.imageSize };
+    const data = Buffer.from(await file.arrayBuffer());
+    const mime = detectImageMime(data);
+    if (!mime) return { ok: false, message: t.imageType };
+    image = { mime, data };
+  }
+
+  try {
+    await createCommunityPost(farmer.id, { body: parsedBody.data, image });
+    return { ok: true, message: t.posted };
+  } catch (error) {
+    logger.error("Failed to create community post.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+
+export async function setPostLikedAction(postId: unknown, liked: boolean, locale: string): Promise<CommunitySectionResult<{ likedByMe: boolean; likeCount: number }>> {
+  const id = uuidSchema.safeParse(postId);
+  if (!id.success || !(await canMutate())) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const result = await setPostLiked(farmer.id, id.data, liked);
+    return result ? { ok: true, data: result } : { ok: false };
+  } catch (error) {
+    logger.error("Failed to update like.", { error: error instanceof Error ? error.message : "unknown", locale });
+    return { ok: false };
+  }
+}
+
+export async function loadCommentsAction(postId: unknown): Promise<CommunitySectionResult<CommentItem[]>> {
+  const id = uuidSchema.safeParse(postId);
+  if (!id.success) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const data = await listComments(farmer.id, id.data);
+    return data ? { ok: true, data } : { ok: false };
+  } catch (error) {
+    logger.error("Failed to load comments.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function addCommentAction(postId: unknown, body: unknown, locale: string): Promise<CommunityActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const id = uuidSchema.safeParse(postId);
+  const text = commentBodySchema.safeParse(body);
+  if (!id.success || !text.success) return { ok: false, message: t.invalid };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return refusal(t, farmer);
+  try {
+    const added = await addComment(farmer.id, id.data, text.data);
+    return added ? { ok: true, message: t.commented } : { ok: false, message: t.notFound };
+  } catch (error) {
+    logger.error("Failed to add comment.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+
+export async function reportPostAction(postId: unknown, reason: unknown, locale: string): Promise<CommunityActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const id = uuidSchema.safeParse(postId);
+  const parsedReason = reasonSchema.safeParse(reason ?? "");
+  if (!id.success || !parsedReason.success) return { ok: false, message: t.invalid };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return refusal(t, farmer);
+  try {
+    const outcome = await reportPost(farmer.id, id.data, parsedReason.data);
+    switch (outcome) {
+      case "reported": return { ok: true, message: t.reported };
+      case "already-reported": return { ok: false, message: t.alreadyReported };
+      case "own-post": return { ok: false, message: t.ownPost };
+      default: return { ok: false, message: t.notFound };
+    }
+  } catch (error) {
+    logger.error("Failed to report post.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+
+export async function loadNotificationsAction(): Promise<CommunitySectionResult<{ items: NotificationItem[]; unreadCount: number }>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await listNotifications(farmer.id) };
+  } catch (error) {
+    logger.error("Failed to load notifications.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function markNotificationsReadAction(): Promise<CommunitySectionResult<null>> {
+  if (!(await canMutate())) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    await markNotificationsRead(farmer.id);
+    return { ok: true, data: null };
+  } catch (error) {
+    logger.error("Failed to mark notifications read.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function loadAuthorContactAction(authorId: unknown): Promise<CommunitySectionResult<AuthorContact>> {
+  const id = uuidSchema.safeParse(authorId);
+  if (!id.success) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const data = await loadAuthorContact(farmer.id, id.data);
+    return data ? { ok: true, data } : { ok: false };
+  } catch (error) {
+    logger.error("Failed to load author contact.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}

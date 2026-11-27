@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { Button } from "@/components/ui/button";
+import { createCommunityPostAction, type CommunityActionState } from "@/app/[locale]/community-actions";
+
+export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/** New question dialog: required text (1–500 characters) and an optional photo. */
+export function ComposeDialog({
+  locale,
+  onClose,
+  onPosted,
+}: {
+  locale: string;
+  onClose: () => void;
+  onPosted: (message: string) => void;
+}) {
+  const t = useTranslations("community");
+  const common = useTranslations("farmer");
+  const [body, setBody] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sending, startSend] = useTransition();
+
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  const trimmed = body.trim();
+
+  const handleFile = (selected: File | null) => {
+    setFileError(null);
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+    if (!ALLOWED_IMAGE_TYPES.includes(selected.type) || selected.size > MAX_IMAGE_BYTES) {
+      setFile(null);
+      setFileError(t("photoHelp"));
+      return;
+    }
+    setFile(selected);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trimmed) return;
+    const form = new FormData();
+    form.set("body", trimmed);
+    form.set("locale", locale);
+    if (file) form.set("image", file);
+    startSend(async () => {
+      const res: CommunityActionState = await createCommunityPostAction({ ok: false, message: "" }, form);
+      if (res.ok) {
+        onPosted(res.message);
+      } else {
+        setStatus({ ok: false, text: res.message });
+      }
+    });
+  };
+
+  return (
+    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
+        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(92vw,32rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl focus:outline-none">
+          <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <DialogPrimitive.Title className="text-lg font-semibold">{t("composeTitle")}</DialogPrimitive.Title>
+              <DialogPrimitive.Description className="mt-1 text-xs text-muted-foreground">{t("composeHelp")}</DialogPrimitive.Description>
+            </div>
+            <DialogPrimitive.Close asChild>
+              <Button variant="ghost" size="icon" aria-label={common("close")}>✕</Button>
+            </DialogPrimitive.Close>
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            <div>
+              <label htmlFor="community-post-body" className="block text-xs font-medium">{t("postBody")}</label>
+              <textarea
+                id="community-post-body"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                maxLength={500}
+                rows={5}
+                className="mt-1.5 w-full resize-none rounded-xl border border-input bg-background p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              />
+              <p className="mt-1 flex justify-between text-[0.7rem] text-muted-foreground">
+                <span>{t("postBodyHelp")}</span>
+                <span>{body.length}/500</span>
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="community-post-image" className="block text-xs font-medium">{t("photo")}</label>
+              <input
+                id="community-post-image"
+                type="file"
+                accept={ALLOWED_IMAGE_TYPES.join(",")}
+                onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+                className="mt-1.5 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:text-primary"
+              />
+              <p className="mt-1 text-[0.7rem] text-muted-foreground">{t("photoHelp")}</p>
+              {fileError && <p role="alert" className="mt-1 text-xs text-destructive">{fileError}</p>}
+              {preview && (
+                <div className="mt-3 space-y-2">
+                  {/* Local preview of the chosen file; next/image does not apply to blob URLs. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={preview} alt="" className="max-h-48 w-full rounded-xl border border-border object-cover" />
+                  <Button type="button" variant="outline" size="sm" onClick={() => handleFile(null)}>{t("removePhoto")}</Button>
+                </div>
+              )}
+            </div>
+
+            {status && (
+              <p role="status" className="rounded-xl bg-destructive/15 px-4 py-2.5 text-xs font-medium text-destructive">{status.text}</p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <DialogPrimitive.Close asChild>
+                <Button type="button" variant="outline" disabled={sending}>{common("cancel")}</Button>
+              </DialogPrimitive.Close>
+              <Button type="submit" disabled={sending || !trimmed}>
+                {sending ? common("saving") : t("publish")}
+              </Button>
+            </div>
+          </form>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

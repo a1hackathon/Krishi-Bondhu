@@ -1,0 +1,278 @@
+import "server-only";
+
+import { withAuthRlsContext } from "@/server/auth/rls";
+
+export const POST_PAGE_SIZE = 20;
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+export type AuthorSummary = { id: string; fullName: string; isExpert: boolean };
+export type AuthorContact = AuthorSummary & { phoneNumber: string };
+
+export type PostItem = {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: AuthorSummary;
+  isOwn: boolean;
+  imageUrl: string | null;
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
+  reportedByMe: boolean;
+};
+
+export type CommentItem = { id: string; body: string; createdAt: string; author: AuthorSummary; isOwn: boolean };
+
+export type NotificationItem = {
+  id: string;
+  kind: "LIKE" | "COMMENT";
+  createdAt: string;
+  isRead: boolean;
+  actor: AuthorSummary;
+  postId: string | null;
+  postPreview: string | null;
+};
+
+export type ImageInput = { mime: "image/jpeg" | "image/png" | "image/webp"; data: Buffer };
+
+type AuthorRow = { id: string; fullName: string; isExpert: boolean };
+type AuthorContactRow = AuthorRow & { phoneNumber: string };
+
+/** Detects the image type from its leading bytes; the client-supplied type is never trusted. */
+export function detectImageMime(data: Uint8Array): ImageInput["mime"] | null {
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "image/jpeg";
+  if (data.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => data[index] === byte)) return "image/png";
+  if (
+    data.length >= 12 &&
+    String.fromCharCode(...data.slice(0, 4)) === "RIFF" &&
+    String.fromCharCode(...data.slice(8, 12)) === "WEBP"
+  ) return "image/webp";
+  return null;
+}
+
+async function loadAuthors(tx: Parameters<Parameters<typeof withAuthRlsContext>[1]>[0], ids: string[]): Promise<Map<string, AuthorRow>> {
+  const unique = [...new Set(ids)];
+  const map = new Map<string, AuthorRow>();
+  if (unique.length === 0) return map;
+  const rows = await tx.$queryRaw<AuthorRow[]>`SELECT * FROM community_author_profiles(${unique}::uuid[])`;
+  for (const row of rows) map.set(row.id, row);
+  return map;
+}
+
+/**
+ * Inserts a notification without RETURNING. Prisma's create() reads the new row back, and the
+ * notifications SELECT policy only lets the recipient read, so the actor's insert would be rejected.
+ * The INSERT policy still requires actorId = caller and recipientId <> caller.
+ */
+async function insertNotification(
+  tx: Parameters<Parameters<typeof withAuthRlsContext>[1]>[0],
+  input: { recipientId: string; actorId: string; postId: string; kind: "LIKE" | "COMMENT" },
+): Promise<void> {
+  await tx.$executeRaw`INSERT INTO "notifications" ("recipientId", "actorId", "postId", "kind")
+    VALUES (${input.recipientId}::uuid, ${input.actorId}::uuid, ${input.postId}::uuid, ${input.kind})`;
+}
+
+async function loadAuthorContactRow(tx: Parameters<Parameters<typeof withAuthRlsContext>[1]>[0], authorId: string): Promise<AuthorContactRow | undefined> {
+  const rows = await tx.$queryRaw<AuthorContactRow[]>`SELECT * FROM community_author_contact(${authorId}::uuid)`;
+  return rows[0];
+}
+
+function summarize(row: AuthorRow | undefined): AuthorSummary {
+  return { id: row?.id ?? "", fullName: row?.fullName ?? "Farmer", isExpert: row?.isExpert ?? false };
+}
+
+export async function listCommunityPosts(userId: string, before?: string): Promise<{ items: PostItem[]; nextCursor: string | null }> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const rows = await tx.communityPost.findMany({
+      where: before ? { createdAt: { lt: new Date(before) } } : undefined,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: POST_PAGE_SIZE + 1,
+      select: {
+        id: true,
+        authorId: true,
+        body: true,
+        imageMime: true,
+        createdAt: true,
+        _count: { select: { likes: true, comments: true } },
+        likes: { where: { userId }, select: { userId: true } },
+        reports: { where: { reporterId: userId }, select: { id: true } },
+      },
+    });
+    const pageRows = rows.slice(0, POST_PAGE_SIZE);
+    const authors = await loadAuthors(tx, pageRows.map((row) => row.authorId));
+    const items = pageRows.map((row): PostItem => ({
+      id: row.id,
+      body: row.body,
+      createdAt: row.createdAt.toISOString(),
+      author: summarize(authors.get(row.authorId)),
+      isOwn: row.authorId === userId,
+      imageUrl: row.imageMime ? `/api/v1/community/posts/${row.id}/image` : null,
+      likeCount: row._count.likes,
+      commentCount: row._count.comments,
+      likedByMe: row.likes.length > 0,
+      reportedByMe: row.reports.length > 0,
+    }));
+    const last = pageRows.at(-1);
+    return {
+      items,
+      nextCursor: rows.length > POST_PAGE_SIZE && last ? last.createdAt.toISOString() : null,
+    };
+  });
+}
+
+export async function createCommunityPost(userId: string, input: { body: string; image: ImageInput | null }): Promise<string> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const row = await tx.communityPost.create({
+      data: {
+        authorId: userId,
+        body: input.body,
+        imageData: input.image ? new Uint8Array(input.image.data) : null,
+        imageMime: input.image ? input.image.mime : null,
+      },
+      select: { id: true },
+    });
+    return row.id;
+  });
+}
+
+/** Returns the post image bytes if the caller can read the post; null otherwise. */
+export async function loadPostImage(userId: string, postId: string): Promise<ImageInput | null> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const row = await tx.communityPost.findFirst({
+      where: { id: postId, imageMime: { not: null } },
+      select: { imageData: true, imageMime: true },
+    });
+    if (!row || !row.imageData || !row.imageMime) return null;
+    return { mime: row.imageMime as ImageInput["mime"], data: Buffer.from(row.imageData) };
+  });
+}
+
+/** Sets the caller's like on a post; returns null when the post is not visible. */
+export async function setPostLiked(userId: string, postId: string, liked: boolean): Promise<{ likedByMe: boolean; likeCount: number } | null> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const post = await tx.communityPost.findFirst({ where: { id: postId }, select: { id: true, authorId: true } });
+    if (!post) return null;
+    const key = { postId_userId: { postId, userId } };
+    if (liked) {
+      const existing = await tx.communityPostLike.findUnique({ where: key, select: { postId: true } });
+      if (!existing) {
+        await tx.communityPostLike.create({ data: { postId, userId } });
+        if (post.authorId !== userId) {
+          await insertNotification(tx, { recipientId: post.authorId, actorId: userId, postId, kind: "LIKE" });
+        }
+      }
+    } else {
+      await tx.communityPostLike.deleteMany({ where: { postId, userId } });
+    }
+    const likeCount = await tx.communityPostLike.count({ where: { postId } });
+    return { likedByMe: liked, likeCount };
+  });
+}
+
+export async function listComments(userId: string, postId: string): Promise<CommentItem[] | null> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const post = await tx.communityPost.findFirst({ where: { id: postId }, select: { id: true } });
+    if (!post) return null;
+    const rows = await tx.communityComment.findMany({
+      where: { postId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: 200,
+      select: { id: true, authorId: true, body: true, createdAt: true },
+    });
+    const authors = await loadAuthors(tx, rows.map((row) => row.authorId));
+    return rows.map((row) => ({
+      id: row.id,
+      body: row.body,
+      createdAt: row.createdAt.toISOString(),
+      author: summarize(authors.get(row.authorId)),
+      isOwn: row.authorId === userId,
+    }));
+  });
+}
+
+export async function addComment(userId: string, postId: string, body: string): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const post = await tx.communityPost.findFirst({ where: { id: postId }, select: { id: true, authorId: true } });
+    if (!post) return false;
+    await tx.communityComment.create({ data: { postId, authorId: userId, body } });
+    if (post.authorId !== userId) {
+      await insertNotification(tx, { recipientId: post.authorId, actorId: userId, postId, kind: "COMMENT" });
+    }
+    return true;
+  });
+}
+
+export type ReportOutcome = "reported" | "already-reported" | "own-post" | "not-found";
+
+export async function reportPost(userId: string, postId: string, reason: string | null): Promise<ReportOutcome> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const post = await tx.communityPost.findFirst({ where: { id: postId }, select: { id: true, authorId: true } });
+    if (!post) return "not-found";
+    if (post.authorId === userId) return "own-post";
+    const existing = await tx.communityReport.findUnique({
+      where: { postId_reporterId: { postId, reporterId: userId } },
+      select: { id: true },
+    });
+    if (existing) return "already-reported";
+    await tx.communityReport.create({ data: { postId, reporterId: userId, reason } });
+    return "reported";
+  });
+}
+
+export async function listNotifications(userId: string): Promise<{ items: NotificationItem[]; unreadCount: number }> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const [rows, unreadCount] = await Promise.all([
+      tx.appNotification.findMany({
+        where: { recipientId: userId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 30,
+        select: {
+          id: true, kind: true, actorId: true, postId: true, readAt: true, createdAt: true,
+          post: { select: { body: true } },
+        },
+      }),
+      tx.appNotification.count({ where: { recipientId: userId, readAt: null } }),
+    ]);
+    const authors = await loadAuthors(tx, rows.map((row) => row.actorId));
+    return {
+      unreadCount,
+      items: rows.map((row) => ({
+        id: row.id,
+        kind: row.kind as NotificationItem["kind"],
+        createdAt: row.createdAt.toISOString(),
+        isRead: row.readAt !== null,
+        actor: summarize(authors.get(row.actorId)),
+        postId: row.postId,
+        postPreview: row.post ? row.post.body.slice(0, 80) : null,
+      })),
+    };
+  });
+}
+
+export async function markNotificationsRead(userId: string): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.appNotification.updateMany({
+    where: { recipientId: userId, readAt: null },
+    data: { readAt: new Date() },
+  }));
+}
+
+/** Contact card for the profile dialog. Phone is shown only here, as the flow specifies. */
+export async function loadAuthorContact(userId: string, authorId: string): Promise<AuthorContact | null> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const row = await loadAuthorContactRow(tx, authorId);
+    if (!row) return null;
+    return { ...summarize(row), phoneNumber: row.phoneNumber };
+  });
+}
+
+/** Read-only text for the Krishi AI context, or null if the post is not visible to the caller. */
+export async function loadPostForAssistant(userId: string, postId: string): Promise<string | null> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const post = await tx.communityPost.findFirst({ where: { id: postId }, select: { body: true, authorId: true } });
+    if (!post) return null;
+    const authors = await loadAuthors(tx, [post.authorId]);
+    const author = summarize(authors.get(post.authorId));
+    const role = author.isExpert ? "verified officer" : "farmer";
+    return `Community post by ${author.fullName} (${role}), read-only: "${post.body.slice(0, 500)}"`;
+  });
+}

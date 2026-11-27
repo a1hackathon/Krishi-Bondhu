@@ -7,6 +7,34 @@ import { getLocationData } from "@/server/location/queries";
 import { getCurrentUser } from "@/server/auth/service";
 import { updateAccountLocation, updateAccountName } from "@/server/profile";
 import { listPendingOfficers, verifyOfficer, type PendingOfficer } from "@/server/officer-verification";
+import {
+  listReports,
+  loadReportComments,
+  loadReportPreview,
+  openReportCount,
+  resolveReport,
+  type ReportComment,
+  type ReportListPage,
+  type ReportPreview,
+} from "@/server/admin-reports";
+import {
+  listAccounts,
+  loadAdminHomeMetrics,
+  loadAdminRecentActivity,
+  setAccountBanned,
+  warnAccount,
+  type AccountListPage,
+} from "@/server/admin-workspace";
+import {
+  completeAlert,
+  confirmAlert,
+  issueAlert,
+  listAlerts,
+  pendingAlertCount,
+  submitOfficerAlert,
+  type AlertInput,
+  type AlertListPage,
+} from "@/server/admin-alerts";
 import { logger } from "@/server/logger";
 
 export type ProfileActionState = { ok: boolean; message: string };
@@ -24,6 +52,15 @@ const messages = {
     officerApproved: "Officer verified. They can now sign in.",
     officerNotFound: "This officer is no longer waiting for verification.",
     adminOnly: "Only Admin accounts can review officer verification.",
+    moderationNoteInvalid: "Enter a note of 1 to 300 characters.",
+    moderationTargetInvalid: "This account cannot be changed here.",
+    warned: "Warning recorded.", banned: "Account banned. Its sessions have ended.", restored: "Account restored.",
+    moderationNoChange: "No change was made. The account may already be in this state.",
+    alertInvalid: "Check the title, message, area, and end time, then try again.",
+    alertSubmitted: "Alert sent for admin confirmation.", alertIssued: "Alert issued.",
+    alertConfirmed: "Alert confirmed.", alertCompleted: "Alert marked done.",
+    alertNoChange: "No change was made. The alert may have already been confirmed, completed, or has ended.",
+    reportResolved: "Report marked done.", reportNoChange: "No change was made. This post has no open reports.",
   },
   bn: {
     origin: "অনুরোধটি যাচাই করা যায়নি। পৃষ্ঠাটি রিফ্রেশ করে আবার চেষ্টা করুন।",
@@ -37,6 +74,15 @@ const messages = {
     officerApproved: "কর্মকর্তা যাচাই করা হয়েছে। এখন তিনি সাইন ইন করতে পারবেন।",
     officerNotFound: "এই কর্মকর্তা আর যাচাইয়ের অপেক্ষায় নেই।",
     adminOnly: "শুধুমাত্র অ্যাডমিন অ্যাকাউন্ট কর্মকর্তা যাচাই দেখতে পারবে।",
+    moderationNoteInvalid: "১ থেকে ৩০০ অক্ষরের একটি নোট লিখুন।",
+    moderationTargetInvalid: "এই অ্যাকাউন্টটি এখানে পরিবর্তন করা যাবে না।",
+    warned: "সতর্কবার্তা রেকর্ড করা হয়েছে।", banned: "অ্যাকাউন্ট নিষিদ্ধ করা হয়েছে। এর সেশনগুলো শেষ হয়েছে।", restored: "অ্যাকাউন্ট পুনরুদ্ধার করা হয়েছে।",
+    moderationNoChange: "কোনো পরিবর্তন হয়নি। অ্যাকাউন্টটি হয়তো ইতিমধ্যে এই অবস্থায় আছে।",
+    alertInvalid: "শিরোনাম, বার্তা, এলাকা ও শেষ সময় পরীক্ষা করে আবার চেষ্টা করুন।",
+    alertSubmitted: "সতর্কতা অ্যাডমিন নিশ্চিতকরণের জন্য পাঠানো হয়েছে।", alertIssued: "সতর্কতা জারি করা হয়েছে।",
+    alertConfirmed: "সতর্কতা নিশ্চিত করা হয়েছে।", alertCompleted: "সতর্কতা সম্পন্ন হিসেবে চিহ্নিত হয়েছে।",
+    alertNoChange: "কোনো পরিবর্তন হয়নি। সতর্কতাটি হয়তো ইতিমধ্যে নিশ্চিত, সম্পন্ন বা শেষ হয়ে গেছে।",
+    reportResolved: "প্রতিবেদনটি সম্পন্ন হিসেবে চিহ্নিত হয়েছে।", reportNoChange: "কোনো পরিবর্তন হয়নি। এই পোস্টে খোলা কোনো প্রতিবেদন নেই।",
   },
 } as const;
 
@@ -90,6 +136,33 @@ export async function loadPendingOfficersAction(): Promise<PendingOfficer[]> {
   return listPendingOfficers(user.id);
 }
 
+export async function loadAdminHomeAction() {
+  if (!isSameOriginAction(await headers())) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  const [metrics, activity] = await Promise.all([
+    loadAdminHomeMetrics(user.id),
+    loadAdminRecentActivity(user.id),
+  ]);
+  return { metrics, activity };
+}
+
+const accountFilterSchema = z.object({
+  role: z.enum(["FARMER", "OFFICER"]),
+  districtId: z.number().int().positive().nullable(),
+  upazilaId: z.number().int().positive().nullable(),
+  page: z.number().int().min(0).max(10000),
+});
+
+export async function loadAccountListAction(input: unknown): Promise<AccountListPage | null> {
+  if (!isSameOriginAction(await headers())) return null;
+  const parsed = accountFilterSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  return listAccounts(user.id, parsed.data);
+}
+
 const officerIdSchema = z.string().uuid();
 
 export async function approveOfficerAction(
@@ -111,6 +184,184 @@ export async function approveOfficerAction(
       : { ok: false, message: t.officerNotFound };
   } catch (error) {
     logger.error("Officer verification failed.", { errorCode: error instanceof Error ? error.name : "unknown" });
+    return { ok: false, message: t.unavailable };
+  }
+}
+
+const moderationSchema = z.object({
+  userId: z.string().uuid(),
+  action: z.enum(["WARN", "BAN", "UNBAN"]),
+  note: z.string().trim().min(1).max(300),
+});
+
+export async function moderateAccountAction(input: unknown, locale: string): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = moderationSchema.safeParse(input);
+  if (!parsed.success) {
+    const noteProblem = parsed.error.issues.some((issue) => issue.path[0] === "note");
+    return { ok: false, message: noteProblem ? t.moderationNoteInvalid : t.moderationTargetInvalid };
+  }
+
+  try {
+    const user = await getCurrentUser();
+    if (!user) return { ok: false, message: t.session };
+    if (user.role !== "ADMIN") return { ok: false, message: t.adminOnly };
+    const { userId, action, note } = parsed.data;
+    const changed = action === "WARN"
+      ? await warnAccount(user.id, userId, note)
+      : await setAccountBanned(user.id, userId, action === "BAN", note);
+    if (!changed) return { ok: false, message: t.moderationNoChange };
+    const success = action === "WARN" ? t.warned : action === "BAN" ? t.banned : t.restored;
+    return { ok: true, message: success };
+  } catch (error) {
+    logger.error("Account moderation failed.", { errorCode: error instanceof Error ? error.name : "unknown" });
+    return { ok: false, message: t.unavailable };
+  }
+}
+
+const alertFilterSchema = z.object({
+  scope: z.enum(["ONGOING", "PAST"]),
+  districtId: z.number().int().positive().nullable(),
+  upazilaId: z.number().int().positive().nullable(),
+  page: z.number().int().min(0).max(10000),
+});
+
+export async function loadAlertListAction(input: unknown): Promise<AlertListPage | null> {
+  if (!isSameOriginAction(await headers())) return null;
+  const parsed = alertFilterSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  return listAlerts(user.id, parsed.data);
+}
+
+export async function loadPendingAlertCountAction(): Promise<number | null> {
+  if (!isSameOriginAction(await headers())) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  return pendingAlertCount(user.id);
+}
+
+const alertInputSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  body: z.string().trim().min(1).max(1000),
+  districtId: z.number().int().positive(),
+  upazilaId: z.number().int().positive().nullable(),
+  endsAt: z.string().datetime().nullable(),
+});
+
+const alertIdSchema = z.object({ alertId: z.string().uuid() });
+
+// Shared failure handling for alert actions. Messages are keyed as in moderation.
+async function runAlertAction(
+  locale: string,
+  role: "ADMIN" | "OFFICER",
+  run: (userId: string) => Promise<boolean>,
+  successKey: "alertSubmitted" | "alertIssued" | "alertConfirmed" | "alertCompleted",
+): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  try {
+    const user = await getCurrentUser();
+    if (!user) return { ok: false, message: t.session };
+    if (user.role !== role) return { ok: false, message: t.adminOnly };
+    const done = await run(user.id);
+    return done ? { ok: true, message: t[successKey] } : { ok: false, message: t.alertNoChange };
+  } catch (error) {
+    logger.error("Alert action failed.", { errorCode: error instanceof Error ? error.name : "unknown" });
+    return { ok: false, message: t.unavailable };
+  }
+}
+
+export async function submitOfficerAlertAction(input: unknown, locale: string): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = alertInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t.alertInvalid };
+  const data: AlertInput = parsed.data;
+  return runAlertAction(locale, "OFFICER", async (userId) => (await submitOfficerAlert(userId, data)) !== null, "alertSubmitted");
+}
+
+export async function issueAlertAction(input: unknown, locale: string): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = alertInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t.alertInvalid };
+  const data: AlertInput = parsed.data;
+  return runAlertAction(locale, "ADMIN", async (userId) => (await issueAlert(userId, data)) !== null, "alertIssued");
+}
+
+export async function confirmAlertAction(input: unknown, locale: string): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = alertIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t.alertNoChange };
+  const alertId = parsed.data.alertId;
+  return runAlertAction(locale, "ADMIN", (userId) => confirmAlert(userId, alertId), "alertConfirmed");
+}
+
+export async function completeAlertAction(input: unknown, locale: string): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = alertIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t.alertNoChange };
+  const alertId = parsed.data.alertId;
+  return runAlertAction(locale, "ADMIN", (userId) => completeAlert(userId, alertId), "alertCompleted");
+}
+
+const reportFilterSchema = z.object({
+  districtId: z.number().int().positive().nullable(),
+  upazilaId: z.number().int().positive().nullable(),
+  page: z.number().int().min(0).max(10000),
+});
+
+const postIdSchema = z.object({ postId: z.string().uuid() });
+
+export async function loadReportListAction(input: unknown): Promise<ReportListPage | null> {
+  if (!isSameOriginAction(await headers())) return null;
+  const parsed = reportFilterSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  return listReports(user.id, parsed.data);
+}
+
+export async function loadOpenReportCountAction(): Promise<number | null> {
+  if (!isSameOriginAction(await headers())) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  return openReportCount(user.id);
+}
+
+export type ReportPreviewPayload = { preview: ReportPreview; comments: ReportComment[] } | null;
+
+// Opens the Check dialog. Read-only; writes nothing.
+export async function loadReportPreviewAction(input: unknown): Promise<ReportPreviewPayload> {
+  if (!isSameOriginAction(await headers())) return null;
+  const parsed = postIdSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  const preview = await loadReportPreview(user.id, parsed.data.postId);
+  if (!preview) return null;
+  return { preview, comments: await loadReportComments(user.id, parsed.data.postId) };
+}
+
+// Marks a reported post Done, which removes it from the open list.
+export async function resolveReportAction(input: unknown, locale: string): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = postIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t.reportNoChange };
+  const postId = parsed.data.postId;
+  try {
+    const user = await getCurrentUser();
+    if (!user) return { ok: false, message: t.session };
+    if (user.role !== "ADMIN") return { ok: false, message: t.adminOnly };
+    const resolved = await resolveReport(user.id, postId);
+    return resolved > 0 ? { ok: true, message: t.reportResolved } : { ok: false, message: t.reportNoChange };
+  } catch (error) {
+    logger.error("Report action failed.", { errorCode: error instanceof Error ? error.name : "unknown" });
     return { ok: false, message: t.unavailable };
   }
 }

@@ -116,6 +116,8 @@ export async function sendFarmerMessage(
     conversationId?: string;
     prompt: string;
     locale?: string;
+    /** Read-only community post text, used only as initial context for a new chat. */
+    contextNote?: string | null;
   }
 ): Promise<{
   conversationId: string;
@@ -163,7 +165,7 @@ export async function sendFarmerMessage(
     if (!conversationId) {
       conversationTitle = generateTitleFromPrompt(prompt);
       // Initialize context with shadow copy key facts + initial inquiry topic
-      const initialTopic = `Initial inquiry: "${prompt.slice(0, 100)}"`;
+      const initialTopic = `Initial inquiry: "${prompt.slice(0, 100)}"${input.contextNote ? `\n${input.contextNote}` : ""}`;
       const conv = await tx.aiConversation.create({
         data: {
           userId,
