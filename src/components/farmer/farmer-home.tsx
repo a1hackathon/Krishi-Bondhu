@@ -1,18 +1,34 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, CloudSun, MapPin } from "lucide-react";
+import { AlertTriangle, CloudRain, CloudSun, Droplets, MapPin, Wind } from "lucide-react";
 import { loadFarmerAlertsAction } from "@/app/[locale]/farmer-actions";
 import type { FarmerAlertItem } from "@/server/farmer/records";
+import type { FarmerWeather } from "@/server/farmer/weather";
 import { CashflowCard, TaskCard } from "./task-and-cashflow-cards";
 import { CropCard, LandCard } from "./land-and-crop-cards";
 import { FarmCard } from "./farmer-card";
-import { formatDate, useSection } from "./farmer-shared";
+import { Loading, formatDate, formatNumber, useSection } from "./farmer-shared";
+
+function useWeather() {
+  const [weather, setWeather] = useState<FarmerWeather | null>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/v1/weather", { cache: "no-store", headers: { "x-forwarded-proto": "https" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (!cancelled) setWeather(data); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+  return { weather, loading };
+}
 
 /**
- * Farmer Home dashboard (M4 + M9). No weather provider is configured, so the weather card
- * states that it is unavailable and shows only the account's location name.
+ * Farmer Home dashboard (M4 + M9). Loads live WeatherAPI data for the farmer's district
+ * (or Dhaka when no location is set) and falls back cleanly when unavailable.
  * Active local alerts appear when confirmed by an admin for the farmer's district/upazila.
  */
 export function FarmerHome({ locationName }: { locationName: string | null }) {
@@ -20,6 +36,7 @@ export function FarmerHome({ locationName }: { locationName: string | null }) {
   const locale = useLocale();
   const alertLoader = useCallback(() => loadFarmerAlertsAction(), []);
   const { state: alertState } = useSection<FarmerAlertItem[]>(alertLoader);
+  const { weather, loading: weatherLoading } = useWeather();
   const alerts = alertState.status === "ready" ? alertState.data : [];
 
   return (
@@ -41,8 +58,52 @@ export function FarmerHome({ locationName }: { locationName: string | null }) {
         </FarmCard>
       )}
       <FarmCard testId="farmer-weather" title={t("weather")} icon={CloudSun}>
-        <p className="font-medium">{t("weatherUnavailable")}</p>
-        {locationName && <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="size-4" />{locationName}</p>}
+        {weatherLoading ? (
+          <Loading />
+        ) : weather ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-3">
+                <span className="text-3xl font-semibold tracking-tight">{formatNumber(weather.tempC, locale)}°C</span>
+                {weather.conditionText && <span className="text-sm font-medium text-muted-foreground">{weather.conditionText}</span>}
+              </div>
+              {weather.maxTempC !== null && weather.minTempC !== null && (
+                <span className="text-xs text-muted-foreground">
+                  {t("weatherHighLow", { high: formatNumber(weather.maxTempC, locale), low: formatNumber(weather.minTempC, locale) })}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 text-xs text-muted-foreground sm:grid-cols-4">
+              <div className="rounded-lg bg-muted/60 px-3 py-2">
+                <span className="block">{t("weatherFeelsLike")}</span>
+                <span className="mt-0.5 block text-sm font-medium text-foreground">{formatNumber(weather.feelsLikeC, locale)}°C</span>
+              </div>
+              <div className="rounded-lg bg-muted/60 px-3 py-2">
+                <span className="flex items-center gap-1"><Droplets aria-hidden="true" className="size-3.5" />{t("weatherHumidity")}</span>
+                <span className="mt-0.5 block text-sm font-medium text-foreground">{formatNumber(weather.humidity, locale)}%</span>
+              </div>
+              <div className="rounded-lg bg-muted/60 px-3 py-2">
+                <span className="flex items-center gap-1"><Wind aria-hidden="true" className="size-3.5" />{t("weatherWind")}</span>
+                <span className="mt-0.5 block text-sm font-medium text-foreground">{t("weatherWindValue", { value: formatNumber(weather.windKph, locale) })}</span>
+              </div>
+              {weather.rainChancePct !== null && (
+                <div className="rounded-lg bg-muted/60 px-3 py-2">
+                  <span className="flex items-center gap-1"><CloudRain aria-hidden="true" className="size-3.5" />{t("weatherRain")}</span>
+                  <span className="mt-0.5 block text-sm font-medium text-foreground">{formatNumber(weather.rainChancePct, locale)}%</span>
+                </div>
+              )}
+            </div>
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <MapPin aria-hidden="true" className="size-4" />
+              {locationName ?? t("weatherDefaultLocation")}
+            </p>
+          </div>
+        ) : (
+          <>
+            <p className="font-medium">{t("weatherUnavailable")}</p>
+            {locationName && <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="size-4" />{locationName}</p>}
+          </>
+        )}
       </FarmCard>
       <div className="grid gap-5 lg:grid-cols-2">
         <TaskCard />

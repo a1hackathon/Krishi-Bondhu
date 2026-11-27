@@ -130,6 +130,8 @@
   },
   "farmer": {
     "weather": "আবহাওয়া", "weatherUnavailable": "এই মুহূর্তে আবহাওয়ার তথ্য পাওয়া যাচ্ছে না",
+    "weatherFeelsLike": "অনুভূত তাপমাত্রা", "weatherHumidity": "আর্দ্রতা", "weatherWind": "বাতাস", "weatherWindValue": "{value} কিমি/ঘণ্টা",
+    "weatherRain": "বৃষ্টির সম্ভাবনা", "weatherHighLow": "সর্বোচ্চ: {high}° · সর্বনিম্ন: {low}°", "weatherDefaultLocation": "ঢাকা (ডিফল্ট — প্রোফাইলে আপনার অবস্থান সেট করুন)",
     "alerts": "স্থানীয় সতর্কতা", "alertEndsOn": "শেষ {date}",
     "tasks": "কাজের তালিকা", "tasksDone": "{done} / {total} সম্পন্ন", "addTask": "কাজ যোগ করুন", "noTasks": "এখনো কোনো কাজ নেই। প্রথম কাজটি যোগ করুন।", "taskTitle": "কাজের শিরোনাম", "taskTitleHelp": "৩ থেকে ১২০ অক্ষর", "dueDate": "শেষ তারিখ (ঐচ্ছিক)", "due": "শেষ তারিখ: {date}",
     "cashflow": "আয়-ব্যয়", "totalCost": "মোট ব্যয়", "totalIncome": "মোট আয়", "netProfit": "নিট লাভ", "addCost": "ব্যয় যোগ করুন", "addIncome": "আয় যোগ করুন", "seeDetails": "বিস্তারিত দেখুন", "cashflowDetails": "আয়-ব্যয়ের বিস্তারিত", "cashflowDetailsHelp": "সবচেয়ে নতুন রেকর্ড আগে দেখানো হচ্ছে।", "noCashflow": "এখনো কোনো ব্যয় বা আয়ের রেকর্ড নেই।",
