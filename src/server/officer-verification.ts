@@ -23,6 +23,17 @@ export async function listPendingOfficers(adminId: string): Promise<PendingOffic
   }));
 }
 
+export type OfficerDocument = { fileName: string; mimeType: string; data: Uint8Array };
+
+// Reads one Officer's signup document. admin_officer_document re-checks the active Admin in the database.
+export async function getOfficerDocument(adminId: string, officerId: string): Promise<OfficerDocument | null> {
+  const rows = await withAuthRlsContext({ userId: adminId }, (tx) => tx.$queryRaw<
+    { fileName: string; mimeType: string; data: Uint8Array }[]
+  >`SELECT "fileName", "mimeType", data FROM admin_officer_document(${officerId}::uuid)`);
+  const row = rows[0];
+  return row ? { fileName: row.fileName, mimeType: row.mimeType, data: row.data } : null;
+}
+
 export async function verifyOfficer(adminId: string, officerId: string): Promise<boolean> {
   const rows = await withAuthRlsContext({ userId: adminId }, (tx) => tx.$queryRaw<{ ok: boolean }[]>`
     SELECT admin_verify_officer(${officerId}::uuid) AS ok

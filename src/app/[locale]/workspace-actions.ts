@@ -6,7 +6,7 @@ import { isSameOriginAction } from "@/server/auth/csrf";
 import { getLocationData } from "@/server/location/queries";
 import { getCurrentUser } from "@/server/auth/service";
 import { updateAccountLocation, updateAccountName } from "@/server/profile";
-import { listPendingOfficers, verifyOfficer, type PendingOfficer } from "@/server/officer-verification";
+import { getOfficerDocument, listPendingOfficers, verifyOfficer, type PendingOfficer } from "@/server/officer-verification";
 import {
   listReports,
   loadReportComments,
@@ -134,6 +134,24 @@ export async function loadPendingOfficersAction(): Promise<PendingOfficer[]> {
   const user = await getCurrentUser();
   if (!user || user.role !== "ADMIN") return [];
   return listPendingOfficers(user.id);
+}
+
+export type OfficerDocumentPayload = { fileName: string; mimeType: string; base64: string } | null;
+
+// Returns an Officer's signup document to an active Admin only. Returns null when not allowed or absent.
+export async function loadOfficerDocumentAction(officerId: unknown): Promise<OfficerDocumentPayload> {
+  if (!isSameOriginAction(await headers())) return null;
+  const parsed = officerIdSchema.safeParse(officerId);
+  if (!parsed.success) return null;
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return null;
+  const document = await getOfficerDocument(user.id, parsed.data);
+  if (!document) return null;
+  return {
+    fileName: document.fileName,
+    mimeType: document.mimeType,
+    base64: Buffer.from(document.data).toString("base64"),
+  };
 }
 
 export async function loadAdminHomeAction() {

@@ -107,6 +107,26 @@ describe("auth identity service", () => {
     })).resolves.toMatchObject({ ok: true, user: { role: UserRole.ADMIN } });
   });
 
+  it("accepts the demo Admin code only for the demo Admin account, and the real code for others", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DEMO_ADMIN_ACCESS_CODE", "test-demo-admin-code");
+    vi.stubEnv("ADMIN_ACCESS_CODE", "test-real-admin-code");
+    vi.stubEnv("E2E_ADMIN_PHONE", "01799999999");
+
+    mocks.userFindUnique.mockResolvedValue({ ...farmer, phoneNumber: "01799999999", role: UserRole.ADMIN });
+    await expect(signIn({
+      phoneNumber: "01799999999", password: "demo-password", role: "ADMIN", adminAccessCode: "test-demo-admin-code",
+    })).resolves.toMatchObject({ ok: true });
+
+    mocks.userFindUnique.mockResolvedValue({ ...farmer, role: UserRole.ADMIN });
+    await expect(signIn({
+      phoneNumber: "01712345678", password: "demo-password", role: "ADMIN", adminAccessCode: "test-demo-admin-code",
+    })).resolves.toEqual({ ok: false, reason: "invalid" });
+    await expect(signIn({
+      phoneNumber: "01712345678", password: "demo-password", role: "ADMIN", adminAccessCode: "test-real-admin-code",
+    })).resolves.toMatchObject({ ok: true, user: { role: UserRole.ADMIN } });
+  });
+
   it("rejects unauthenticated and wrong-role access at the server role gate", async () => {
     mocks.cookieStore.get.mockReturnValueOnce(undefined);
     await expect(requireRole(UserRole.FARMER)).rejects.toThrow("Unauthorized.");
@@ -162,10 +182,20 @@ describe("auth identity service", () => {
     expect(duplicate).toEqual({ ok: false, reason: "duplicate" });
   });
 
-  it("requires the configured demo code for Admin signup", async () => {
+  it("requires ADMIN_ACCESS_CODE for Admin signup, and the demo code only for the demo Admin phone", async () => {
+    vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("DEMO_ADMIN_ACCESS_CODE", "test-admin-code");
+    vi.stubEnv("ADMIN_ACCESS_CODE", "test-real-admin-code");
+    vi.stubEnv("E2E_ADMIN_PHONE", "01799999999");
     const { registerAccount } = await import("./service");
     mocks.userFindUnique.mockResolvedValue(null);
+    const demoCodeOnOtherPhone = await registerAccount({
+      firstName: "Amin", lastName: "Uddin", phoneNumber: "01712345678",
+      password: "demo-password-123", role: "ADMIN", adminAccessCode: "test-admin-code",
+    });
+    expect(demoCodeOnOtherPhone).toEqual({ ok: false, reason: "invalid" });
+    expect(mocks.userCreate).not.toHaveBeenCalled();
+
     const invalid = await registerAccount({
       firstName: "Amin", lastName: "Uddin", phoneNumber: "01712345678",
       password: "demo-password-123", role: "ADMIN", adminAccessCode: "wrong",
@@ -175,7 +205,7 @@ describe("auth identity service", () => {
 
     const valid = await registerAccount({
       firstName: "Amin", lastName: "Uddin", phoneNumber: "01712345678",
-      password: "demo-password-123", role: "ADMIN", adminAccessCode: "test-admin-code",
+      password: "demo-password-123", role: "ADMIN", adminAccessCode: "test-real-admin-code",
     });
     expect(valid).toEqual({ ok: true, pendingVerification: false });
     expect(mocks.userCreate).toHaveBeenCalledWith(expect.objectContaining({

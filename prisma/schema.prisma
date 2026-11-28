@@ -59,8 +59,22 @@ model User {
   alertsConfirmed           FarmAlert[]               @relation("AlertConfirmer")
   alertActions              FarmAlertAction[]
   reportActions             CommunityReportAction[]
+  officerDocument           OfficerDocument?
 
   @@map("users")
+}
+
+model OfficerDocument {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @db.Uuid
+  fileName  String   @db.VarChar(120)
+  mimeType  String   @db.VarChar(30)
+  data      Bytes    @db.ByteA
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("officer_documents")
 }
 
 model AuthSession {

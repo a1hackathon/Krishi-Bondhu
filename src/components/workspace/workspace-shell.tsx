@@ -17,7 +17,7 @@ import { LocationPicker, type LocationSelection } from "@/components/location-pi
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/[locale]/auth-actions";
-import { approveOfficerAction, loadLocationOptionsAction, loadOpenReportCountAction, loadPendingOfficersAction, updateProfileLocationAction, updateProfileNameAction, type ProfileActionState } from "@/app/[locale]/workspace-actions";
+import { approveOfficerAction, loadLocationOptionsAction, loadOfficerDocumentAction, loadOpenReportCountAction, loadPendingOfficersAction, updateProfileLocationAction, updateProfileNameAction, type ProfileActionState } from "@/app/[locale]/workspace-actions";
 import type { LocationData } from "@/server/location/types";
 import type { AccountProfile } from "@/server/profile";
 import type { PendingOfficer } from "@/server/officer-verification";
@@ -246,6 +246,21 @@ function OfficerVerificationPanel() {
       .catch(() => setLoadFailed(true));
   }
 
+  function viewDocument(officerId: string) {
+    setResult(initialActionState);
+    startApproval(async () => {
+      const document = await loadOfficerDocumentAction(officerId);
+      if (!document) {
+        setResult({ ok: false, message: t("documentUnavailable") });
+        return;
+      }
+      const bytes = Uint8Array.from(atob(document.base64), (char) => char.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: document.mimeType }));
+      window.open(url, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
+  }
+
   function approve(officerId: string) {
     setApprovingId(officerId);
     setResult(initialActionState);
@@ -274,7 +289,10 @@ function OfficerVerificationPanel() {
                 <p className="truncate font-medium">{officer.fullName}</p>
                 <p className="text-sm text-muted-foreground">{officer.phoneNumber} · {new Date(officer.createdAt).toLocaleDateString(locale === "bn" ? "bn-BD" : "en-GB")}</p>
               </div>
-              <Button type="button" disabled={approvingId !== null} onClick={() => approve(officer.id)}>{t("approve")}</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" disabled={approvingId !== null} onClick={() => viewDocument(officer.id)}>{t("viewDocument")}</Button>
+                <Button type="button" disabled={approvingId !== null} onClick={() => approve(officer.id)}>{t("approve")}</Button>
+              </div>
             </li>
           ))}
         </ul>

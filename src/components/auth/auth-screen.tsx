@@ -5,7 +5,7 @@ import { ArrowRight, Check, Leaf, LockKeyhole, Phone, ShieldCheck, Sprout, UserR
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { signInAction, signOutAction, signUpAction, type AuthActionState } from "@/app/[locale]/auth-actions";
+import { demoSignInAction, signInAction, signOutAction, signUpAction, type AuthActionState } from "@/app/[locale]/auth-actions";
 import type { AuthUser } from "@/server/auth/service";
 
 type Role = "FARMER" | "OFFICER" | "ADMIN";
@@ -16,6 +16,7 @@ type Copy = {
   confirm: string; accessCode: string; officerCode: string; passwordHint: string;
   signUp: string; signIn: string; reset: string; home: string; secure: string;
   roleHelp: string; passwordMismatch: string; eightChars: string; farmerCard: string; registrationUnavailable: string;
+  demoLogin: string; officerDocument: string; officerDocumentHint: string;
 };
 
 const translations: Record<"en" | "bn", Copy> = {
@@ -30,6 +31,8 @@ const translations: Record<"en" | "bn", Copy> = {
     secure: "Your account and farm details stay protected.", roleHelp: "Choose the account type you want to use.",
     passwordMismatch: "Passwords do not match.", eightChars: "Password must be at least 8 characters.", farmerCard: "Made for the people who grow our future.",
     registrationUnavailable: "Registration for this role is not configured in this environment yet.",
+    demoLogin: "Demo login as",
+    officerDocument: "Official document", officerDocumentHint: "Attach an official document as a PDF or image (JPEG, PNG, WebP), up to 5 MB.",
   },
   bn: {
     brand: "কৃষি বন্ধু", tagline: "প্রতিটি মৌসুমে আপনার বিশ্বস্ত সঙ্গী।", welcome: "আবার স্বাগতম",
@@ -42,6 +45,8 @@ const translations: Record<"en" | "bn", Copy> = {
     secure: "আপনার অ্যাকাউন্ট ও খামারের তথ্য সুরক্ষিত থাকবে।", roleHelp: "আপনি যে ধরনের অ্যাকাউন্ট ব্যবহার করবেন তা বেছে নিন।",
     passwordMismatch: "পাসওয়ার্ড দুটি মিলছে না।", eightChars: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।", farmerCard: "যারা আমাদের ভবিষ্যৎ গড়েন, তাদের জন্য।",
     registrationUnavailable: "এই পরিবেশে এই ভূমিকার নিবন্ধন এখনো চালু করা হয়নি।",
+    demoLogin: "ডেমো লগইন:",
+    officerDocument: "সরকারি নথি", officerDocumentHint: "একটি সরকারি নথি PDF বা ছবি (JPEG, PNG, WebP) হিসেবে যুক্ত করুন, সর্বোচ্চ ৫ MB।",
   },
 };
 
@@ -54,6 +59,7 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [loginState, loginAction, loginPending] = useActionState(signInAction, initialState);
   const [signupState, signupAction, signupPending] = useActionState(signUpAction, initialState);
+  const [demoState, demoAction, demoPending] = useActionState(demoSignInAction, initialState);
   const state = mode === "signin" ? loginState : signupState;
   const pending = mode === "signin" ? loginPending : signupPending;
   const registrationUnavailable = mode === "signup" && role !== "FARMER" && !demoCodesEnabled;
@@ -144,6 +150,11 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
                     <Field label={t.officerCode} name="officerBypassCode" icon={<ShieldCheck className="size-4" />} type="password" autoComplete="off" required />
                     <p className="mt-2 text-xs leading-5 text-muted-foreground">{locale === "bn" ? "শুধু ডেমো ব্যবহারের জন্য। এই পথে তৈরি কর্মকর্তা যাচাই না হওয়া পর্যন্ত অপেক্ষমাণ থাকবেন।" : "Demo signup only. Officers created this way remain pending until verified."}</p>
                   </div>}
+                  {mode === "signup" && role === "OFFICER" && <label htmlFor="officerDocument" className="block space-y-2 text-sm font-medium">
+                    <span>{t.officerDocument}</span>
+                    <input id="officerDocument" name="officerDocument" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full rounded-xl border border-input bg-background/70 px-4 py-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-primary-foreground" />
+                    <span className="block text-xs font-normal leading-5 text-muted-foreground">{t.officerDocumentHint}</span>
+                  </label>}
 
                   {registrationUnavailable && <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-5">{t.registrationUnavailable}</p>}
                   {state.message && <p role="status" aria-live="polite" className={`rounded-xl border px-4 py-3 text-sm leading-5 ${state.kind === "pending" ? "border-warning/40 bg-warning/10 text-foreground" : state.kind === "success" ? "border-success/30 bg-success/10 text-foreground" : "border-destructive/30 bg-destructive/10 text-destructive"}`}>{state.message}</p>}
@@ -151,6 +162,15 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
                     {pending ? <span className="animate-pulse">{locale === "bn" ? "অপেক্ষা করুন…" : "Please wait…"}</span> : <>{mode === "signin" ? t.continue : t.signUp}<ArrowRight className="ml-1 size-4" /></>}
                   </Button>
                 </form>
+
+                {mode === "signin" && demoCodesEnabled && <form action={demoAction} className="mt-4 space-y-2">
+                  <input type="hidden" name="role" value={role} />
+                  <input type="hidden" name="locale" value={locale} />
+                  <Button type="submit" variant="outline" disabled={demoPending || pending} className="h-11 w-full rounded-xl">
+                    {demoPending ? <span className="animate-pulse">{locale === "bn" ? "অপেক্ষা করুন…" : "Please wait…"}</span> : <>{t.demoLogin} {t[roleNames[role]]}</>}
+                  </Button>
+                  {demoState.message && <p role="status" aria-live="polite" className={`rounded-xl border px-4 py-3 text-sm leading-5 ${demoState.kind === "pending" ? "border-warning/40 bg-warning/10 text-foreground" : "border-destructive/30 bg-destructive/10 text-destructive"}`}>{demoState.message}</p>}
+                </form>}
 
                 <div className="mt-6 text-center text-sm text-muted-foreground">
                   {mode === "signin" ? <>{t.existing} <button type="button" onClick={() => setMode("signup")} className="font-semibold text-primary underline-offset-4 hover:underline">{t.create}</button></> : <><button type="button" onClick={() => setMode("signin")} className="font-semibold text-primary underline-offset-4 hover:underline">{t.signIn}</button></>}

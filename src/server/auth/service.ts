@@ -6,6 +6,7 @@ import { AccountStatus, UserRole } from "@/generated/prisma/client";
 import { consumeRateLimit } from "./rate-limit";
 import { createOpaqueToken, constantTimeSecretEquals, hashOpaqueToken, PASSWORD_RESET_TTL_SECONDS, SESSION_TTL_SECONDS } from "./crypto";
 import { hashPassword, verifyPassword } from "./password";
+import type { OfficerDocumentMime } from "./officer-document";
 import { setAuthRlsContext, withAuthRlsContext } from "./rls";
 import { phoneNumberSchema, resetPasswordInputSchema, signInInputSchema, signUpInputSchema, type SignInInput, type SignUpInput } from "./validation";
 
@@ -46,7 +47,9 @@ async function setSessionCookie(token: string): Promise<void> {
   });
 }
 
-export async function registerAccount(input: SignUpInput): Promise<SignUpResult> {
+export type OfficerDocumentInput = { fileName: string; mimeType: OfficerDocumentMime; data: Buffer };
+
+export async function registerAccount(input: SignUpInput, officerDocument?: OfficerDocumentInput): Promise<SignUpResult> {
   const parsed = signUpInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const data = parsed.data;
@@ -54,8 +57,12 @@ export async function registerAccount(input: SignUpInput): Promise<SignUpResult>
   if (!limited.allowed) return { ok: false, reason: "limited" };
 
   if (data.role === "ADMIN") {
-    if (!demoAuthCodesEnabled() ||
-        !constantTimeSecretEquals(data.adminAccessCode, process.env.DEMO_ADMIN_ACCESS_CODE)) {
+    // Same rule as sign-in: the demo code only for the demo Admin phone; any other Admin needs ADMIN_ACCESS_CODE.
+    const isDemoAdminAccount = data.phoneNumber === process.env.E2E_ADMIN_PHONE;
+    const requiredAdminCode = isDemoAdminAccount && demoAuthCodesEnabled()
+      ? process.env.DEMO_ADMIN_ACCESS_CODE
+      : process.env.ADMIN_ACCESS_CODE;
+    if (!constantTimeSecretEquals(data.adminAccessCode, requiredAdminCode)) {
       return { ok: false, reason: "invalid" };
     }
   }
@@ -83,6 +90,15 @@ export async function registerAccount(input: SignUpInput): Promise<SignUpResult>
         data: { id: userId, phoneNumber: data.phoneNumber, fullName, role, status, passwordHash },
         select: { id: true },
       });
+      if (officerDocument && role === "OFFICER") {
+        await tx.officerDocument.create({
+          data: {
+            userId, fileName: officerDocument.fileName, mimeType: officerDocument.mimeType,
+            data: new Uint8Array(officerDocument.data),
+          },
+          select: { id: true },
+        });
+      }
       if (sessionToken) {
         await tx.authSession.create({
           data: {
@@ -114,7 +130,10 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
     tx.user.findUnique({ where: { phoneNumber: data.phoneNumber } }),
   );
   const validPassword = await verifyPassword(data.password, user?.passwordHash ?? null);
-  const requiredAdminCode = demoAuthCodesEnabled()
+  // Only the demo admin account accepts the demo code (and only when demo codes are enabled).
+  // Every other Admin account needs the real ADMIN_ACCESS_CODE.
+  const isDemoAdminAccount = Boolean(user) && user?.phoneNumber === process.env.E2E_ADMIN_PHONE;
+  const requiredAdminCode = isDemoAdminAccount && demoAuthCodesEnabled()
     ? process.env.DEMO_ADMIN_ACCESS_CODE
     : process.env.ADMIN_ACCESS_CODE;
   const adminCodeValid = user?.role !== UserRole.ADMIN ||
