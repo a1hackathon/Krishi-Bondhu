@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, CheckCircle2, CircleHelp, ClipboardList, House, Leaf, LogOut, MapPin, MessageCircle, MessagesSquare, Pencil, ShieldCheck, Sprout, Users, X } from "lucide-react";
+import { CalendarDays, CheckCircle2, CircleHelp, ClipboardList, House, Leaf, LogOut, MapPin, MessageCircle, MessagesSquare, Pencil, ShieldCheck, Sparkles, Sprout, Users, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { FarmerHome } from "@/components/farmer/farmer-home";
 import { FarmerSuggestions } from "@/components/farmer/farmer-suggestions";
@@ -15,7 +15,8 @@ import { AccountDirectory, AdminHome, AlertDirectory, ReportDirectory } from "@/
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocationPicker, type LocationSelection } from "@/components/location-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 import { signOutAction } from "@/app/[locale]/auth-actions";
 import { approveOfficerAction, loadLocationOptionsAction, loadOfficerDocumentAction, loadOpenReportCountAction, loadPendingOfficersAction, updateProfileLocationAction, updateProfileNameAction, type ProfileActionState } from "@/app/[locale]/workspace-actions";
 import type { LocationData } from "@/server/location/types";
@@ -369,7 +370,11 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
                 <p className="text-sm font-medium text-primary">{t(role === "FARMER" ? "roleFarmer" : role === "OFFICER" ? "roleOfficer" : "roleAdmin")}</p>
                 <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{t("welcome")}, {profile.fullName.split(/\s+/)[0]}</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">{homeDescription}</p>
-                {!profile.location && <Button type="button" variant="outline" className="mt-6" onClick={() => setProfileOpen(true)}><MapPin aria-hidden="true" />{t("setLocation")}</Button>}
+                <div className="mt-6 flex flex-wrap gap-3">
+                  {!profile.location && <Button type="button" variant="outline" onClick={() => setProfileOpen(true)}><MapPin aria-hidden="true" />{t("setLocation")}</Button>}
+                  {/* Entry to the mobile Home redesign canvas (src/app/[locale]/new-home). */}
+                  <Link href="/new-home" className={buttonVariants()}><Sparkles aria-hidden="true" />{t("tryNewDesign")}</Link>
+                </div>
               </section>
             ) : null}
             {current.id === "home" && role === "FARMER" && (
