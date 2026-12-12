@@ -52,6 +52,20 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-info-soft: var(--info-soft);
+  --color-money: var(--money);
+  --color-money-soft: var(--money-soft);
+  --color-land: var(--land);
+  --color-land-soft: var(--land-soft);
+  --color-brand-panel: var(--brand-panel);
+  --color-brand-panel-foreground: var(--brand-panel-foreground);
+  --color-placeholder: var(--placeholder);
+  --color-field: var(--field);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -63,30 +77,30 @@
 
 :root {
   color-scheme: light;
-  --background: oklch(0.985 0.008 85);
+  --background: oklch(0.966 0.012 90);
   --foreground: oklch(0.25 0.03 150);
-  --card: oklch(0.995 0.004 85);
+  --card: oklch(0.997 0.003 90);
   --card-foreground: oklch(0.25 0.03 150);
-  --popover: oklch(0.995 0.004 85);
+  --popover: oklch(0.997 0.003 90);
   --popover-foreground: oklch(0.25 0.03 150);
   --primary: oklch(0.48 0.13 150);
   --primary-foreground: oklch(0.99 0.005 150);
-  --secondary: oklch(0.945 0.025 150);
+  --secondary: oklch(0.93 0.04 150);
   --secondary-foreground: oklch(0.3 0.06 150);
-  --muted: oklch(0.955 0.012 85);
+  --muted: oklch(0.945 0.012 90);
   --muted-foreground: oklch(0.42 0.02 85);
-  --accent: oklch(0.945 0.025 150);
+  --accent: oklch(0.93 0.04 150);
   --accent-foreground: oklch(0.3 0.06 150);
-  --destructive: oklch(0.52 0.19 27);
+  --destructive: oklch(0.5 0.19 27);
   --destructive-foreground: oklch(0.99 0.005 27);
-  --border: oklch(0.9 0.012 85);
-  --input: oklch(0.88 0.012 85);
+  --border: oklch(0.87 0.016 95);
+  --input: oklch(0.61 0.025 120);
   --ring: oklch(0.55 0.13 150);
-  --success: oklch(0.45 0.12 150);
+  --success: oklch(0.44 0.12 150);
   --success-foreground: oklch(0.99 0.005 150);
   --warning: oklch(0.82 0.15 80);
   --warning-foreground: oklch(0.25 0.03 80);
-  --info: oklch(0.47 0.12 240);
+  --info: oklch(0.46 0.12 240);
   --info-foreground: oklch(0.99 0.005 240);
   --chart-1: oklch(0.48 0.13 150);
   --chart-2: oklch(0.6 0.11 180);
@@ -94,36 +108,54 @@
   --chart-4: oklch(0.7 0.14 80);
   --chart-5: oklch(0.42 0.02 85);
   --radius: 0.625rem;
-  --sidebar: oklch(0.975 0.01 85);
+  --sidebar: oklch(0.955 0.014 90);
   --sidebar-foreground: oklch(0.25 0.03 150);
   --sidebar-primary: oklch(0.48 0.13 150);
   --sidebar-primary-foreground: oklch(0.99 0.005 150);
-  --sidebar-accent: oklch(0.945 0.025 150);
+  --sidebar-accent: oklch(0.93 0.04 150);
   --sidebar-accent-foreground: oklch(0.3 0.06 150);
-  --sidebar-border: oklch(0.9 0.012 85);
+  --sidebar-border: oklch(0.87 0.016 95);
   --sidebar-ring: oklch(0.55 0.13 150);
+  /* Soft surfaces for tinted panels, badges and icon tiles. Pair each with its text color. */
+  --primary-soft: oklch(0.94 0.03 148);
+  --success-soft: oklch(0.94 0.03 148);
+  --warning-soft: oklch(0.955 0.055 85);
+  --warning-strong: oklch(0.46 0.1 62);
+  --destructive-soft: oklch(0.945 0.03 25);
+  --info-soft: oklch(0.94 0.032 238);
+  /* Farm feature colors: money and land. Weather uses info; tasks and crops use primary. */
+  --money: oklch(0.45 0.08 195);
+  --money-soft: oklch(0.94 0.03 195);
+  --land: oklch(0.45 0.085 112);
+  --land-soft: oklch(0.945 0.045 108);
+  /* Sign-in brand panel: deep green in both themes. */
+  --brand-panel: oklch(0.43 0.115 150);
+  --brand-panel-foreground: oklch(0.985 0.012 120);
+  --placeholder: oklch(0.51 0.018 100);
+  /* Fill of inputs, selects and text areas. */
+  --field: oklch(1 0 0);
 }
 
 .dark {
   color-scheme: dark;
   --background: oklch(0.19 0.015 150);
   --foreground: oklch(0.95 0.01 90);
-  --card: oklch(0.24 0.02 150);
+  --card: oklch(0.245 0.02 150);
   --card-foreground: oklch(0.95 0.01 90);
-  --popover: oklch(0.24 0.02 150);
+  --popover: oklch(0.265 0.022 150);
   --popover-foreground: oklch(0.95 0.01 90);
   --primary: oklch(0.76 0.15 150);
   --primary-foreground: oklch(0.2 0.03 150);
-  --secondary: oklch(0.29 0.03 150);
+  --secondary: oklch(0.32 0.035 150);
   --secondary-foreground: oklch(0.93 0.01 90);
-  --muted: oklch(0.28 0.02 150);
+  --muted: oklch(0.3 0.02 150);
   --muted-foreground: oklch(0.74 0.015 120);
-  --accent: oklch(0.3 0.035 150);
+  --accent: oklch(0.33 0.04 150);
   --accent-foreground: oklch(0.95 0.01 90);
   --destructive: oklch(0.72 0.18 25);
   --destructive-foreground: oklch(0.2 0.03 25);
-  --border: oklch(0.38 0.02 150);
-  --input: oklch(0.42 0.02 150);
+  --border: oklch(0.385 0.022 150);
+  --input: oklch(0.57 0.025 150);
   --ring: oklch(0.72 0.14 150);
   --success: oklch(0.78 0.15 150);
   --success-foreground: oklch(0.2 0.03 150);
@@ -144,6 +176,20 @@
   --sidebar-accent-foreground: oklch(0.95 0.01 90);
   --sidebar-border: oklch(0.38 0.02 150);
   --sidebar-ring: oklch(0.72 0.14 150);
+  --primary-soft: oklch(0.335 0.055 150);
+  --success-soft: oklch(0.335 0.055 150);
+  --warning-soft: oklch(0.33 0.05 78);
+  --warning-strong: oklch(0.85 0.13 82);
+  --destructive-soft: oklch(0.3 0.062 24);
+  --info-soft: oklch(0.335 0.05 240);
+  --money: oklch(0.8 0.09 195);
+  --money-soft: oklch(0.305 0.035 195);
+  --land: oklch(0.83 0.11 110);
+  --land-soft: oklch(0.335 0.045 110);
+  --brand-panel: oklch(0.33 0.07 152);
+  --brand-panel-foreground: oklch(0.96 0.015 120);
+  --placeholder: oklch(0.7 0.015 130);
+  --field: oklch(0.19 0.015 150);
 }
 
 @layer base {
@@ -155,5 +201,13 @@
   }
   html {
     @apply font-sans;
+  }
+  ::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+  }
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 }

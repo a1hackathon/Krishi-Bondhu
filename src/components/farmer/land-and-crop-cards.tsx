@@ -24,7 +24,7 @@ export function LandCard() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<PlotItem | null>(null);
   return (
-    <FarmCard testId="farmer-land" title={t("cultivatedLand")} icon={MapIcon} action={
+    <FarmCard testId="farmer-land" title={t("cultivatedLand")} icon={MapIcon} tone="land" action={
       state.status === "ready" && <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("addPlot")}</Button>
     }>
       {state.status === "loading" && <Loading />}
@@ -34,7 +34,7 @@ export function LandCard() {
           <p className="text-sm text-muted-foreground">{t("noPlots")}</p>
         ) : (
           <>
-            <p className="text-2xl font-semibold">{t("decimals", { value: formatNumber(state.data.totalDecimals, locale) })}</p>
+            <p className="text-2xl font-semibold text-land">{t("decimals", { value: formatNumber(state.data.totalDecimals, locale) })}</p>
             <p className="mt-1 text-xs text-muted-foreground">{t("landHelp", { perAcre: DECIMALS_PER_ACRE })}</p>
             <ul className="mt-4 divide-y divide-border text-sm">
               {state.data.plots.map((plot) => (
@@ -143,7 +143,7 @@ function CropProgress({ plan }: { plan: CropPlanView }) {
       </div>
       <ol className="mt-4 grid grid-cols-4 gap-1" aria-label={t("cropStages")}>
         {CROP_STAGES.map((stage, index) => (
-          <li key={stage} aria-current={index === current ? "step" : undefined} className={`h-2 rounded-full ${index <= current ? "bg-primary" : "bg-muted opacity-50"}`} />
+          <li key={stage} aria-current={index === current ? "step" : undefined} className={`h-2 rounded-full ${index <= current ? "bg-primary" : "bg-border"}`} />
         ))}
       </ol>
       <p className="mt-2 text-xs font-medium text-primary">{t(`stage.${plan.stage}`)}</p>

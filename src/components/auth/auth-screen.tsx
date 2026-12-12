@@ -76,8 +76,8 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
         <ThemeToggle />
       </header>
 
-      <main className="relative grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-border/80 bg-card/90 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:min-h-[700px] lg:grid-cols-[0.92fr_1.08fr]">
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-10 text-primary-foreground lg:flex xl:p-14">
+      <main className="relative grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-border bg-card shadow-2xl shadow-primary/10 backdrop-blur-xl lg:min-h-[700px] lg:grid-cols-[0.92fr_1.08fr]">
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-brand-panel p-10 text-brand-panel-foreground lg:flex xl:p-14">
           <div aria-hidden="true" className="absolute inset-0 opacity-15">
             <div className="absolute -right-16 top-20 size-80 rounded-full border-[1px] border-current" />
             <div className="absolute -right-2 top-36 size-64 rounded-full border-[1px] border-current" />
@@ -85,17 +85,17 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
           </div>
           <div className="relative">
             <div className="mb-16 flex items-center gap-3">
-              <span className="grid size-12 place-items-center rounded-2xl bg-primary-foreground/15 ring-1 ring-primary-foreground/20"><Sprout className="size-7" /></span>
+              <span className="grid size-12 place-items-center rounded-2xl bg-brand-panel-foreground/15 ring-1 ring-brand-panel-foreground/25"><Sprout className="size-7" /></span>
               <span className="text-xl font-semibold tracking-tight">{t.brand}</span>
             </div>
-            <div className="mb-8 grid size-16 place-items-center rounded-3xl bg-primary-foreground/10 ring-1 ring-primary-foreground/20">
+            <div className="mb-8 grid size-16 place-items-center rounded-3xl bg-brand-panel-foreground/10 ring-1 ring-brand-panel-foreground/25">
               <Leaf className="size-8" />
             </div>
-            <p className="mb-4 text-sm font-medium uppercase tracking-[0.22em] text-primary-foreground/70">{t.welcome}</p>
+            <p className="mb-4 text-sm font-medium uppercase tracking-[0.22em] text-brand-panel-foreground/85">{t.welcome}</p>
             <h1 className="max-w-md text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">{t.farmerCard}</h1>
-            <p className="mt-6 max-w-sm text-base leading-7 text-primary-foreground/75">{t.tagline}</p>
+            <p className="mt-6 max-w-sm text-base leading-7 text-brand-panel-foreground/85">{t.tagline}</p>
           </div>
-          <div className="relative flex items-center gap-3 rounded-2xl border border-primary-foreground/15 bg-primary-foreground/10 p-4 text-sm">
+          <div className="relative flex items-center gap-3 rounded-2xl border border-brand-panel-foreground/20 bg-brand-panel-foreground/10 p-4 text-sm">
             <ShieldCheck className="size-5 shrink-0" />
             <span>{t.secure}</span>
           </div>
@@ -108,7 +108,7 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
               <div><p className="font-semibold tracking-tight">{t.brand}</p><p className="text-xs text-muted-foreground">{t.tagline}</p></div>
             </div>
             {state.authenticated || currentUser ? (
-              <div className="rounded-3xl border border-success/30 bg-success/10 p-7 text-center sm:p-9">
+              <div className="rounded-3xl border border-success/30 bg-success-soft p-7 text-center sm:p-9">
                 <span className="mx-auto mb-5 grid size-14 place-items-center rounded-full bg-success text-success-foreground"><Check className="size-7" /></span>
                 <h2 className="text-2xl font-semibold">{t.signIn}</h2>
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">{state.message || `${currentUser?.fullName ?? ""} · ${t.reset}`}</p>
@@ -127,7 +127,7 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
 
                 <div className="mb-6">
                   <p className="mb-3 text-sm font-medium">{t.continueAs}</p>
-                  <div className="grid grid-cols-3 gap-2 rounded-2xl bg-muted/70 p-1.5" role="group" aria-label={t.continueAs}>
+                  <div className="grid grid-cols-3 gap-2 rounded-2xl bg-muted p-1.5" role="group" aria-label={t.continueAs}>
                     {(["FARMER", "OFFICER", "ADMIN"] as Role[]).map((item) => {
                       const Icon = item === "FARMER" ? Sprout : item === "OFFICER" ? ShieldCheck : UserRound;
                       return <button key={item} type="button" aria-pressed={role === item} onClick={() => setRole(item)} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium transition sm:gap-2 sm:text-sm ${role === item ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}><Icon className="size-4" /><span>{t[roleNames[item]]}</span></button>;
@@ -152,12 +152,12 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
                   </div>}
                   {mode === "signup" && role === "OFFICER" && <label htmlFor="officerDocument" className="block space-y-2 text-sm font-medium">
                     <span>{t.officerDocument}</span>
-                    <input id="officerDocument" name="officerDocument" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full rounded-xl border border-input bg-background/70 px-4 py-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-primary-foreground" />
+                    <input id="officerDocument" name="officerDocument" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full rounded-xl border border-input bg-field px-4 py-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-primary-foreground" />
                     <span className="block text-xs font-normal leading-5 text-muted-foreground">{t.officerDocumentHint}</span>
                   </label>}
 
-                  {registrationUnavailable && <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-5">{t.registrationUnavailable}</p>}
-                  {state.message && <p role="status" aria-live="polite" className={`rounded-xl border px-4 py-3 text-sm leading-5 ${state.kind === "pending" ? "border-warning/40 bg-warning/10 text-foreground" : state.kind === "success" ? "border-success/30 bg-success/10 text-foreground" : "border-destructive/30 bg-destructive/10 text-destructive"}`}>{state.message}</p>}
+                  {registrationUnavailable && <p role="status" className="rounded-xl border border-warning bg-warning-soft px-4 py-3 text-sm leading-5">{t.registrationUnavailable}</p>}
+                  {state.message && <p role="status" aria-live="polite" className={`rounded-xl border px-4 py-3 text-sm leading-5 ${state.kind === "pending" ? "border-warning bg-warning-soft text-foreground" : state.kind === "success" ? "border-success/30 bg-success-soft text-foreground" : "border-destructive/30 bg-destructive-soft text-destructive"}`}>{state.message}</p>}
                   <Button type="submit" disabled={pending || registrationUnavailable} className="mt-2 h-12 w-full rounded-xl text-base shadow-lg shadow-primary/15">
                     {pending ? <span className="animate-pulse">{locale === "bn" ? "অপেক্ষা করুন…" : "Please wait…"}</span> : <>{mode === "signin" ? t.continue : t.signUp}<ArrowRight className="ml-1 size-4" /></>}
                   </Button>
@@ -169,7 +169,7 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
                   <Button type="submit" variant="outline" disabled={demoPending || pending} className="h-11 w-full rounded-xl">
                     {demoPending ? <span className="animate-pulse">{locale === "bn" ? "অপেক্ষা করুন…" : "Please wait…"}</span> : <>{t.demoLogin} {t[roleNames[role]]}</>}
                   </Button>
-                  {demoState.message && <p role="status" aria-live="polite" className={`rounded-xl border px-4 py-3 text-sm leading-5 ${demoState.kind === "pending" ? "border-warning/40 bg-warning/10 text-foreground" : "border-destructive/30 bg-destructive/10 text-destructive"}`}>{demoState.message}</p>}
+                  {demoState.message && <p role="status" aria-live="polite" className={`rounded-xl border px-4 py-3 text-sm leading-5 ${demoState.kind === "pending" ? "border-warning bg-warning-soft text-foreground" : "border-destructive/30 bg-destructive-soft text-destructive"}`}>{demoState.message}</p>}
                 </form>}
 
                 <div className="mt-6 text-center text-sm text-muted-foreground">
@@ -191,7 +191,7 @@ function Field({ label, icon, ...props }: React.InputHTMLAttributes<HTMLInputEle
     <span>{label}</span>
     <span className="relative block">
       {icon && <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">{icon}</span>}
-      <input id={id} {...props} className={`h-12 w-full rounded-xl border border-input bg-background/70 px-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10 ${icon ? "pl-11" : ""}`} />
+      <input id={id} {...props} className={`h-12 w-full rounded-xl border border-input bg-field px-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 ${icon ? "pl-11" : ""}`} />
     </span>
   </label>;
 }

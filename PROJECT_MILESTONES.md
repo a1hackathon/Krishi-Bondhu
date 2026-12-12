@@ -263,6 +263,18 @@ Establish the server-side identity and authorization base before building role s
 - Acceptance: the seed runs with `ON_ERROR_STOP`; the Admin Ongoing list shows the active alert; the Previous list shows the three timed-out alerts; the Farmer Home alert card shows the active alert; no alert is left in PENDING.
 - **Verification (2026-11-29):** the seed ran with `ON_ERROR_STOP=1` against the owner connection and committed. Read-back: 3 alerts ACTIVE with `endsAt` in the past (timed out), 1 ACTIVE with `endsAt` seven days ahead, all in district 55, and no PENDING rows. The Farmer Demo is in Dhaka district (Savar), so the active alert matches the Home card. The farmer's existing location was kept. Browser screens were not checked in this pass.
 
+### Post-M9 task — Color pass on every widget, light and dark themes (not a milestone)
+
+**Status: Complete (deployed to production)** · Added and completed 2026-12-12 · Does not change M0–M9 status
+
+- Go through every widget in the website (sign-in, shell and profile, Farmer, Officer, and Admin screens, dialogs and shared controls) and fix its colors in dark mode and especially in light mode, so each feature has proper, purposeful color.
+- **Decisions (recorded before implementation):**
+  - *Scope:* color only. Layout, copy, behavior, data, and server code do not change. The green brand and the warm off-white / green-charcoal themes stay.
+  - *Tokens:* colors come from the semantic tokens in `src/app/globals.css`. Raw Tailwind palette colors (amber, blue, emerald) in components are replaced with tokens.
+  - *Meaning:* green = brand, action, selection, and success; amber = warning and waiting; red = error and destructive; blue = information. Color is never the only signal; text or an icon stays with it.
+  - *Contrast:* text at least 4.5:1; control boundaries, icons, and focus indicators at least 3:1, measured in both themes.
+- **Acceptance:** all screens above are viewed in both themes on desktop and mobile; measured contrast meets the targets; no raw palette colors remain in components; type check, lint, unit tests, and the standard browser suite pass. Signed-in screens are checked against a temporary local database, not Neon.
+
 ## Progress log
 
 ### 2026-11-20 — M0 complete
@@ -431,3 +443,13 @@ Establish the server-side identity and authorization base before building role s
 
 - Added the demo alert block to `prisma/seed/demo-accounts.sql`: three timed-out alerts (ACTIVE, `endsAt` in the past) and one active alert (issued by the Admin, `endsAt` seven days ahead), with SUBMIT, CONFIRM and ISSUE audit rows. The farmer location is set only when none is saved.
 - Ran the seed against the owner connection with phone numbers passed as psql variables. Verified the rows by query (see the task entry above). No M0–M9 status changed.
+
+### 2026-12-12 — Post-M9 task completed: color pass on every widget (not a milestone)
+
+- **Tokens (`src/app/globals.css`):** light background slightly deeper so cards stand out; white form fields; stronger field borders; new soft-surface, `warning-strong`, `money`, `land`, `brand-panel`, `field`, and `placeholder` tokens for both themes. README "Color palette" describes them.
+- **Widgets:** each Farmer Home card has its own color (alerts amber, weather blue, cashflow teal, land olive, tasks and crops green). Status badges now differ by meaning: waiting amber, active/verified/completed green, booked blue, cancelled/banned red. Admin Home highlights pending officers and open reports only when the count is above zero. Upcoming crop stages are visible. The sign-in brand panel is deep green in dark mode instead of bright green. Primary and destructive button hover states keep readable text.
+- **Scope:** color only, plus a 32px tinted tile behind the Farmer Home card icons. No copy, behavior, server code, or data changed.
+- **Contrast:** an automated check of every captured screen went from 63 distinct findings to 2, both on the community photo picker, which has no visible border by design. All 72 checked token pairs meet 4.5:1 for text and 3:1 for field borders and focus rings.
+- **Verification:** 136 screenshots across sign-in, Farmer, Officer, and Admin screens and dialogs (light and dark, desktop and mobile), plus Bangla screens. `tsc --noEmit`, `pnpm lint`, `pnpm test` (38 passed, 4 live skipped), and the standard `pnpm test:e2e` (14 passed, 46 skipped) pass. The signed-in specs ran against a temporary local database as a login with the `app_runtime` grants: mobile 23 of 23 in one run; on desktop every spec passed, but across several runs, because the first runs used a superuser connection, the wrong demo codes, and an already banned test farmer. The temporary database and login were removed. Neon was not used.
+- **Limits:** weather values were mocked because no weather key is configured locally, and Krishi AI used its built-in fallback. Loading placeholders and section-level load errors were not captured on screen; their colors use the checked tokens.
+- **Production deploy (2026-12-12):** `vercel deploy --prod` from the working tree built `krishi-bondhu-fw53v2lpv`, aliased to `https://krishi-bondhu-taupe.vercel.app`. The previous production deployment is `krishi-bondhu-qzea56i5m` (rollback target). Signed-in screens were not opened on production, to avoid writing to its database.

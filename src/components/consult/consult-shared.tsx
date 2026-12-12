@@ -119,7 +119,7 @@ export function ChatSheet({
               <div key={message.id} className={`flex ${message.isOwn ? "justify-end" : "justify-start"}`}>
                 <p className={`max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${message.isOwn ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
                   {message.body}
-                  <span className="mt-1 block text-[0.65rem] opacity-75">{formatDhakaTime(message.createdAt, locale)}</span>
+                  <span className="mt-1 block text-[0.65rem]">{formatDhakaTime(message.createdAt, locale)}</span>
                 </p>
               </div>
             ))}
@@ -141,7 +141,7 @@ export function ChatSheet({
               rows={2}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={t("messagePlaceholder")}
-              className="min-h-11 flex-1 resize-none rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-11 flex-1 resize-none rounded-xl border border-input bg-field px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <Button type="submit" disabled={sending || !draft.trim() || loadState !== "ready"}>
               {sending ? t("sending") : t("send")}

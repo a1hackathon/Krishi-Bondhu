@@ -144,7 +144,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
   return (
     <div className="space-y-6" data-testid="farmer-community">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-3xl border border-primary/20 bg-gradient-to-r from-primary/10 via-card to-background p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-3xl border border-primary/25 bg-primary-soft p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-primary">
             <MessageSquare className="size-4.5" aria-hidden="true" />
@@ -167,7 +167,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
             >
               <Bell className="size-5" aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] font-semibold text-white">
+                <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] font-semibold text-destructive-foreground">
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
@@ -185,7 +185,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                 ) : (
                   <ul className="max-h-80 space-y-2 overflow-y-auto">
                     {notifications.map((item) => (
-                      <li key={item.id} className={`rounded-xl p-3 text-sm ${item.isRead ? "bg-muted/40" : "bg-primary/10"}`}>
+                      <li key={item.id} className={`rounded-xl p-3 text-sm ${item.isRead ? "bg-muted/40" : "bg-primary-soft"}`}>
                         <p className="font-medium">{notificationText(item)}</p>
                         {item.postPreview && <p className="mt-1 truncate text-xs text-muted-foreground">{item.postPreview}</p>}
                       </li>
@@ -207,7 +207,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
       )}
 
       {!loading && error && (
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-6 text-center">
+        <div className="rounded-2xl border border-destructive/20 bg-destructive-soft p-6 text-center">
           <p className="text-sm text-destructive">{t("unavailable")}</p>
           <Button type="button" variant="outline" size="sm" className="mt-3" onClick={reloadFeed}>
             {t("retry")}
@@ -217,7 +217,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
 
       {!loading && !error && posts.length === 0 && (
         <div className="rounded-3xl border border-dashed border-border p-8 text-center">
-          <MessageSquare className="mx-auto size-10 text-muted-foreground/60" aria-hidden="true" />
+          <MessageSquare className="mx-auto size-10 text-primary" aria-hidden="true" />
           <p className="mt-3 text-sm text-muted-foreground">{t("empty")}</p>
         </div>
       )}
@@ -234,14 +234,14 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                   aria-label={`${post.author.fullName} — ${t("contactTitle")}`}
                   className="flex min-w-0 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/15 text-sm font-semibold text-primary" aria-hidden="true">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary" aria-hidden="true">
                     {initials(post.author.fullName)}
                   </span>
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-semibold">{post.author.fullName}</span>
                       {post.author.isExpert && (
-                        <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.65rem] font-semibold text-success">{t("expert")}</span>
+                        <span className="rounded-full bg-success-soft px-2 py-0.5 text-[0.65rem] font-semibold text-success">{t("expert")}</span>
                       )}
                     </span>
                     <span className="block text-xs text-muted-foreground">{timeAgo(post.createdAt, now, locale, t("justNow"))}</span>
@@ -282,7 +282,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                   <button
                     type="button"
                     onClick={() => onAskAi(post.id)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary hover:text-primary-foreground"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary hover:text-primary-foreground"
                   >
                     <Sparkles className="size-3.5" aria-hidden="true" />
                     {t("askAi")}

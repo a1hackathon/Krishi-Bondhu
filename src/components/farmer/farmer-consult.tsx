@@ -34,7 +34,7 @@ function nextBooking(items: ConsultationItem[], nowMs: number): ConsultationItem
 
 function StatusBadge({ status }: { status: ConsultationItem["status"] }) {
   const t = useTranslations("consult");
-  const tone = status === "BOOKED" ? "bg-primary/10 text-primary" : status === "COMPLETED" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive";
+  const tone = status === "BOOKED" ? "bg-info-soft text-info" : status === "COMPLETED" ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive";
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>{t(`status.${status}`)}</span>;
 }
 
@@ -121,7 +121,7 @@ export function FarmerConsult() {
       {notice && <p role="status" className="text-sm text-destructive">{notice}</p>}
 
       {reminder && (
-        <section aria-labelledby="consult-reminder" className="rounded-3xl border border-primary/30 bg-primary/5 p-5 shadow-sm">
+        <section aria-labelledby="consult-reminder" className="rounded-3xl border border-primary/30 bg-primary-soft p-5 shadow-sm">
           <p id="consult-reminder" className="text-sm font-semibold text-primary">
             {t("reminder")}
             {dhakaDateKey(reminder.startsAt) === todayKey && <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{t("today")}</span>}
@@ -150,7 +150,7 @@ export function FarmerConsult() {
             {experts.map((expert) => (
               <li key={expert.id} className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 shadow-sm">
                 <div className="flex items-start gap-3">
-                  <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 font-semibold text-primary">{expert.fullName.charAt(0)}</span>
+                  <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft font-semibold text-primary">{expert.fullName.charAt(0)}</span>
                   <div className="min-w-0 flex-1">
                     <h4 className="truncate font-semibold">{expert.fullName}</h4>
                     <p className="text-sm text-muted-foreground">{expert.title}</p>
@@ -158,7 +158,7 @@ export function FarmerConsult() {
                   </div>
                   <div className="shrink-0 text-right text-sm">
                     <p className="font-semibold">{expert.feeTaka === 0 ? t("free") : t("fee", { amount: expert.feeTaka })}</p>
-                    <p className={expert.availableNow ? "text-xs text-success" : "text-xs text-muted-foreground"}>
+                    <p className={expert.availableNow ? "text-xs font-medium text-success" : "text-xs text-muted-foreground"}>
                       {expert.availableNow ? t("availableNow") : expert.slots[0] ? t("nextSlot", { when: slotLabel(expert.slots[0], locale) }) : t("noSlots")}
                     </p>
                   </div>
@@ -216,7 +216,7 @@ export function FarmerConsult() {
 function SectionError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations("consult");
   return (
-    <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5">
+    <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive-soft p-5">
       <p className="font-medium">{t("loadFailed")}</p>
       <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>{t("retry")}</Button>
     </div>
@@ -320,7 +320,7 @@ function BookingDialog({
           <div className="mt-5 space-y-5">
             <div>
               <label htmlFor={slotId} className="text-sm font-medium">{t("chooseSlot")}</label>
-              <select id={slotId} value={slot} onChange={(event) => setSlot(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">
+              <select id={slotId} value={slot} onChange={(event) => setSlot(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input bg-field px-3 text-sm">
                 {Array.from(groups.entries()).map(([day, starts]) => (
                   <optgroup key={day} label={formatDhakaDay(starts[0], locale)}>
                     {starts.map((iso) => <option key={iso} value={iso}>{formatDhakaTime(iso, locale)}</option>)}
@@ -334,7 +334,7 @@ function BookingDialog({
               <legend className="text-sm font-medium">{t("callTypeLabel")}</legend>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {(["CALL", "VISIT"] as const).map((value) => (
-                  <label key={value} className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium ${callType === value ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
+                  <label key={value} className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium ${callType === value ? "border-primary bg-primary-soft text-primary" : "border-border"}`}>
                     <input type="radio" name={callId} value={value} checked={callType === value} onChange={() => setCallType(value)} className="sr-only" />
                     {value === "CALL" ? <Phone aria-hidden="true" className="size-4" /> : <MapPin aria-hidden="true" className="size-4" />}
                     {t(`callType.${value}`)}
@@ -346,13 +346,13 @@ function BookingDialog({
             {callType === "VISIT" && (
               <div>
                 <label htmlFor={locationId} className="text-sm font-medium">{t("visitLocation")}</label>
-                <input id={locationId} value={location} maxLength={LOCATION_MAX} onChange={(event) => setLocation(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" />
+                <input id={locationId} value={location} maxLength={LOCATION_MAX} onChange={(event) => setLocation(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input bg-field px-3 text-sm" />
               </div>
             )}
 
             <div>
               <label htmlFor={reasonId} className="text-sm font-medium">{t("reasonLabel")}</label>
-              <textarea id={reasonId} value={reason} maxLength={REASON_MAX} rows={3} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-xl border border-input bg-background p-3 text-sm" />
+              <textarea id={reasonId} value={reason} maxLength={REASON_MAX} rows={3} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-xl border border-input bg-field p-3 text-sm" />
               <p className="mt-1 text-xs text-muted-foreground">{t("reasonHelp", { min: REASON_MIN, max: REASON_MAX, count: reasonLength })}</p>
             </div>
 

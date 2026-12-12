@@ -46,7 +46,7 @@ function moderationConfirmLabel(action: ModerationAction, t: Translator) {
 }
 
 const selectClass =
-  "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-11 w-full rounded-xl border border-input bg-field px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function AdminHome() {
   const t = useTranslations("workspace");
@@ -62,22 +62,22 @@ export function AdminHome() {
     return () => { active = false; };
   }, []);
 
-  if (failed) return <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{t("adminHomeLoadFailed")}</p>;
+  if (failed) return <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("adminHomeLoadFailed")}</p>;
   if (!data) return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
 
   const metrics = [
     { label: t("metricFarmers"), value: data.metrics.farmerCount },
     { label: t("metricVerifiedOfficers"), value: data.metrics.verifiedOfficerCount },
-    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount },
-    { label: t("metricOpenReports"), value: data.metrics.openReportCount },
+    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount, waiting: true },
+    { label: t("metricOpenReports"), value: data.metrics.openReportCount, waiting: true },
   ];
 
   return (
     <div className="space-y-6">
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map((metric) => (
-          <div key={metric.label} className="rounded-2xl border border-border bg-card p-4">
-            <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
+          <div key={metric.label} className={`rounded-2xl border p-4 ${metric.waiting && metric.value > 0 ? "border-warning bg-warning-soft text-warning-strong" : "border-border bg-card"}`}>
+            <dt className={`text-xs font-medium ${metric.waiting && metric.value > 0 ? "" : "text-muted-foreground"}`}>{metric.label}</dt>
             <dd className="mt-1 text-2xl font-semibold tabular-nums">{metric.value.toLocaleString(locale === "bn" ? "bn-BD" : "en-GB")}</dd>
           </div>
         ))}
@@ -87,7 +87,7 @@ export function AdminHome() {
         {data.activity.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("noActivity")}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-2xl border border-border">
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
             {data.activity.map((item, index) => (
               <li key={`${item.kind}-${item.occurredAt}-${index}`} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
                 <span>{item.kind === "ACCOUNT_CREATED" ? t("activityAccountCreated") : t("activityReportOpened")}{item.subjectName ? `: ${item.subjectName}` : ""}</span>
@@ -200,9 +200,9 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
       </div>
 
       {moderationResult?.message && (
-        <p role="status" className={`rounded-xl px-4 py-3 text-sm ${moderationResult.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{moderationResult.message}</p>
+        <p role="status" className={`rounded-xl px-4 py-3 text-sm ${moderationResult.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{moderationResult.message}</p>
       )}
-      {failed && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{t("accountsLoadFailed")}</p>}
+      {failed && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("accountsLoadFailed")}</p>}
       {!failed && result === null && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
 
       {result && !failed && (
@@ -222,16 +222,16 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
                         {account.upazilaName ? ` · ${account.upazilaName}` : ""}
                         {account.districtName ? `, ${account.districtName}` : ""}
                       </p>
-                      <p className="text-xs text-muted-foreground">{t("warningCount", { count: account.warningCount.toLocaleString(numberLocale) })}</p>
+                      <p className={`text-xs ${account.warningCount > 0 ? "font-medium text-warning-strong" : "text-muted-foreground"}`}>{t("warningCount", { count: account.warningCount.toLocaleString(numberLocale) })}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {account.role === "OFFICER" && (
-                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${account.verified ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
+                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${account.verified ? "bg-success-soft text-success" : "bg-warning-soft text-warning-strong"}`}>
                           {account.verified ? t("badgeVerified") : t("badgePending")}
                         </span>
                       )}
                       {account.banned && (
-                        <span className="rounded-full bg-destructive/10 px-3 py-1 text-xs font-medium text-destructive">{t("badgeBanned")}</span>
+                        <span className="rounded-full bg-destructive-soft px-3 py-1 text-xs font-medium text-destructive">{t("badgeBanned")}</span>
                       )}
                       <Button type="button" variant="outline" size="sm" disabled={moderating} onClick={() => openModeration(account, "WARN")}>{t("actionWarn")}</Button>
                       {account.banned ? (
@@ -247,7 +247,7 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
                       <label className="block space-y-1.5 text-sm font-medium">
                         {t("moderationNoteLabel")}
                         <textarea
-                          className="min-h-20 w-full rounded-xl border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="min-h-20 w-full rounded-xl border border-input bg-field p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           maxLength={300}
                           value={note}
                           onChange={(event) => setNote(event.target.value)}
@@ -391,7 +391,7 @@ export function AlertDirectory() {
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
             {t("alertBodyLabel")}
-            <textarea className="min-h-24 w-full rounded-xl border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" maxLength={1000} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} required />
+            <textarea className="min-h-24 w-full rounded-xl border border-input bg-field p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" maxLength={1000} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} required />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm font-medium">
@@ -425,9 +425,9 @@ export function AlertDirectory() {
       )}
 
       {outcome?.message && (
-        <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{outcome.message}</p>
+        <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{outcome.message}</p>
       )}
-      {failed && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{t("alertsLoadFailed")}</p>}
+      {failed && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("alertsLoadFailed")}</p>}
       {!failed && result === null && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
 
       {result && !failed && (
@@ -469,7 +469,7 @@ export function AlertDirectory() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${alert.status === "PENDING" ? "bg-warning-soft text-warning-strong" : alert.status === "ACTIVE" ? "bg-success-soft text-success" : "bg-muted text-muted-foreground"}`}>
                       {alert.status === "PENDING" ? t("statusPending") : alert.status === "ACTIVE" ? t("statusActive") : t("statusCompleted")}
                     </span>
                     {scope === "ONGOING" && alert.status === "PENDING" && (
@@ -612,9 +612,9 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
       </div>
 
       {outcome?.message && (
-        <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{outcome.message}</p>
+        <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{outcome.message}</p>
       )}
-      {failed && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{t("reportsLoadFailed")}</p>}
+      {failed && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("reportsLoadFailed")}</p>}
       {!failed && result === null && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
 
       {result && !failed && (
@@ -672,7 +672,7 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
               </div>
               <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm">
                 {previewData === undefined && <p className="text-muted-foreground">{t("loading")}</p>}
-                {previewData === null && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-destructive">{t("reportPreviewFailed")}</p>}
+                {previewData === null && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-destructive">{t("reportPreviewFailed")}</p>}
                 {previewData && (
                   <>
                     <div className="space-y-2">
@@ -681,7 +681,7 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
                         {dateFormat(previewData.preview.createdAt)}
                         {` · ${t("reportCount", { count: previewData.preview.reportCount.toLocaleString(numberLocale) })}`}
                       </p>
-                      <p className="whitespace-pre-wrap rounded-xl bg-muted/50 p-3">{previewData.preview.body}</p>
+                      <p className="whitespace-pre-wrap rounded-xl bg-muted p-3">{previewData.preview.body}</p>
                       {previewData.preview.hasImage && <p className="text-xs text-muted-foreground">{t("reportHasImage")}</p>}
                     </div>
                     <div className="space-y-2">

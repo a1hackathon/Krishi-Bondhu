@@ -39,10 +39,12 @@ The stack is defined in `rules/technology_stack.txt`. Keep new work within it.
 Defined as shadcn CSS variables in `src/app/globals.css`. Components use semantic tokens only.
 
 - **Brand (primary):** green, `oklch(0.48 0.13 150)` in light theme and `oklch(0.76 0.15 150)` in dark theme. Foreground on primary is near-white in light mode and a dark green-charcoal in dark mode.
-- **Light theme:** warm off-white background `oklch(0.985 0.008 85)`, with card and border tones shifted to the same warm hue.
+- **Light theme:** warm off-white background `oklch(0.966 0.012 90)` with near-white cards and white form fields, so surfaces separate clearly. Borders share the warm hue.
 - **Dark theme:** green-tinted charcoal background `oklch(0.19 0.015 150)`. It is a separately tuned palette, not an inversion of the light theme.
-- **Semantic colors:** `success` (green), `warning` (amber), `destructive` (red), and `info` (blue). Use each only for its meaning.
-- **Contrast:** text and primary surfaces target WCAG AA (4.5:1). Muted text, borders, charts, badges, and focus rings still need a measured contrast check in both themes.
+- **Semantic colors:** `success` (green), `warning` (amber: warnings and anything waiting), `destructive` (red: errors, destructive actions, money out), and `info` (blue: information and booked appointments). Use each only for its meaning.
+- **Soft surfaces:** use `primary-soft`, `success-soft`, `warning-soft`, `destructive-soft`, and `info-soft` for tinted panels and badges, with the matching text color. Amber text uses `warning-strong`; `warning` itself is for fills and borders.
+- **Feature colors:** each Farmer Home card keeps one color through the `tone` prop of `FarmCard`: alerts `warning`, weather `info`, cashflow `money` (teal), land `land` (olive), tasks and crops `primary`. The suggestion badges use amber for daily, green for weekly, and blue for monthly.
+- **Contrast:** text and primary surfaces target WCAG AA (4.5:1). Form field borders and focus rings target 3:1. Text, badges, placeholders, field borders, and focus rings were measured in both themes on 2026-12-12; chart tokens are not used by any widget yet and still need a check.
 
 Theme preference is stored in `localStorage` under `theme`. On first visit the operating-system preference is used.
 

@@ -90,7 +90,7 @@ export function CommentsSheet({
           <div className="mt-3 min-h-24 flex-1 space-y-3 overflow-y-auto pr-1">
             {!comments && !loadFailed && <div className="h-16 animate-pulse rounded-xl bg-muted" />}
             {loadFailed && (
-              <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-center text-sm text-destructive">
+              <div className="rounded-xl border border-destructive/20 bg-destructive-soft p-4 text-center text-sm text-destructive">
                 <p>{t("unavailable")}</p>
                 <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => { setLoadFailed(false); reload(); }}>
                   {t("retry")}
@@ -101,11 +101,11 @@ export function CommentsSheet({
               <p className="py-6 text-center text-sm text-muted-foreground">{t("noComments")}</p>
             )}
             {comments?.map((comment) => (
-              <div key={comment.id} className="rounded-2xl bg-muted/60 p-3">
+              <div key={comment.id} className="rounded-2xl bg-muted p-3">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                   {comment.author.fullName}
                   {comment.author.isExpert && (
-                    <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.65rem] font-semibold text-success">{t("expert")}</span>
+                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-[0.65rem] font-semibold text-success">{t("expert")}</span>
                   )}
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{comment.body}</p>
@@ -122,7 +122,7 @@ export function CommentsSheet({
               maxLength={300}
               rows={2}
               placeholder={t("commentPlaceholder")}
-              className="w-full resize-none rounded-xl border border-input bg-background p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              className="w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
             {status && (
               <p role="status" className={`text-xs font-medium ${status.ok ? "text-success" : "text-destructive"}`}>{status.text}</p>
@@ -186,11 +186,11 @@ export function ReportDialog({
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={300}
                 rows={3}
-                className="mt-1.5 w-full resize-none rounded-xl border border-input bg-background p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                className="mt-1.5 w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
             </div>
             {status && (
-              <p role="status" className="rounded-xl bg-destructive/15 px-4 py-2.5 text-xs font-medium text-destructive">{status.text}</p>
+              <p role="status" className="rounded-xl bg-destructive-soft px-4 py-2.5 text-xs font-medium text-destructive">{status.text}</p>
             )}
             <div className="flex justify-end gap-2">
               <DialogPrimitive.Close asChild>
@@ -238,14 +238,14 @@ export function AuthorContactDialog({ authorId, onClose }: { authorId: string; o
                 <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
                   {contact.fullName}
                   {contact.isExpert && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
                       <ShieldCheck className="size-3.5" aria-hidden="true" />
                       {t("expert")}
                     </span>
                   )}
                 </p>
                 <p className="text-sm text-muted-foreground">{contact.isExpert ? t("expert") : t("farmer")}</p>
-                <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-4">
+                <div className="flex items-center gap-3 rounded-2xl bg-muted p-4">
                   <Phone className="size-4 text-primary" aria-hidden="true" />
                   <div>
                     <p className="text-xs text-muted-foreground">{t("phoneNumber")}</p>

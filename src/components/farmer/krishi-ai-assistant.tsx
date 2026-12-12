@@ -256,7 +256,7 @@ export function KrishiAiAssistant({
 
           {!historyLoading && conversations.length === 0 && (
             <div className="rounded-3xl border border-dashed border-border p-8 text-center my-8">
-              <History className="mx-auto size-10 text-muted-foreground/60" aria-hidden="true" />
+              <History className="mx-auto size-10 text-primary" aria-hidden="true" />
               <p className="mt-3 text-sm text-muted-foreground">{t("noHistory")}</p>
               <Button type="button" variant="outline" size="sm" onClick={handleStartNewChat} className="mt-4">
                 {t("newChat")}
@@ -271,7 +271,7 @@ export function KrishiAiAssistant({
                 onClick={() => handleSelectConversation(conv.id)}
                 className={`group flex items-center justify-between gap-3 rounded-2xl border p-4 cursor-pointer transition ${
                   currentConvId === conv.id
-                    ? "border-primary bg-primary/5"
+                    ? "border-primary bg-primary-soft"
                     : "border-border bg-card hover:border-primary/40 hover:bg-muted/40"
                 }`}
               >
@@ -286,7 +286,7 @@ export function KrishiAiAssistant({
                   title={t("deleteChat")}
                   aria-label={t("deleteChat")}
                   onClick={(e) => handleDeleteConversation(e, conv.id)}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/15 hover:text-destructive opacity-70 group-hover:opacity-100 transition"
+                  className="rounded-lg p-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive opacity-70 group-hover:opacity-100 transition"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>
@@ -300,7 +300,7 @@ export function KrishiAiAssistant({
             {/* Empty State / Pre-suggested Prompts */}
             {messages.length === 0 && (
               <div className="my-auto max-w-2xl mx-auto space-y-6 text-center py-6">
-                <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+                <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary">
                   <Sparkles className="size-7" aria-hidden="true" />
                 </div>
                 <div>
@@ -324,7 +324,7 @@ export function KrishiAiAssistant({
                           key={prompt.topicId}
                           type="button"
                           onClick={() => handleSendMessage(text)}
-                          className="flex items-start gap-2.5 rounded-2xl border border-border bg-card p-3.5 text-left text-xs font-medium leading-relaxed transition hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          className="flex items-start gap-2.5 rounded-2xl border border-border bg-card p-3.5 text-left text-xs font-medium leading-relaxed transition hover:border-primary/50 hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           <Sparkles className="size-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{text}</span>
@@ -345,7 +345,7 @@ export function KrishiAiAssistant({
                   className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}
                 >
                   {!isUser && (
-                    <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary mt-1">
+                    <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary mt-1">
                       <Bot className="size-4" aria-hidden="true" />
                     </div>
                   )}
@@ -374,7 +374,7 @@ export function KrishiAiAssistant({
                               type="button"
                               onClick={() => handleSendMessage(opt)}
                               disabled={isSending}
-                              className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary hover:text-primary-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              className="rounded-full border border-primary/30 bg-primary-soft px-3 py-1 text-xs font-medium text-primary hover:bg-primary hover:text-primary-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                               {opt}
                             </button>
@@ -396,7 +396,7 @@ export function KrishiAiAssistant({
             {/* Thinking indicator */}
             {isSending && (
               <div className="flex gap-3 justify-start">
-                <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary mt-1">
+                <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary mt-1">
                   <Bot className="size-4" aria-hidden="true" />
                 </div>
                 <div className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm animate-pulse">
@@ -411,7 +411,7 @@ export function KrishiAiAssistant({
             )}
 
             {errorMessage && (
-              <p role="alert" className="rounded-xl bg-destructive/15 p-3 text-xs text-destructive text-center">
+              <p role="alert" className="rounded-xl bg-destructive-soft p-3 text-xs text-destructive text-center">
                 {errorMessage}
               </p>
             )}
@@ -429,7 +429,7 @@ export function KrishiAiAssistant({
                 onChange={(e) => setInputPrompt(e.target.value)}
                 placeholder={t("inputPlaceholder")}
                 disabled={isSending}
-                className="h-12 flex-1 rounded-2xl border border-input bg-background pl-4 pr-12 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"
+                className="h-12 flex-1 rounded-2xl border border-input bg-field pl-4 pr-12 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"
               />
               <button
                 type="submit"

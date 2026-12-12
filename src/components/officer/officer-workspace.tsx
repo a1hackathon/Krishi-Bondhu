@@ -43,7 +43,7 @@ function useSection<T>(load: () => Promise<ConsultSectionResult<T>>) {
 function SectionError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations("officer");
   return (
-    <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5">
+    <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive-soft p-5">
       <p className="font-medium">{t("loadFailed")}</p>
       <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>{t("retry")}</Button>
     </div>
@@ -68,13 +68,13 @@ function AppointmentRow({ item }: { item: ConsultationItem }) {
         </p>
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.reason}</p>
       </div>
-      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{tc("status.BOOKED")}</span>
+      <span className="rounded-full bg-info-soft px-2.5 py-0.5 text-xs font-medium text-info">{tc("status.BOOKED")}</span>
     </li>
   );
 }
 
 const alertFieldClass =
-  "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-11 w-full rounded-xl border border-input bg-field px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Submits an alert for admin confirmation. Nothing is published until an Admin confirms it. */
 function IssueAlertDialog({ onClose }: { onClose: () => void }) {
@@ -137,7 +137,7 @@ function IssueAlertDialog({ onClose }: { onClose: () => void }) {
             </label>
             <label className="block space-y-1.5 text-sm font-medium">
               {w("alertBodyLabel")}
-              <textarea className="min-h-24 w-full rounded-xl border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" maxLength={1000} value={body} onChange={(event) => setBody(event.target.value)} required />
+              <textarea className="min-h-24 w-full rounded-xl border border-input bg-field p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" maxLength={1000} value={body} onChange={(event) => setBody(event.target.value)} required />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1.5 text-sm font-medium">
@@ -164,7 +164,7 @@ function IssueAlertDialog({ onClose }: { onClose: () => void }) {
               <input type="datetime-local" className={alertFieldClass} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />
             </label>
             {outcome?.message && (
-              <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{outcome.message}</p>
+              <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{outcome.message}</p>
             )}
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <DialogPrimitive.Close asChild>
@@ -206,7 +206,7 @@ export function OfficerHome() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h3 id="officer-roadmap" className="font-semibold">{t("roadmapTitle")}</h3>
           <Button type="button" variant="outline" onClick={() => setAlertOpen(true)}>
-            <TriangleAlert aria-hidden="true" />{t("issueAlert")}
+            <TriangleAlert aria-hidden="true" className="text-warning-strong" />{t("issueAlert")}
           </Button>
         </div>
         {today.length === 0 ? (

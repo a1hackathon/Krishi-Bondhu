@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { FarmActionState, SectionResult } from "@/app/[locale]/farmer-actions";
 
 export const idle: FarmActionState = { ok: false, message: "" };
-export const inputClass = "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10";
+export const inputClass = "h-11 w-full rounded-xl border border-input bg-field px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10";
 
 export function todayIso() {
   const now = new Date();
@@ -50,7 +50,7 @@ export function useSection<T>(loader: () => Promise<SectionResult<T>>) {
 export function SectionError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations("farmer");
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
       <span>{t("sectionError")}</span>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>{t("retry")}</Button>
     </div>
@@ -64,7 +64,7 @@ export function Loading() {
 
 export function Feedback({ result }: { result: FarmActionState }) {
   if (!result.message) return null;
-  return <p role="status" className={`rounded-xl px-4 py-3 text-sm ${result.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{result.message}</p>;
+  return <p role="status" className={`rounded-xl px-4 py-3 text-sm ${result.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{result.message}</p>;
 }
 
 export function FormDialog({ title, description, onClose, children }: { title: string; description?: string; onClose: () => void; children: ReactNode }) {

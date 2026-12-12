@@ -91,7 +91,7 @@ export function ComposeDialog({
                 onChange={(e) => setBody(e.target.value)}
                 maxLength={500}
                 rows={5}
-                className="mt-1.5 w-full resize-none rounded-xl border border-input bg-background p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                className="mt-1.5 w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
               <p className="mt-1 flex justify-between text-[0.7rem] text-muted-foreground">
                 <span>{t("postBodyHelp")}</span>
@@ -106,7 +106,7 @@ export function ComposeDialog({
                 type="file"
                 accept={ALLOWED_IMAGE_TYPES.join(",")}
                 onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
-                className="mt-1.5 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:text-primary"
+                className="mt-1.5 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:py-2 file:text-primary"
               />
               <p className="mt-1 text-[0.7rem] text-muted-foreground">{t("photoHelp")}</p>
               {fileError && <p role="alert" className="mt-1 text-xs text-destructive">{fileError}</p>}
@@ -121,7 +121,7 @@ export function ComposeDialog({
             </div>
 
             {status && (
-              <p role="status" className="rounded-xl bg-destructive/15 px-4 py-2.5 text-xs font-medium text-destructive">{status.text}</p>
+              <p role="status" className="rounded-xl bg-destructive-soft px-4 py-2.5 text-xs font-medium text-destructive">{status.text}</p>
             )}
 
             <div className="flex justify-end gap-2 pt-2">

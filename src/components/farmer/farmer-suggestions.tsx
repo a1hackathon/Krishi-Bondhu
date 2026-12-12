@@ -137,7 +137,7 @@ export function FarmerSuggestions() {
   return (
     <div className="space-y-6" data-testid="farmer-suggestions">
       {/* Header bar */}
-      <div className="flex flex-col gap-3 rounded-3xl border border-primary/20 bg-gradient-to-r from-primary/10 via-card to-background p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-3 rounded-3xl border border-primary/25 bg-primary-soft p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <div className="flex items-center gap-2 text-primary font-semibold text-sm">
             <Sparkles className="size-4.5" aria-hidden="true" />
@@ -177,8 +177,8 @@ export function FarmerSuggestions() {
               onClick={() => setFilter(key)}
               className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
                 active
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                  ? "border border-primary bg-primary text-primary-foreground shadow-sm"
+                  : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
               {label}
@@ -198,7 +198,7 @@ export function FarmerSuggestions() {
 
       {/* Error state */}
       {!loading && error && (
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-6 text-center">
+        <div className="rounded-2xl border border-destructive/20 bg-destructive-soft p-6 text-center">
           <p className="text-sm text-destructive">{common("sectionError")}</p>
           <Button type="button" variant="outline" size="sm" onClick={handleRetry} className="mt-3">
             {common("retry")}
@@ -209,7 +209,7 @@ export function FarmerSuggestions() {
       {/* Empty State */}
       {!loading && !error && filteredList.length === 0 && (
         <div className="rounded-3xl border border-dashed border-border p-8 text-center">
-          <Bot className="mx-auto size-10 text-muted-foreground/60" aria-hidden="true" />
+          <Bot className="mx-auto size-10 text-primary" aria-hidden="true" />
           <p className="mt-3 text-sm text-muted-foreground">{t("empty")}</p>
           <Button type="button" variant="outline" size="sm" onClick={handleRefresh} className="mt-4">
             <RefreshCw className="size-4" aria-hidden="true" />
@@ -226,10 +226,10 @@ export function FarmerSuggestions() {
             const isWeekly = suggestion.cadence === "WEEKLY";
             const badgeLabel = isDaily ? t("daily") : isWeekly ? t("weekly") : t("monthly");
             const badgeColor = isDaily
-              ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30"
+              ? "border-transparent bg-warning-soft text-warning-strong"
               : isWeekly
-              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
-              : "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30";
+              ? "border-transparent bg-primary-soft text-primary"
+              : "border-transparent bg-info-soft text-info";
 
             return (
               <div
@@ -245,7 +245,7 @@ export function FarmerSuggestions() {
                       <span className="text-xs text-muted-foreground">
                         {suggestion.isActionable ? t("actionable") : t("lesson")}
                       </span>
-                      <span className="flex items-center gap-1 text-[0.7rem] text-muted-foreground/80">
+                      <span className="flex items-center gap-1 text-[0.7rem] text-muted-foreground">
                         <Clock className="size-3" aria-hidden="true" />
                         {t("expires", { date: formatDate(suggestion.expiresAt, locale) })}
                       </span>
@@ -269,7 +269,7 @@ export function FarmerSuggestions() {
                       aria-label={t("addToTasks")}
                       title={t("addToTasks")}
                       onClick={() => handleOpenTaskDialog(suggestion)}
-                      className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-primary transition hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/40 bg-primary-soft text-primary transition hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <SquarePlus className="size-5" aria-hidden="true" />
                     </button>
@@ -316,7 +316,7 @@ export function FarmerSuggestions() {
                     maxLength={120}
                     value={taskTitle}
                     onChange={(e) => setTaskTitle(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-input bg-field px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                   />
                 </div>
 
@@ -330,7 +330,7 @@ export function FarmerSuggestions() {
                       type="date"
                       value={taskDueDate}
                       onChange={(e) => setTaskDueDate(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                      className="h-11 w-full rounded-xl border border-input bg-field px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                     />
                     <Calendar className="pointer-events-none absolute right-3 top-3 size-5 text-muted-foreground" aria-hidden="true" />
                   </div>
@@ -341,8 +341,8 @@ export function FarmerSuggestions() {
                     role="status"
                     className={`rounded-xl px-4 py-2.5 text-xs font-medium ${
                       taskMessage.ok
-                        ? "bg-success/15 text-success"
-                        : "bg-destructive/15 text-destructive"
+                        ? "bg-success-soft text-success"
+                        : "bg-destructive-soft text-destructive"
                     }`}
                   >
                     {taskMessage.text}

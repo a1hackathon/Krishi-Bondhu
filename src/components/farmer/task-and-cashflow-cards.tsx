@@ -43,7 +43,7 @@ export function TaskCard() {
     <FarmCard testId="farmer-tasks" title={t("tasks")} icon={ListChecks} action={
       state.status === "ready" && (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{t("tasksDone", { done: formatNumber(done, locale), total: formatNumber(tasks.length, locale) })}</span>
+          <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-medium text-primary">{t("tasksDone", { done: formatNumber(done, locale), total: formatNumber(tasks.length, locale) })}</span>
           <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("addTask")}</Button>
         </div>
       )
@@ -119,7 +119,7 @@ export function CashflowCard() {
   const [editing, setEditing] = useState<{ kind: "cost" | "income"; record: CashRecord } | null>(null);
 
   return (
-    <FarmCard testId="farmer-cashflow" title={t("cashflow")} icon={Wallet} action={
+    <FarmCard testId="farmer-cashflow" title={t("cashflow")} icon={Wallet} tone="money" action={
       state.status === "ready" && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setAdding("cost")}><Plus aria-hidden="true" />{t("addCost")}</Button>
@@ -132,8 +132,8 @@ export function CashflowCard() {
       {state.status === "ready" && (
         <>
           <dl className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-muted/60 p-3"><dt className="text-xs text-muted-foreground">{t("totalCost")}</dt><dd className="mt-1 font-semibold">{formatTaka(state.data.totals.cost, locale)}</dd></div>
-            <div className="rounded-2xl bg-muted/60 p-3"><dt className="text-xs text-muted-foreground">{t("totalIncome")}</dt><dd className="mt-1 font-semibold">{formatTaka(state.data.totals.income, locale)}</dd></div>
+            <div className="rounded-2xl bg-money-soft p-3"><dt className="text-xs text-muted-foreground">{t("totalCost")}</dt><dd className="mt-1 font-semibold text-destructive">{formatTaka(state.data.totals.cost, locale)}</dd></div>
+            <div className="rounded-2xl bg-money-soft p-3"><dt className="text-xs text-muted-foreground">{t("totalIncome")}</dt><dd className="mt-1 font-semibold text-success">{formatTaka(state.data.totals.income, locale)}</dd></div>
           </dl>
           <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-border p-3">
             <div className="min-w-0">
@@ -195,7 +195,7 @@ function AddCashDialog({ kind, record, onClose, onSaved }: { kind: "cost" | "inc
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("amount")}</span><input name="amountTaka" type="number" min={1} max={100000000} step={1} required defaultValue={record?.amountTaka} className={inputClass} /></label>
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("date")}</span><input name="recordDate" type="date" required defaultValue={record?.recordDate ?? todayIso()} className={inputClass} /></label>
         </div>
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("note")}</span><textarea name="note" maxLength={300} rows={2} defaultValue={record?.note ?? ""} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("note")}</span><textarea name="note" maxLength={300} rows={2} defaultValue={record?.note ?? ""} className="w-full rounded-xl border border-input bg-field px-3 py-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
         <Feedback result={result} />
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : t("save")}</Button></div>
       </form>

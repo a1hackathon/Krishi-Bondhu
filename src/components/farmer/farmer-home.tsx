@@ -49,13 +49,13 @@ export function FarmerHome({
   return (
     <div className="space-y-5">
       {alerts.length > 0 && (
-        <FarmCard testId="farmer-alerts" title={t("alerts")} icon={AlertTriangle}>
+        <FarmCard testId="farmer-alerts" title={t("alerts")} icon={AlertTriangle} tone="warning">
           <ul className="space-y-3" role="region" aria-label={t("alerts")}>
             {alerts.map((alert) => (
-              <li key={alert.id} className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
+              <li key={alert.id} className="flex items-start gap-3 rounded-xl border border-warning bg-warning-soft p-3.5 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-foreground">{alert.title}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{alert.body}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-foreground/85">{alert.body}</p>
                 </div>
                 {onAiHelp && (
                   <Button
@@ -73,7 +73,7 @@ export function FarmerHome({
           </ul>
         </FarmCard>
       )}
-      <FarmCard testId="farmer-weather" title={t("weather")} icon={CloudSun}>
+      <FarmCard testId="farmer-weather" title={t("weather")} icon={CloudSun} tone="info">
         {weatherLoading ? (
           <Loading />
         ) : weather ? (
@@ -90,21 +90,21 @@ export function FarmerHome({
               )}
             </div>
             <div className="grid grid-cols-2 gap-2.5 text-xs text-muted-foreground sm:grid-cols-4">
-              <div className="rounded-lg bg-muted/60 px-3 py-2">
+              <div className="rounded-lg bg-info-soft px-3 py-2">
                 <span className="block">{t("weatherFeelsLike")}</span>
                 <span className="mt-0.5 block text-sm font-medium text-foreground">{formatNumber(weather.feelsLikeC, locale)}°C</span>
               </div>
-              <div className="rounded-lg bg-muted/60 px-3 py-2">
-                <span className="flex items-center gap-1"><Droplets aria-hidden="true" className="size-3.5" />{t("weatherHumidity")}</span>
+              <div className="rounded-lg bg-info-soft px-3 py-2">
+                <span className="flex items-center gap-1"><Droplets aria-hidden="true" className="size-3.5 text-info" />{t("weatherHumidity")}</span>
                 <span className="mt-0.5 block text-sm font-medium text-foreground">{formatNumber(weather.humidity, locale)}%</span>
               </div>
-              <div className="rounded-lg bg-muted/60 px-3 py-2">
-                <span className="flex items-center gap-1"><Wind aria-hidden="true" className="size-3.5" />{t("weatherWind")}</span>
+              <div className="rounded-lg bg-info-soft px-3 py-2">
+                <span className="flex items-center gap-1"><Wind aria-hidden="true" className="size-3.5 text-info" />{t("weatherWind")}</span>
                 <span className="mt-0.5 block text-sm font-medium text-foreground">{t("weatherWindValue", { value: formatNumber(weather.windKph, locale) })}</span>
               </div>
               {weather.rainChancePct !== null && (
-                <div className="rounded-lg bg-muted/60 px-3 py-2">
-                  <span className="flex items-center gap-1"><CloudRain aria-hidden="true" className="size-3.5" />{t("weatherRain")}</span>
+                <div className="rounded-lg bg-info-soft px-3 py-2">
+                  <span className="flex items-center gap-1"><CloudRain aria-hidden="true" className="size-3.5 text-info" />{t("weatherRain")}</span>
                   <span className="mt-0.5 block text-sm font-medium text-foreground">{formatNumber(weather.rainChancePct, locale)}%</span>
                 </div>
               )}

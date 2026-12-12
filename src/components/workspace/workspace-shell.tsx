@@ -169,12 +169,12 @@ function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose:
 
           {view === "profile" ? (
             <div className="space-y-4 overflow-y-auto p-5 sm:p-7">
-              <div className="flex items-center gap-4 rounded-2xl bg-muted/50 p-4">
+              <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
                 <span className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-xl font-semibold text-primary-foreground" aria-label={`${t("profileInitials")}: ${initials(profile.fullName)}`}>{initials(profile.fullName)}</span>
                 <div className="min-w-0 flex-1"><p className="font-semibold">{profile.fullName}</p><p className="mt-1 text-sm text-muted-foreground">{t(profile.role === "FARMER" ? "roleFarmer" : profile.role === "OFFICER" ? "roleOfficer" : "roleAdmin")}</p></div>
                 <Button type="button" variant="outline" size="icon" aria-label={t("photo")} onClick={() => setPhotoNotice(true)}><Pencil aria-hidden="true" /></Button>
               </div>
-              {photoNotice && <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">{t("photoUnavailable")}</p>}
+              {photoNotice && <p role="status" className="rounded-xl border border-warning bg-warning-soft px-4 py-3 text-sm">{t("photoUnavailable")}</p>}
 
               <section className="rounded-2xl border border-border p-4">
                 <div className="mb-3 flex items-center justify-between gap-3"><h3 className="font-semibold">{t("fullName")}</h3><Button type="button" variant="ghost" size="sm" onClick={() => setEditingName((value) => !value)}><Pencil aria-hidden="true" />{t("edit")}</Button></div>
@@ -185,8 +185,8 @@ function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose:
                     if (state.ok) { setEditingName(false); router.refresh(); }
                   })} className="space-y-3">
                     <input type="hidden" name="locale" value={locale} />
-                    <label className="block space-y-1.5 text-sm font-medium"><span>{t("firstName")}</span><input name="firstName" defaultValue={nameParts.firstName} minLength={3} maxLength={15} required className="h-11 w-full rounded-xl border border-input bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
-                    <label className="block space-y-1.5 text-sm font-medium"><span>{t("lastName")}</span><input name="lastName" defaultValue={nameParts.lastName} minLength={3} maxLength={15} required className="h-11 w-full rounded-xl border border-input bg-background px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
+                    <label className="block space-y-1.5 text-sm font-medium"><span>{t("firstName")}</span><input name="firstName" defaultValue={nameParts.firstName} minLength={3} maxLength={15} required className="h-11 w-full rounded-xl border border-input bg-field px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
+                    <label className="block space-y-1.5 text-sm font-medium"><span>{t("lastName")}</span><input name="lastName" defaultValue={nameParts.lastName} minLength={3} maxLength={15} required className="h-11 w-full rounded-xl border border-input bg-field px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
                     {nameState.message && <p role="status" className={`text-sm ${nameState.ok ? "text-success" : "text-destructive"}`}>{nameState.message}</p>}
                     <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditingName(false)}>{t("cancel")}</Button><Button type="submit" disabled={namePending}>{namePending ? "…" : t("save")}</Button></div>
                   </form>
@@ -210,7 +210,7 @@ function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose:
               {loadingLocation && <div aria-live="polite" className="animate-pulse space-y-3"><div className="h-11 rounded-xl bg-muted" /><div className="h-11 rounded-xl bg-muted" /><div className="h-11 rounded-xl bg-muted" /></div>}
               {locationError && <p role="alert" className="text-sm text-destructive">{locationError}</p>}
               {locationData && <LocationPicker {...locationData} selection={selection} onChange={(next) => { setSelection(next); setLocationState(initialActionState); }} />}
-              {locationState.message && <p role="status" className={`rounded-xl px-4 py-3 text-sm ${locationState.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{locationState.message}</p>}
+              {locationState.message && <p role="status" className={`rounded-xl px-4 py-3 text-sm ${locationState.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{locationState.message}</p>}
               <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setView("profile")}>{t("cancel")}</Button><Button type="button" disabled={!locationReady || loadingLocation} onClick={saveLocation}>{t("saveLocation")}</Button></div>
             </div>
           )}
@@ -272,13 +272,13 @@ function OfficerVerificationPanel() {
     });
   }
 
-  if (loadFailed) return <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{t("verificationLoadFailed")}</p>;
+  if (loadFailed) return <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("verificationLoadFailed")}</p>;
   if (officers === null) return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
 
   return (
     <div className="space-y-4">
       <h3 className="font-semibold">{t("pendingOfficers")}</h3>
-      {result.message && <p role="status" className={`rounded-xl px-4 py-3 text-sm ${result.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{result.message}</p>}
+      {result.message && <p role="status" className={`rounded-xl px-4 py-3 text-sm ${result.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{result.message}</p>}
       {officers.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("noPendingOfficers")}</p>
       ) : (
@@ -351,13 +351,13 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
           <nav aria-label={t("workspaceNavigation")} className="space-y-1">
             {sections.map((section) => <NavItem key={section.id} section={section} active={current.id === section.id} badge={role === "ADMIN" && section.id === "reports" ? openReports : null} onClick={() => setActiveSection(section.id)} />)}
           </nav>
-          <div className="mt-auto rounded-2xl bg-muted/60 p-4"><p className="text-sm font-semibold">{profile.fullName}</p><p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin aria-hidden="true" className="size-3.5" />{localizedLocation}</p></div>
+          <div className="mt-auto rounded-2xl bg-muted p-4"><p className="text-sm font-semibold">{profile.fullName}</p><p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin aria-hidden="true" className="size-3.5" />{localizedLocation}</p></div>
         </aside>
 
         <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 md:pb-8 md:pt-8">
           <div className="mx-auto max-w-5xl">
             {current.id === "home" ? (
-              <section className="overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-success/10 p-6 shadow-sm sm:p-9">
+              <section className="overflow-hidden rounded-3xl border border-primary/25 bg-primary-soft p-6 shadow-sm sm:p-9">
                 <div className="mb-6 flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><Sprout aria-hidden="true" className="size-6" /></div>
                 <p className="text-sm font-medium text-primary">{t(role === "FARMER" ? "roleFarmer" : role === "OFFICER" ? "roleOfficer" : "roleAdmin")}</p>
                 <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{t("welcome")}, {profile.fullName.split(/\s+/)[0]}</h2>
@@ -394,7 +394,7 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
             {current.id === "messages" && role === "OFFICER" && <OfficerMessages />}
             {current.id !== "home" && !(role === "FARMER" && ["suggestions", "assistant", "community", "consult"].includes(current.id)) && !(role === "OFFICER" && ["schedule", "messages"].includes(current.id)) && (
               <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-9">
-                <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-muted text-primary"><current.icon aria-hidden="true" className="size-6" /></div>
+                <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary"><current.icon aria-hidden="true" className="size-6" /></div>
                 <h2 className="text-2xl font-semibold tracking-tight">{t(current.title)}</h2>
                 {role === "ADMIN" && current.id === "officers"
                   ? <div className="mt-4 space-y-8"><OfficerVerificationPanel /><AccountDirectory role="OFFICER" /></div>
