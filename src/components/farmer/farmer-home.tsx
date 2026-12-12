@@ -1,31 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, CloudRain, CloudSun, Droplets, MapPin, Sparkles, Wind } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { loadFarmerAlertsAction } from "@/app/[locale]/farmer-actions";
 import type { FarmerAlertItem } from "@/server/farmer/records";
-import type { FarmerWeather } from "@/server/farmer/weather";
 import { CashflowCard, TaskCard } from "./task-and-cashflow-cards";
 import { CropCard, LandCard } from "./land-and-crop-cards";
 import { FeatureCard } from "@/components/feature-card";
+import { useWeather } from "@/components/weather";
 import { Loading, formatNumber, useSection } from "./farmer-shared";
-
-function useWeather() {
-  const [weather, setWeather] = useState<FarmerWeather | null>(null);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/v1/weather", { cache: "no-store", headers: { "x-forwarded-proto": "https" } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => { if (!cancelled) setWeather(data); })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
-  return { weather, loading };
-}
 
 /**
  * Farmer Home dashboard (M4 + M9). Loads live WeatherAPI data for the farmer's district

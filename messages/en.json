@@ -104,7 +104,7 @@
     "retry": "Retry"
   },
   "mobileNav": {
-    "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "you": "You"
+    "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "you": "You"
   },
   "workspace": {
     "home": "Home", "suggestions": "Suggestions", "assistant": "AI Assistant", "community": "Community", "consult": "Consult",

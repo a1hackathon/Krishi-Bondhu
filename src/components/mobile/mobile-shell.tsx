@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useTranslations } from "next-intl";
-import { ChevronLeft, House, Sparkles, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { createElement, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Bell, ChevronLeft, House, Sparkles, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { useWeather, weatherIcon } from "@/components/weather";
 import { Link } from "@/i18n/navigation";
 
 type Tab = { id: "home" | "suggestions" | "community" | "consult" | "you"; icon: LucideIcon };
@@ -18,8 +19,8 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-/** Mobile-first shell under redesign. Windows are still empty; only the bottom app bar is built. */
-export function MobileShell() {
+/** Mobile-first shell under redesign: top and bottom app bars and the Krishi AI FAB. Windows are still empty. */
+export function MobileShell({ weatherPlace }: { weatherPlace: string | null }) {
   const t = useTranslations("workspace");
   const nav = useTranslations("mobileNav");
   // The Krishi AI window opens from the FAB rather than a bottom bar tab.
@@ -27,12 +28,23 @@ export function MobileShell() {
 
   return (
     <div className="min-h-dvh bg-background">
-      <Link href="/" className={buttonVariants({ variant: "ghost", className: "fixed left-3 top-[max(0.75rem,env(safe-area-inset-top))] h-11 gap-1 pl-2 pr-3" })}>
+      <header className="fixed inset-x-0 top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_-14px_oklch(0.3_0.04_140/0.35)]">
+        <div className="mx-auto flex h-16 max-w-lg items-center gap-2 pl-4 pr-2">
+          <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{nav(active)}</h1>
+          <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />
+          <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
+            <Bell aria-hidden="true" className="size-[1.35rem]" />
+          </button>
+        </div>
+      </header>
+
+      <main aria-label={nav(active)} className="min-h-dvh pb-24 pt-[calc(4rem+env(safe-area-inset-top))]" />
+
+      {/* Temporary way back to the current Home while the redesign is in progress. */}
+      <Link href="/" className={buttonVariants({ variant: "outline", className: "fixed left-1/2 top-1/2 h-11 -translate-x-1/2 -translate-y-1/2 gap-1 pl-2 pr-4" })}>
         <ChevronLeft aria-hidden="true" className="size-5" />
         {t("back")}
       </Link>
-
-      <main aria-label={nav(active)} className="min-h-dvh pb-24" />
 
       {/* Primary action of the screen: open Krishi AI. Sits above the bottom app bar, clear of the home indicator. */}
       <button
@@ -67,6 +79,25 @@ export function MobileShell() {
           })}
         </ul>
       </nav>
+    </div>
+  );
+}
+
+/** Current temperature (large, bold) over the place it was fetched for (small, dimmed), with a condition icon. */
+function WeatherLabel({ place }: { place: string }) {
+  const nav = useTranslations("mobileNav");
+  const locale = useLocale();
+  const { weather, loading } = useWeather();
+  const temp = weather ? `${new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en-US").format(weather.tempC)}°C` : loading ? "…" : "—";
+  const description = weather ? `${temp}, ${weather.conditionText}, ${place}` : loading ? place : `${nav("weatherUnavailable")}, ${place}`;
+
+  return (
+    <div role="group" aria-label={description} className="flex min-w-0 shrink items-center gap-2">
+      <div aria-hidden="true" className="min-w-0 text-right">
+        <p className="text-lg font-bold leading-tight tabular-nums">{temp}</p>
+        <p className="truncate text-xs leading-tight text-muted-foreground">{place}</p>
+      </div>
+      {createElement(weatherIcon(weather?.conditionCode ?? null, weather?.isDay ?? true), { "aria-hidden": true, className: `size-7 shrink-0 ${weather ? "text-info" : "text-muted-foreground"}` })}
     </div>
   );
 }

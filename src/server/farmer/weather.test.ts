@@ -13,7 +13,8 @@ describe("farmer weather service", () => {
           feelslike_c: 32.1,
           humidity: 68,
           wind_kph: 11.4,
-          condition: { text: "Partly cloudy" },
+          is_day: 1,
+          condition: { text: "Partly cloudy", code: 1003 },
         },
         forecast: {
           forecastday: [{ day: { maxtemp_c: 32.4, mintemp_c: 22.1, daily_chance_of_rain: 20 } }],
@@ -28,6 +29,8 @@ describe("farmer weather service", () => {
       humidity: 68,
       windKph: 11,
       conditionText: "Partly cloudy",
+      conditionCode: 1003,
+      isDay: true,
       rainChancePct: 20,
       maxTempC: 32,
       minTempC: 22,

@@ -8,6 +8,9 @@ export type FarmerWeather = {
   humidity: number;
   windKph: number;
   conditionText: string;
+  /** WeatherAPI condition code, used to pick an icon; null when missing. */
+  conditionCode: number | null;
+  isDay: boolean;
   rainChancePct: number | null;
   maxTempC: number | null;
   minTempC: number | null;
@@ -20,7 +23,8 @@ type WeatherApiResponse = {
     feelslike_c?: number;
     humidity?: number;
     wind_kph?: number;
-    condition?: { text?: string };
+    is_day?: number;
+    condition?: { text?: string; code?: number };
   };
   forecast?: {
     forecastday?: Array<{
@@ -51,6 +55,8 @@ export function parseWeatherApiPayload(
     humidity: Math.round(current.humidity),
     windKph: Math.round(typeof current.wind_kph === "number" ? current.wind_kph : 0),
     conditionText: current.condition?.text?.trim() || "",
+    conditionCode: typeof current.condition?.code === "number" ? current.condition.code : null,
+    isDay: current.is_day !== 0,
     rainChancePct: typeof day?.daily_chance_of_rain === "number" ? Math.round(day.daily_chance_of_rain) : null,
     maxTempC: typeof day?.maxtemp_c === "number" ? Math.round(day.maxtemp_c) : null,
     minTempC: typeof day?.mintemp_c === "number" ? Math.round(day.mintemp_c) : null,

@@ -104,7 +104,7 @@
     "retry": "আবার চেষ্টা করুন"
   },
   "mobileNav": {
-    "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "you": "তুমি"
+    "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "you": "তুমি"
   },
   "workspace": {
     "home": "হোম", "suggestions": "পরামর্শ", "assistant": "এআই সহকারী", "community": "কমিউনিটি", "consult": "পরামর্শ নিন",
