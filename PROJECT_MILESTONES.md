@@ -398,3 +398,9 @@ Establish the server-side identity and authorization base before building role s
   1. Browser check on desktop and mobile: Officer signup with a document, then the Admin "View document" flow and the Blob URL opening in a new tab.
   2. Decide whether to commit. The feature is outside M0–M9 and needs a recorded decision before it is marked complete.
 - **Milestone status:** no milestone changes. M0–M9 stay complete. This work is outside the milestone list and needs a recorded decision before it is marked complete.
+
+### 2026-11-29 — Officer signup documents completed and deployed (post-M9, not a milestone)
+
+- **Decision:** ship the officer document feature as a post-M9 addition. It is not a new milestone, and no M0–M9 status changes.
+- **Browser acceptance:** `e2e/officer-document.integration.spec.ts` passes 2 of 2 on desktop and mobile against Neon (`app_runtime`, production build). An Officer signs up with a PDF; an Admin finds them under Officers and opens the document. The spec's Officers nav lookup was fixed to use the visible navigation, the same as the other specs.
+- **Verification:** `tsc --noEmit`, `pnpm lint`, and `pnpm test` (38 passed, 4 live skipped) pass. `prisma migrate status` reports 21 migrations, schema up to date.

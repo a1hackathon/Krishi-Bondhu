@@ -46,7 +46,8 @@ test("Officer signs up with a document and an Admin opens it from the verificati
   await expect(admin.getByRole("heading", { name: /Welcome to your workspace, Doc/ })).toBeVisible({ timeout: authActionTimeout });
 
   // The verification panel lives under the Officers section, not on the dashboard.
-  await admin.getByRole("button", { name: "Officers", exact: true }).click();
+  const nav = admin.getByRole("navigation", { name: "Workspace navigation" }).filter({ visible: true }).first();
+  await nav.getByRole("button", { name: "Officers", exact: true }).click();
   const row = admin
     .getByRole("listitem")
     .filter({ has: admin.getByRole("button", { name: "View document" }) })
