@@ -156,5 +156,57 @@ INSERT INTO "users" ("id", "phoneNumber", "role", "fullName", "passwordHash", "s
 VALUES ('00000000-0000-4000-8000-0000000000a1', '01900000104', 'OFFICER', 'Rafiqul Islam', NULL, 'ACTIVE', NULL, now(), now())
 ON CONFLICT ("phoneNumber") DO UPDATE SET
   "role" = 'OFFICER', "status" = 'ACTIVE', "officerVerifiedAt" = NULL, "updatedAt" = now();
+-- ---------------------------------------------------------------------------
+-- Alerts: three timed-out alerts (Previous alerts) and one active alert (Farmer Home,
+-- Admin Ongoing). All are in Dhaka district (id 55). Officer submits, Admin confirms;
+-- the active alert is issued directly by the Admin. Times are relative to now().
+-- ---------------------------------------------------------------------------
+
+-- The farmer needs a location for the Home alert card to match the district.
+-- Only set when none is saved; an existing location is left as it is.
+UPDATE "users" SET "upazilaId" = 438
+WHERE id = (SELECT farmer FROM demo_ids) AND "upazilaId" IS NULL;
+
+INSERT INTO "farm_alerts" ("id", "submittedById", "confirmedById", "confirmedAt", "districtId", "upazilaId", "title", "body", "status", "endsAt", "createdAt", "updatedAt") VALUES
+  ('00000000-0000-4000-8000-00000000f001', (SELECT officer FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '9 days 2 hours', 55, NULL,
+   'Stem borer warning for boro paddy',
+   'Stem borer activity has been reported in nearby paddy fields. Check fields every three days and report heavy infestations to the upazila office.',
+   'ACTIVE', now() - interval '5 days', now() - interval '9 days', now() - interval '5 days'),
+  ('00000000-0000-4000-8000-00000000f002', (SELECT officer FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '14 days 1 hour', 55, NULL,
+   'Hailstorm risk for vegetable plots',
+   'Hailstorms are expected in the afternoon. Cover seedbeds and harvest mature vegetables early where possible.',
+   'ACTIVE', now() - interval '12 days', now() - interval '14 days', now() - interval '12 days'),
+  ('00000000-0000-4000-8000-00000000f003', (SELECT officer FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '22 days 3 hours', 55, NULL,
+   'Irrigation water shortage',
+   'Canal water levels are low. Share pump schedules with neighbours and irrigate in the early morning or evening to reduce loss.',
+   'ACTIVE', now() - interval '20 days', now() - interval '22 days', now() - interval '20 days')
+ON CONFLICT ("id") DO UPDATE SET
+  "submittedById" = EXCLUDED."submittedById", "confirmedById" = EXCLUDED."confirmedById",
+  "confirmedAt" = EXCLUDED."confirmedAt", "districtId" = EXCLUDED."districtId", "upazilaId" = EXCLUDED."upazilaId",
+  "title" = EXCLUDED."title", "body" = EXCLUDED."body", "status" = EXCLUDED."status",
+  "endsAt" = EXCLUDED."endsAt", "completedAt" = NULL, "createdAt" = EXCLUDED."createdAt", "updatedAt" = EXCLUDED."updatedAt";
+
+-- The active alert: issued by the Admin directly, ends in seven days.
+INSERT INTO "farm_alerts" ("id", "submittedById", "confirmedById", "confirmedAt", "districtId", "upazilaId", "title", "body", "status", "endsAt", "createdAt", "updatedAt") VALUES
+  ('00000000-0000-4000-8000-00000000f004', (SELECT admin FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '1 hour', 55, NULL,
+   'Heavy rain expected: delay urea top-dressing',
+   'Heavy rain is forecast for the next three days in Dhaka district. Delay urea top-dressing until the weather clears, and clear drainage channels in boro fields.',
+   'ACTIVE', now() + interval '7 days', now() - interval '2 hours', now() - interval '1 hour')
+ON CONFLICT ("id") DO UPDATE SET
+  "submittedById" = EXCLUDED."submittedById", "confirmedById" = EXCLUDED."confirmedById",
+  "confirmedAt" = EXCLUDED."confirmedAt", "districtId" = EXCLUDED."districtId", "upazilaId" = EXCLUDED."upazilaId",
+  "title" = EXCLUDED."title", "body" = EXCLUDED."body", "status" = EXCLUDED."status",
+  "endsAt" = EXCLUDED."endsAt", "completedAt" = NULL, "createdAt" = EXCLUDED."createdAt", "updatedAt" = EXCLUDED."updatedAt";
+
+-- Audit rows for the alerts above (fixed ids; re-runs keep the existing rows).
+INSERT INTO "farm_alert_actions" ("id", "alertId", "actorId", "kind", "createdAt") VALUES
+  ('00000000-0000-4000-8000-00000000f101', '00000000-0000-4000-8000-00000000f001', (SELECT officer FROM demo_ids), 'SUBMIT',  now() - interval '9 days'),
+  ('00000000-0000-4000-8000-00000000f102', '00000000-0000-4000-8000-00000000f001', (SELECT admin FROM demo_ids),   'CONFIRM', now() - interval '9 days 2 hours'),
+  ('00000000-0000-4000-8000-00000000f103', '00000000-0000-4000-8000-00000000f002', (SELECT officer FROM demo_ids), 'SUBMIT',  now() - interval '14 days'),
+  ('00000000-0000-4000-8000-00000000f104', '00000000-0000-4000-8000-00000000f002', (SELECT admin FROM demo_ids),   'CONFIRM', now() - interval '14 days 1 hour'),
+  ('00000000-0000-4000-8000-00000000f105', '00000000-0000-4000-8000-00000000f003', (SELECT officer FROM demo_ids), 'SUBMIT',  now() - interval '22 days'),
+  ('00000000-0000-4000-8000-00000000f106', '00000000-0000-4000-8000-00000000f003', (SELECT admin FROM demo_ids),   'CONFIRM', now() - interval '22 days 3 hours'),
+  ('00000000-0000-4000-8000-00000000f107', '00000000-0000-4000-8000-00000000f004', (SELECT admin FROM demo_ids),   'ISSUE',   now() - interval '1 hour')
+ON CONFLICT ("id") DO NOTHING;
 
 COMMIT;

@@ -328,7 +328,7 @@ export async function deleteConversationAction(conversationId: unknown, locale: 
 
 const messageInputSchema = z.object({
   conversationId: z.string().uuid().optional(),
-  prompt: z.string().trim().min(1).max(1000),
+  prompt: z.string().trim().min(1).max(2000),
   locale: z.string().max(10).optional(),
   contextPostId: z.string().uuid().optional(),
 });

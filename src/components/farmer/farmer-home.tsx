@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, CloudRain, CloudSun, Droplets, MapPin, Wind } from "lucide-react";
+import { AlertTriangle, CloudRain, CloudSun, Droplets, MapPin, Sparkles, Wind } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { loadFarmerAlertsAction } from "@/app/[locale]/farmer-actions";
 import type { FarmerAlertItem } from "@/server/farmer/records";
 import type { FarmerWeather } from "@/server/farmer/weather";
 import { CashflowCard, TaskCard } from "./task-and-cashflow-cards";
 import { CropCard, LandCard } from "./land-and-crop-cards";
 import { FarmCard } from "./farmer-card";
-import { Loading, formatDate, formatNumber, useSection } from "./farmer-shared";
+import { Loading, formatNumber, useSection } from "./farmer-shared";
 
 function useWeather() {
   const [weather, setWeather] = useState<FarmerWeather | null>(null);
@@ -31,7 +32,13 @@ function useWeather() {
  * (or Dhaka when no location is set) and falls back cleanly when unavailable.
  * Active local alerts appear when confirmed by an admin for the farmer's district/upazila.
  */
-export function FarmerHome({ locationName }: { locationName: string | null }) {
+export function FarmerHome({
+  locationName,
+  onAiHelp,
+}: {
+  locationName: string | null;
+  onAiHelp?: (prompt: string) => void;
+}) {
   const t = useTranslations("farmer");
   const locale = useLocale();
   const alertLoader = useCallback(() => loadFarmerAlertsAction(), []);
@@ -45,13 +52,22 @@ export function FarmerHome({ locationName }: { locationName: string | null }) {
         <FarmCard testId="farmer-alerts" title={t("alerts")} icon={AlertTriangle}>
           <ul className="space-y-3" role="region" aria-label={t("alerts")}>
             {alerts.map((alert) => (
-              <li key={alert.id} className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
-                <p className="font-semibold text-foreground">{alert.title}</p>
-                <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{alert.body}</p>
-                <p className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  <span>{alert.upazilaName ? `${alert.upazilaName}, ${alert.districtName}` : alert.districtName}</span>
-                  {alert.endsAt && <span>{t("alertEndsOn", { date: formatDate(alert.endsAt.slice(0, 10), locale) })}</span>}
-                </p>
+              <li key={alert.id} className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-foreground">{alert.title}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{alert.body}</p>
+                </div>
+                {onAiHelp && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => onAiHelp(`${alert.title}\n\n${alert.body}\n\n${t("alertAiInstruction")}`)}
+                  >
+                    <Sparkles aria-hidden="true" />
+                    {t("alertAiHelp")}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

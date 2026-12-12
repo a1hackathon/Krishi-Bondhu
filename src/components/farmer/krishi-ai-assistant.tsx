@@ -25,7 +25,18 @@ function formatDateTime(iso: string, locale: string) {
   }
 }
 
-export function KrishiAiAssistant({ contextPostId = null, onContextUsed }: { contextPostId?: string | null; onContextUsed?: () => void } = {}) {
+export function KrishiAiAssistant({
+  contextPostId = null,
+  onContextUsed,
+  autoPrompt = null,
+  onAutoPromptUsed,
+}: {
+  contextPostId?: string | null;
+  onContextUsed?: () => void;
+  /** A prompt to fill into the input and send once, e.g. from an alert's "AI Help" button. */
+  autoPrompt?: string | null;
+  onAutoPromptUsed?: () => void;
+} = {}) {
   const t = useTranslations("assistant");
   const locale = useLocale();
 
@@ -141,6 +152,18 @@ export function KrishiAiAssistant({ contextPostId = null, onContextUsed }: { con
       }
     });
   };
+
+  // Send an auto prompt once. The ref keeps React Strict Mode's second effect run from sending it twice.
+  const autoSentRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!autoPrompt || autoSentRef.current === autoPrompt) return;
+    autoSentRef.current = autoPrompt;
+    setInputPrompt(autoPrompt);
+    handleSendMessage(autoPrompt);
+    onAutoPromptUsed?.();
+    // handleSendMessage reads the latest state on each render; this effect only reacts to a new prompt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPrompt]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -307,6 +307,7 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
   const locale = useLocale();
   const [activeSection, setActiveSection] = useState("home");
   const [assistantContextPostId, setAssistantContextPostId] = useState<string | null>(null);
+  const [assistantAutoPrompt, setAssistantAutoPrompt] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [openReports, setOpenReports] = useState<number | null>(null);
   const role = profile.role as Role;
@@ -365,13 +366,23 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
               </section>
             ) : null}
             {current.id === "home" && role === "FARMER" && (
-              <div className="mt-6"><FarmerHome locationName={profile.location ? localizedLocation : null} /></div>
+              <div className="mt-6">
+                <FarmerHome
+                  locationName={profile.location ? localizedLocation : null}
+                  onAiHelp={(prompt) => { setAssistantAutoPrompt(prompt); setActiveSection("assistant"); }}
+                />
+              </div>
             )}
             {current.id === "suggestions" && role === "FARMER" && (
               <FarmerSuggestions />
             )}
             {current.id === "assistant" && role === "FARMER" && (
-              <KrishiAiAssistant contextPostId={assistantContextPostId} onContextUsed={() => setAssistantContextPostId(null)} />
+              <KrishiAiAssistant
+                contextPostId={assistantContextPostId}
+                onContextUsed={() => setAssistantContextPostId(null)}
+                autoPrompt={assistantAutoPrompt}
+                onAutoPromptUsed={() => setAssistantAutoPrompt(null)}
+              />
             )}
             {current.id === "community" && role === "FARMER" && (
               <FarmerCommunity onAskAi={(postId) => { setAssistantContextPostId(postId); setActiveSection("assistant"); }} />

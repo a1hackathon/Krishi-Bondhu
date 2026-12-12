@@ -250,6 +250,19 @@ Establish the server-side identity and authorization base before building role s
 - *Migrations & checks:* `prisma migrate deploy` and `prisma migrate status` report all 20 migrations applied and schema up to date on Neon. `tsc --noEmit`, `pnpm lint`, `pnpm test` (31 passed, 3 live-DB skipped), and standard `pnpm test:e2e` (14 passed, 42 live-only skipped across desktop and mobile) passed.
 - *Live E2E regression (desktop-chromium against Neon `app_runtime` with `DATABASE_IP_OVERRIDE`):* `e2e/alerts.integration.spec.ts` passed 4/4; `e2e/auth-flow.integration.spec.ts` and `e2e/farmer-records.integration.spec.ts` passed 4/4; after refreshing the demo dataset (`prisma/seed/demo-accounts.sql`), `e2e/admin.integration.spec.ts` and `e2e/officer.integration.spec.ts` passed 9/9.
 
+### Post-M9 task — Demo alerts for the demo accounts (not a milestone)
+
+**Status: Complete** · Added and completed 2026-11-29 · Does not change M0–M9 status
+
+- Add demo alert rows to `prisma/seed/demo-accounts.sql` so the alert feature can be shown in the demo accounts without using the UI:
+  - Three alerts that have timed out: status `ACTIVE` with `endsAt` in the past, so they count as Previous alerts (submitted by the Officer Demo, confirmed by the Admin Demo, with SUBMIT and CONFIRM audit rows).
+  - One alert that is currently active: status `ACTIVE` with `endsAt` seven days ahead, issued directly by the Admin Demo (ISSUE audit row), so it appears on the Farmer Home alert card and in the Admin Ongoing list.
+- All alerts use the Dhaka district (the Farmer Demo's district). The active alert has no upazila, so it matches any upazila in Dhaka.
+- The Farmer Demo gets a location (Dhamrai, Dhaka) only when none is set, so the Home alert card can match the district. Existing locations are not overwritten.
+- Fixed ids make the seed idempotent; re-running refreshes the same rows. The file still takes phone numbers as psql variables, so no credentials or phone numbers are committed.
+- Acceptance: the seed runs with `ON_ERROR_STOP`; the Admin Ongoing list shows the active alert; the Previous list shows the three timed-out alerts; the Farmer Home alert card shows the active alert; no alert is left in PENDING.
+- **Verification (2026-11-29):** the seed ran with `ON_ERROR_STOP=1` against the owner connection and committed. Read-back: 3 alerts ACTIVE with `endsAt` in the past (timed out), 1 ACTIVE with `endsAt` seven days ahead, all in district 55, and no PENDING rows. The Farmer Demo is in Dhaka district (Savar), so the active alert matches the Home card. The farmer's existing location was kept. Browser screens were not checked in this pass.
+
 ## Progress log
 
 ### 2026-11-20 — M0 complete
@@ -405,3 +418,16 @@ Establish the server-side identity and authorization base before building role s
 - **Browser acceptance:** `e2e/officer-document.integration.spec.ts` passes 2 of 2 on desktop and mobile against Neon (`app_runtime`, production build). An Officer signs up with a PDF; an Admin finds them under Officers and opens the document. The spec's Officers nav lookup was fixed to use the visible navigation, the same as the other specs.
 - **Verification:** `tsc --noEmit`, `pnpm lint`, and `pnpm test` (38 passed, 4 live skipped) pass. `prisma migrate status` reports 21 migrations, schema up to date.
 - **Production deploy:** `vercel deploy --prod` built and aliased `https://krishi-bondhu-taupe.vercel.app`. `/api/v1/health` returns 200 and the HSTS and CSP headers are present. The live officer flow was not run on production, because it would create test accounts in the production database. Open item: production has `ENABLE_DEMO_AUTH_CODES` set. Its value is hidden, and the M2 decision says demo codes must be refused on Production, so it needs checking.
+
+### 2026-11-30 — Farmer Home alert card: AI Help (post-M9, not a milestone)
+
+- The alert card on Farmer Home shows only the title and description. The location and deadline line is removed.
+- Each alert has an "AI Help" button on the right. It opens the AI assistant with the alert title, description, and an instruction (what to do to minimize loss, in the farmer's language). The message is sent automatically, once.
+- The assistant accepts an auto prompt and fills the input before sending. The server prompt limit rose from 1000 to 2000 characters so a full alert fits.
+- Verification: `tsc --noEmit`, eslint on changed files, JSON parse of both locale files, and `pnpm test` (38 passed, 4 live skipped) pass.
+- **Browser acceptance (2026-11-30):** `e2e/alert-ai-help.integration.spec.ts` passes 2 of 2 on desktop and mobile against Neon (`app_runtime`, production build). The card shows no location/deadline line, AI Help opens the assistant, the instruction is sent once, and a reply arrives. The first run failed because the reply wait matched the user's own bubble; the spec now waits for the "Thinking…" indicator to clear. The spec does not show whether Groq or the fallback produced the reply.
+
+### 2026-11-29 — Post-M9 task completed: demo alerts (not a milestone)
+
+- Added the demo alert block to `prisma/seed/demo-accounts.sql`: three timed-out alerts (ACTIVE, `endsAt` in the past) and one active alert (issued by the Admin, `endsAt` seven days ahead), with SUBMIT, CONFIRM and ISSUE audit rows. The farmer location is set only when none is saved.
+- Ran the seed against the owner connection with phone numbers passed as psql variables. Verified the rows by query (see the task entry above). No M0–M9 status changed.
