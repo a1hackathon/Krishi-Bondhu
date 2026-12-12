@@ -12,7 +12,7 @@ import type { CashRecord, FarmTaskItem } from "@/server/farmer/records";
 import {
   Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, formatTaka, idle, inputClass, todayIso, useSave, useSection,
 } from "./farmer-shared";
-import { FarmCard } from "./farmer-card";
+import { FeatureCard } from "@/components/feature-card";
 
 // ---------- Tasks ----------
 
@@ -40,7 +40,7 @@ export function TaskCard() {
   const done = tasks.filter((task) => task.isCompleted).length;
 
   return (
-    <FarmCard testId="farmer-tasks" title={t("tasks")} icon={ListChecks} action={
+    <FeatureCard testId="farmer-tasks" title={t("tasks")} icon={ListChecks} tone="task" action={
       state.status === "ready" && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-medium text-primary">{t("tasksDone", { done: formatNumber(done, locale), total: formatNumber(tasks.length, locale) })}</span>
@@ -78,7 +78,7 @@ export function TaskCard() {
         </>
       )}
       {adding && <AddTaskDialog onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
-    </FarmCard>
+    </FeatureCard>
   );
 }
 
@@ -119,7 +119,7 @@ export function CashflowCard() {
   const [editing, setEditing] = useState<{ kind: "cost" | "income"; record: CashRecord } | null>(null);
 
   return (
-    <FarmCard testId="farmer-cashflow" title={t("cashflow")} icon={Wallet} tone="money" action={
+    <FeatureCard testId="farmer-cashflow" title={t("cashflow")} icon={Wallet} tone="money" action={
       state.status === "ready" && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setAdding("cost")}><Plus aria-hidden="true" />{t("addCost")}</Button>
@@ -164,7 +164,7 @@ export function CashflowCard() {
           onClose={() => setDetails(false)}
         />
       )}
-    </FarmCard>
+    </FeatureCard>
   );
 }
 

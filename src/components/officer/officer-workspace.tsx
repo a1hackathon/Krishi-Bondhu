@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, MessageCircle, Star, TriangleAlert, X } from "lucide-react";
+import { CalendarClock, CalendarDays, MapPinned, MessageCircle, Star, TriangleAlert, Users, X } from "lucide-react";
+import { FeatureCard, StatTile } from "@/components/feature-card";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ChatSheet, dhakaDateKey, formatDhakaDay, formatDhakaTime, overlayClass } from "@/components/consult/consult-shared";
@@ -192,43 +193,30 @@ export function OfficerHome() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={t("todayCount")} value={schedule.todayCount} />
-        <Stat label={t("weekCount")} value={schedule.weekCount} />
-        <Stat label={t("consultedFarmers")} value={schedule.consultedFarmers} />
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-sm text-muted-foreground">{t("rating")}</p>
-          <p className="mt-2 flex items-center gap-2 text-sm font-medium"><Star aria-hidden="true" className="size-4 text-muted-foreground" />{t("noRatings")}</p>
-        </div>
-      </div>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label={t("todayCount")} value={schedule.todayCount} icon={CalendarClock} tone="info" />
+        <StatTile label={t("weekCount")} value={schedule.weekCount} icon={CalendarDays} tone="task" />
+        <StatTile label={t("consultedFarmers")} value={schedule.consultedFarmers} icon={Users} tone="money" />
+        <StatTile label={t("rating")} value={<span className="text-sm font-medium">{t("noRatings")}</span>} icon={Star} tone="warning" />
+      </dl>
 
-      <section aria-labelledby="officer-roadmap" className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h3 id="officer-roadmap" className="font-semibold">{t("roadmapTitle")}</h3>
-          <Button type="button" variant="outline" onClick={() => setAlertOpen(true)}>
-            <TriangleAlert aria-hidden="true" className="text-warning-strong" />{t("issueAlert")}
-          </Button>
-        </div>
+      <FeatureCard title={t("roadmapTitle")} icon={MapPinned} headingId="officer-roadmap" action={
+        <Button type="button" variant="outline" onClick={() => setAlertOpen(true)}>
+          <TriangleAlert aria-hidden="true" className="text-warning-strong" />{t("issueAlert")}
+        </Button>
+      }>
         {today.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("noToday")}</p>
         ) : (
           <ul className="divide-y divide-border">{today.map((item) => <AppointmentRow key={item.id} item={item} />)}</ul>
         )}
-      </section>
+      </FeatureCard>
 
       {alertOpen && <IssueAlertDialog onClose={() => setAlertOpen(false)} />}
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}
 
 /** Officer Schedule: booked appointments for the next 7 days, grouped by Dhaka day. */
 export function OfficerScheduleView() {

@@ -9,7 +9,7 @@ import type { FarmerAlertItem } from "@/server/farmer/records";
 import type { FarmerWeather } from "@/server/farmer/weather";
 import { CashflowCard, TaskCard } from "./task-and-cashflow-cards";
 import { CropCard, LandCard } from "./land-and-crop-cards";
-import { FarmCard } from "./farmer-card";
+import { FeatureCard } from "@/components/feature-card";
 import { Loading, formatNumber, useSection } from "./farmer-shared";
 
 function useWeather() {
@@ -49,7 +49,7 @@ export function FarmerHome({
   return (
     <div className="space-y-5">
       {alerts.length > 0 && (
-        <FarmCard testId="farmer-alerts" title={t("alerts")} icon={AlertTriangle} tone="warning">
+        <FeatureCard testId="farmer-alerts" title={t("alerts")} icon={AlertTriangle} tone="warning">
           <ul className="space-y-3" role="region" aria-label={t("alerts")}>
             {alerts.map((alert) => (
               <li key={alert.id} className="flex items-start gap-3 rounded-xl border border-warning bg-warning-soft p-3.5 text-sm">
@@ -71,9 +71,9 @@ export function FarmerHome({
               </li>
             ))}
           </ul>
-        </FarmCard>
+        </FeatureCard>
       )}
-      <FarmCard testId="farmer-weather" title={t("weather")} icon={CloudSun} tone="info">
+      <FeatureCard testId="farmer-weather" title={t("weather")} icon={CloudSun} tone="info">
         {weatherLoading ? (
           <Loading />
         ) : weather ? (
@@ -120,7 +120,7 @@ export function FarmerHome({
             {locationName && <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="size-4" />{locationName}</p>}
           </>
         )}
-      </FarmCard>
+      </FeatureCard>
       <div className="grid gap-5 lg:grid-cols-2">
         <TaskCard />
         <CashflowCard />

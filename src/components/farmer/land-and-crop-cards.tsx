@@ -10,7 +10,7 @@ import {
 import { CROP_STAGES, DECIMALS_PER_ACRE, type CropStage } from "@/server/farmer/calculations";
 import type { PlotItem } from "@/server/farmer/records";
 import { Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, inputClass, todayIso, useSave, useSection } from "./farmer-shared";
-import { FarmCard } from "./farmer-card";
+import { FeatureCard } from "@/components/feature-card";
 
 // ---------- Cultivated land ----------
 
@@ -24,7 +24,7 @@ export function LandCard() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<PlotItem | null>(null);
   return (
-    <FarmCard testId="farmer-land" title={t("cultivatedLand")} icon={MapIcon} tone="land" action={
+    <FeatureCard testId="farmer-land" title={t("cultivatedLand")} icon={MapIcon} tone="land" action={
       state.status === "ready" && <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("addPlot")}</Button>
     }>
       {state.status === "loading" && <Loading />}
@@ -52,7 +52,7 @@ export function LandCard() {
       )}
       {adding && <AddPlotDialog onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
       {editing && <AddPlotDialog plot={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
-    </FarmCard>
+    </FeatureCard>
   );
 }
 
@@ -99,7 +99,7 @@ export function CropCard() {
   const plans = state.status === "ready" ? state.data : [];
 
   return (
-    <FarmCard testId="farmer-crops" title={t("cropMonitoring")} icon={Sprout} action={
+    <FeatureCard testId="farmer-crops" title={t("cropMonitoring")} icon={Sprout} action={
       state.status === "ready" && (
         <div className="flex flex-wrap justify-end gap-2">
           {plans.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => setListing(true)}>{t("seeAll")}</Button>}
@@ -127,7 +127,7 @@ export function CropCard() {
       )}
       {adding && <AddCropDialog onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
       {editing && <AddCropDialog plan={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
-    </FarmCard>
+    </FeatureCard>
   );
 }
 

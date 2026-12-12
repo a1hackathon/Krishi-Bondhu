@@ -28,6 +28,8 @@ type PendingModeration = { userId: string; name: string; action: ModerationActio
 import type { AccountListPage, AccountListRole, AccountListRow, AdminHomeMetrics, AdminActivityItem } from "@/server/admin-workspace";
 import type { AlertListPage, AlertRow, AlertScope } from "@/server/admin-alerts";
 import type { LocationData } from "@/server/location/types";
+import { Activity, Flag, Hourglass, ShieldCheck, Users } from "lucide-react";
+import { FeatureCard, StatTile, type FeatureTone } from "@/components/feature-card";
 
 type HomeData = { metrics: AdminHomeMetrics; activity: AdminActivityItem[] };
 
@@ -66,37 +68,34 @@ export function AdminHome() {
   if (!data) return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
 
   const metrics = [
-    { label: t("metricFarmers"), value: data.metrics.farmerCount },
-    { label: t("metricVerifiedOfficers"), value: data.metrics.verifiedOfficerCount },
-    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount, waiting: true },
-    { label: t("metricOpenReports"), value: data.metrics.openReportCount, waiting: true },
-  ];
+    { label: t("metricFarmers"), value: data.metrics.farmerCount, icon: Users, tone: "primary" },
+    { label: t("metricVerifiedOfficers"), value: data.metrics.verifiedOfficerCount, icon: ShieldCheck, tone: "info" },
+    // Queues that need the admin turn amber while anything is waiting.
+    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount, icon: Hourglass, tone: data.metrics.pendingOfficerCount > 0 ? "warning" : "task" },
+    { label: t("metricOpenReports"), value: data.metrics.openReportCount, icon: Flag, tone: data.metrics.openReportCount > 0 ? "warning" : "money" },
+  ] satisfies { label: string; value: number; icon: typeof Users; tone: FeatureTone }[];
 
   return (
     <div className="space-y-6">
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map((metric) => (
-          <div key={metric.label} className={`rounded-2xl border p-4 ${metric.waiting && metric.value > 0 ? "border-warning bg-warning-soft text-warning-strong" : "border-border bg-card"}`}>
-            <dt className={`text-xs font-medium ${metric.waiting && metric.value > 0 ? "" : "text-muted-foreground"}`}>{metric.label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums">{metric.value.toLocaleString(locale === "bn" ? "bn-BD" : "en-GB")}</dd>
-          </div>
+          <StatTile key={metric.label} label={metric.label} value={metric.value.toLocaleString(locale === "bn" ? "bn-BD" : "en-GB")} icon={metric.icon} tone={metric.tone} />
         ))}
       </dl>
-      <section aria-labelledby="admin-activity-heading" className="space-y-3">
-        <h3 id="admin-activity-heading" className="font-semibold">{t("recentActivity")}</h3>
+      <FeatureCard title={t("recentActivity")} icon={Activity} tone="info" headingId="admin-activity-heading">
         {data.activity.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("noActivity")}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+          <ul className="-mx-5 -my-5 divide-y divide-border sm:-mx-6 sm:-my-6">
             {data.activity.map((item, index) => (
-              <li key={`${item.kind}-${item.occurredAt}-${index}`} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+              <li key={`${item.kind}-${item.occurredAt}-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 sm:px-6 text-sm">
                 <span>{item.kind === "ACCOUNT_CREATED" ? t("activityAccountCreated") : t("activityReportOpened")}{item.subjectName ? `: ${item.subjectName}` : ""}</span>
                 <time dateTime={item.occurredAt} className="text-muted-foreground">{new Date(item.occurredAt).toLocaleDateString(locale === "bn" ? "bn-BD" : "en-GB")}</time>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </FeatureCard>
     </div>
   );
 }

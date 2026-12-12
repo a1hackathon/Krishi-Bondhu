@@ -22,27 +22,29 @@ import type { LocationData } from "@/server/location/types";
 import type { AccountProfile } from "@/server/profile";
 import type { PendingOfficer } from "@/server/officer-verification";
 
-type Section = { id: string; title: string; icon: typeof House };
+/** Feature hue for a section; see "Feature colors" in globals.css. */
+type Feature = "leaf" | "teal" | "sky" | "violet" | "coral" | "harvest" | "plum";
+type Section = { id: string; title: string; icon: typeof House; feature: Feature };
 type Role = "FARMER" | "OFFICER" | "ADMIN";
 const sectionConfig: Record<Role, Section[]> = {
   FARMER: [
-    { id: "home", title: "home", icon: House },
-    { id: "suggestions", title: "suggestions", icon: Sprout },
-    { id: "assistant", title: "assistant", icon: CircleHelp },
-    { id: "community", title: "community", icon: MessagesSquare },
-    { id: "consult", title: "consult", icon: CalendarDays },
+    { id: "home", title: "home", icon: House, feature: "leaf" },
+    { id: "suggestions", title: "suggestions", icon: Sprout, feature: "harvest" },
+    { id: "assistant", title: "assistant", icon: CircleHelp, feature: "violet" },
+    { id: "community", title: "community", icon: MessagesSquare, feature: "coral" },
+    { id: "consult", title: "consult", icon: CalendarDays, feature: "sky" },
   ],
   OFFICER: [
-    { id: "home", title: "home", icon: House },
-    { id: "schedule", title: "schedule", icon: CalendarDays },
-    { id: "messages", title: "messages", icon: MessageCircle },
+    { id: "home", title: "home", icon: House, feature: "leaf" },
+    { id: "schedule", title: "schedule", icon: CalendarDays, feature: "sky" },
+    { id: "messages", title: "messages", icon: MessageCircle, feature: "violet" },
   ],
   ADMIN: [
-    { id: "home", title: "home", icon: House },
-    { id: "farmers", title: "farmers", icon: Users },
-    { id: "officers", title: "officers", icon: ShieldCheck },
-    { id: "alerts", title: "alerts", icon: CheckCircle2 },
-    { id: "reports", title: "reports", icon: ClipboardList },
+    { id: "home", title: "home", icon: House, feature: "leaf" },
+    { id: "farmers", title: "farmers", icon: Users, feature: "teal" },
+    { id: "officers", title: "officers", icon: ShieldCheck, feature: "sky" },
+    { id: "alerts", title: "alerts", icon: CheckCircle2, feature: "harvest" },
+    { id: "reports", title: "reports", icon: ClipboardList, feature: "plum" },
   ],
 };
 
@@ -82,9 +84,9 @@ function NavItem({ section, active, compact, badge, onClick }: { section: Sectio
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"} ${compact ? "min-w-0 flex-col justify-center gap-1 px-1 py-2 text-[0.65rem]" : "w-full"}`}
+      className={`feature-${section.feature} relative flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm font-medium transition ${active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-primary-soft hover:text-foreground"} ${compact ? "min-w-0 flex-col justify-center gap-1 px-1 py-1.5 text-[0.65rem]" : "w-full py-1.5"}`}
     >
-      <Icon aria-hidden="true" className="size-5 shrink-0" />
+      <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-lg transition ${active ? "bg-primary-foreground/20" : "bg-primary-soft text-primary"}`}><Icon className="size-[1.15rem]" /></span>
       <span className={compact ? "max-w-full truncate" : ""}>{t(section.title)}</span>
       {showBadge && (
         <span className={`${compact ? "absolute right-1 top-1" : "ml-auto"} min-w-5 rounded-full px-1.5 text-center text-xs font-semibold leading-5 ${active ? "bg-primary-foreground text-primary" : "bg-destructive text-destructive-foreground"}`}>{badge}</span>
@@ -322,6 +324,11 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
   }, [role]);
   const sections = sectionConfig[role];
   const current = sections.find((section) => section.id === activeSection) ?? sections[0];
+  // The current section's hue also reaches dialogs, which render outside <main>.
+  useEffect(() => {
+    document.documentElement.dataset.feature = current.feature;
+    return () => { delete document.documentElement.dataset.feature; };
+  }, [current.feature]);
   const homeDescription = role === "FARMER" ? t("farmerHome") : role === "OFFICER" ? t("officerHome") : t("adminHome");
   const localizedLocation = profile.location
     ? [
@@ -332,10 +339,10 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-xl">
+      <header className="feature-leaf sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Leaf aria-hidden="true" className="size-5" /></span>
+            <span className="feature-leaf grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Leaf aria-hidden="true" className="size-5" /></span>
             <div className="min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{t("welcome")}</p><h1 className="truncate text-lg font-semibold leading-tight">{t(current.title)}</h1></div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -354,7 +361,7 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
           <div className="mt-auto rounded-2xl bg-muted p-4"><p className="text-sm font-semibold">{profile.fullName}</p><p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin aria-hidden="true" className="size-3.5" />{localizedLocation}</p></div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 md:pb-8 md:pt-8">
+        <main className="min-w-0 flex-1 bg-[linear-gradient(to_bottom,var(--primary-soft),transparent_16rem)] px-4 pb-28 pt-5 transition-colors sm:px-6 md:pb-8 md:pt-8">
           <div className="mx-auto max-w-5xl">
             {current.id === "home" ? (
               <section className="overflow-hidden rounded-3xl border border-primary/25 bg-primary-soft p-6 shadow-sm sm:p-9">
@@ -393,8 +400,8 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
             {current.id === "schedule" && role === "OFFICER" && <OfficerScheduleView />}
             {current.id === "messages" && role === "OFFICER" && <OfficerMessages />}
             {current.id !== "home" && !(role === "FARMER" && ["suggestions", "assistant", "community", "consult"].includes(current.id)) && !(role === "OFFICER" && ["schedule", "messages"].includes(current.id)) && (
-              <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-9">
-                <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary"><current.icon aria-hidden="true" className="size-6" /></div>
+              <section className="rounded-3xl border border-primary/20 bg-card p-6 shadow-sm sm:p-9">
+                <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><current.icon aria-hidden="true" className="size-6" /></div>
                 <h2 className="text-2xl font-semibold tracking-tight">{t(current.title)}</h2>
                 {role === "ADMIN" && current.id === "officers"
                   ? <div className="mt-4 space-y-8"><OfficerVerificationPanel /><AccountDirectory role="OFFICER" /></div>
