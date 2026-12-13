@@ -64,6 +64,7 @@
   --color-land-soft: var(--land-soft);
   --color-task: var(--task);
   --color-task-soft: var(--task-soft);
+  --color-cash: var(--cash);
   /* Cards lift off the page: a hairline plus a soft drop, tuned per theme. */
   --shadow-sm: var(--card-shadow);
   --color-brand-panel: var(--brand-panel);
@@ -134,6 +135,8 @@
   --land-soft: oklch(0.945 0.045 108);
   --task: oklch(0.47 0.14 270);
   --task-soft: oklch(0.945 0.03 275);
+  /* Mobile cashflow widget: cyan. */
+  --cash: oklch(0.47 0.09 220);
   --card-shadow: 0 1px 2px oklch(0.3 0.03 130 / 0.08), 0 8px 20px -8px oklch(0.3 0.05 130 / 0.22);
   /* Sign-in brand panel: deep green in both themes. */
   --brand-panel: oklch(0.43 0.115 150);
@@ -195,6 +198,7 @@
   --land-soft: oklch(0.335 0.045 110);
   --task: oklch(0.8 0.1 275);
   --task-soft: oklch(0.33 0.06 272);
+  --cash: oklch(0.82 0.11 210);
   --card-shadow: 0 1px 2px oklch(0 0 0 / 0.35), 0 10px 24px -10px oklch(0 0 0 / 0.6);
   --brand-panel: oklch(0.33 0.07 152);
   --brand-panel-foreground: oklch(0.96 0.015 120);

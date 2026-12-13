@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
 import { AllAlerts } from "./all-alerts";
+import { CashflowWidget } from "./cashflow-widget";
 import { TaskWidget } from "./task-widget";
 import { TasksWindow } from "./tasks-window";
 import { Link } from "@/i18n/navigation";
@@ -57,6 +58,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
           <div className="space-y-4">
             <AlertList onAiHelp={() => setActive("assistant")} />
             {isFarmer && <TaskWidget onSeeAll={() => setActive("tasks")} />}
+            {isFarmer && <CashflowWidget />}
           </div>
         )}
         {active === "allAlerts" && <AllAlerts onAiHelp={() => setActive("assistant")} />}

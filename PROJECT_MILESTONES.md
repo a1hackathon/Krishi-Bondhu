@@ -475,3 +475,9 @@ Establish the server-side identity and authorization base before building role s
 - `AI_API_KEY` added to Vercel Production.
 - `ai-provider.ts`: on 429 the request is retried once when `retry-after` is at most 15s; if the configured provider still fails (rate limit, error, timeout) the farmer gets an honest "busy, ask again in a minute" reply in their language instead of an unrelated canned topic. The offline engine is kept only for when no key is configured. `<think>` blocks are stripped from replies.
 - Live check (Groq `qwen/qwen3.8-27b`): English, Bangla and Banglish questions all answered when the rate budget allowed; Banglish is understood and answered in Bangla script. Known limit: the free tier serves about two answers a minute across all users; answers have occasional Bangla spelling and dosage errors.
+
+### Mobile cashflow widget (2026-12-13)
+- New `CashflowWidget` on the mobile Home (farmers only, under the tasks widget), in a new cyan `--cash` colour shaded like the tasks card.
+- Top left: Income (total) / মোট আয় and Cost (total) / মোট ব্যয় with all-time amounts. Top right: last month's net as a percentage of last month's cost, with a green up arrow for profit or a red down arrow for loss, and the caption "Net profit/loss in past month" / "লাভ হয়েছে / ক্ষতি হয়েছে আগের মাসে" (only the word that applies).
+- Below: "Top incomes in previous month" / "সবচেয়ে বেশি আয় হয়েছে" with the three largest incomes of the previous calendar month, amounts in green.
+- `cashflow-summary.ts` holds the month bounds, percentage and top-income logic, with unit tests. Skeleton while loading; a short note when last month had no cost or no income.
