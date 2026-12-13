@@ -186,11 +186,11 @@ ON CONFLICT ("id") DO UPDATE SET
   "title" = EXCLUDED."title", "body" = EXCLUDED."body", "status" = EXCLUDED."status",
   "endsAt" = EXCLUDED."endsAt", "completedAt" = NULL, "createdAt" = EXCLUDED."createdAt", "updatedAt" = EXCLUDED."updatedAt";
 
--- The active alert: issued by the Admin directly, ends in seven days.
+-- The active alert: issued by the Admin directly, ends in seven days. Written in Bangla, like a real local alert.
 INSERT INTO "farm_alerts" ("id", "submittedById", "confirmedById", "confirmedAt", "districtId", "upazilaId", "title", "body", "status", "endsAt", "createdAt", "updatedAt") VALUES
   ('00000000-0000-4000-8000-00000000f004', (SELECT admin FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '1 hour', 55, NULL,
-   'Heavy rain expected: delay urea top-dressing',
-   'Heavy rain is forecast for the next three days in Dhaka district. Delay urea top-dressing until the weather clears, and clear drainage channels in boro fields.',
+   'ভারী বৃষ্টির সম্ভাবনা: ইউরিয়া উপরি-প্রয়োগ পিছিয়ে দিন',
+   'আগামী তিন দিন ঢাকা জেলায় ভারী বৃষ্টির পূর্বাভাস রয়েছে। আবহাওয়া পরিষ্কার না হওয়া পর্যন্ত ইউরিয়া উপরি-প্রয়োগ পিছিয়ে দিন এবং বোরো জমির নালা পরিষ্কার রাখুন।',
    'ACTIVE', now() + interval '7 days', now() - interval '2 hours', now() - interval '1 hour')
 ON CONFLICT ("id") DO UPDATE SET
   "submittedById" = EXCLUDED."submittedById", "confirmedById" = EXCLUDED."confirmedById",
