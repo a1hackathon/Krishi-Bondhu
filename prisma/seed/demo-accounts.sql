@@ -70,16 +70,16 @@ ON CONFLICT ("id") DO UPDATE SET
   "isCompleted" = EXCLUDED."isCompleted", "completedAt" = EXCLUDED."completedAt";
 
 INSERT INTO "cost_records" ("id", "userId", "title", "category", "amountTaka", "recordDate", "note") VALUES
-  ('00000000-0000-4000-8000-00000000d030', (SELECT farmer FROM demo_ids), 'Boro seed (BRRI dhan29)', 'Seed', 1800, current_date - 40, '5 kg bag from the upazila agriculture office'),
-  ('00000000-0000-4000-8000-00000000d031', (SELECT farmer FROM demo_ids), 'Urea fertilizer', 'Fertilizer', 1200, current_date - 20, NULL),
-  ('00000000-0000-4000-8000-00000000d032', (SELECT farmer FROM demo_ids), 'Irrigation pump diesel', 'Irrigation', 950, current_date - 9, NULL)
+  ('00000000-0000-4000-8000-00000000d030', (SELECT farmer FROM demo_ids), 'বোরো ধানের বীজ (ব্রি ধান২৯)', 'বীজ', 1800, current_date - 40, 'উপজেলা কৃষি অফিস থেকে ৫ কেজির বস্তা'),
+  ('00000000-0000-4000-8000-00000000d031', (SELECT farmer FROM demo_ids), 'ইউরিয়া সার', 'সার', 1200, current_date - 20, NULL),
+  ('00000000-0000-4000-8000-00000000d032', (SELECT farmer FROM demo_ids), 'সেচ পাম্পের ডিজেল', 'সেচ', 950, current_date - 9, NULL)
 ON CONFLICT ("id") DO UPDATE SET
   "title" = EXCLUDED."title", "category" = EXCLUDED."category", "amountTaka" = EXCLUDED."amountTaka",
   "recordDate" = EXCLUDED."recordDate", "note" = EXCLUDED."note";
 
 INSERT INTO "income_records" ("id", "userId", "title", "amountTaka", "recordDate", "note") VALUES
-  ('00000000-0000-4000-8000-00000000d040', (SELECT farmer FROM demo_ids), 'Paddy sale at Sadar bazar', 28500, current_date - 6, 'Sold 40 maund of last season paddy'),
-  ('00000000-0000-4000-8000-00000000d041', (SELECT farmer FROM demo_ids), 'Vegetable sale', 4200, current_date - 3, NULL)
+  ('00000000-0000-4000-8000-00000000d040', (SELECT farmer FROM demo_ids), 'সদর বাজারে ধান বিক্রি', 28500, current_date - 6, 'গত মৌসুমের ৪০ মণ ধান বিক্রি'),
+  ('00000000-0000-4000-8000-00000000d041', (SELECT farmer FROM demo_ids), 'সবজি বিক্রি', 4200, current_date - 3, NULL)
 ON CONFLICT ("id") DO UPDATE SET
   "title" = EXCLUDED."title", "amountTaka" = EXCLUDED."amountTaka",
   "recordDate" = EXCLUDED."recordDate", "note" = EXCLUDED."note";
