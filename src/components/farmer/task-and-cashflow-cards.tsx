@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ListChecks, Pencil, Plus, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  createCostAction, createIncomeAction, createTaskAction, loadCashflowAction, loadTasksAction, setTaskCompletedAction,
+  createCostAction, createIncomeAction, createTaskAction, loadCashflowAction, loadTasksAction, setTaskCompletedAction, updateTaskAction,
   updateCostAction, updateIncomeAction, type FarmActionState,
 } from "@/app/[locale]/farmer-actions";
 import type { CashRecord, FarmTaskItem } from "@/server/farmer/records";
@@ -82,24 +82,25 @@ export function TaskCard() {
   );
 }
 
-export function AddTaskDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+/** Adds a task, or edits one when `task` is given (prefilled, with its own title and save label). */
+export function AddTaskDialog({ task, onClose, onSaved }: { task?: FarmTaskItem; onClose: () => void; onSaved: () => void }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
-  const { result, pending, submit } = useSave((data) => createTaskAction({
-    title: String(data.get("title") ?? ""),
-    dueDate: String(data.get("dueDate") ?? ""),
-  }, locale), onSaved);
+  const { result, pending, submit } = useSave((data) => {
+    const input = { title: String(data.get("title") ?? ""), dueDate: String(data.get("dueDate") ?? "") };
+    return task ? updateTaskAction(task.id, input, locale) : createTaskAction(input, locale);
+  }, onSaved);
   return (
-    <FormDialog title={t("addTask")} onClose={onClose}>
+    <FormDialog title={task ? t("editTask") : t("addTask")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block space-y-1.5 text-sm font-medium">
           <span>{t("taskTitle")}</span>
-          <input name="title" required minLength={3} maxLength={120} aria-describedby="task-title-help" className={inputClass} />
+          <input name="title" required minLength={3} maxLength={120} defaultValue={task?.title} aria-describedby="task-title-help" className={inputClass} />
           <span id="task-title-help" className="block text-xs font-normal text-muted-foreground">{t("taskTitleHelp")}</span>
         </label>
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("dueDate")}</span><input name="dueDate" type="date" className={inputClass} /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("dueDate")}</span><input name="dueDate" type="date" defaultValue={task?.dueDate ?? ""} className={inputClass} /></label>
         <Feedback result={result} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : t("save")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : task ? t("saveChanges") : t("save")}</Button></div>
       </form>
     </FormDialog>
   );

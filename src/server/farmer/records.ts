@@ -3,7 +3,8 @@ import "server-only";
 import { withAuthRlsContext } from "@/server/auth/rls";
 import type { LandUnit } from "./calculations";
 
-export type FarmTaskItem = { id: string; title: string; dueDate: string | null; isCompleted: boolean };
+/** createdAt and completedAt are ISO timestamps, used to order undated and completed tasks. */
+export type FarmTaskItem = { id: string; title: string; dueDate: string | null; isCompleted: boolean; createdAt: string; completedAt: string | null };
 export type CashRecord = { id: string; title: string; category: string | null; amountTaka: number; recordDate: string; note: string | null };
 export type PlotItem = { id: string; label: string; amount: number; unit: LandUnit };
 export type CropPlanItem = { id: string; cropName: string; startDate: string; totalDays: number };
@@ -20,13 +21,15 @@ const toDate = (isoDate: string) => new Date(`${isoDate}T00:00:00.000Z`);
 export async function listFarmTasks(userId: string): Promise<FarmTaskItem[]> {
   const rows = await withAuthRlsContext({ userId }, (tx) => tx.farmTask.findMany({
     orderBy: [{ isCompleted: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
-    take: 100,
+    take: 200,
   }));
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
     dueDate: row.dueDate ? dateOnly(row.dueDate) : null,
     isCompleted: row.isCompleted,
+    createdAt: row.createdAt.toISOString(),
+    completedAt: row.completedAt?.toISOString() ?? null,
   }));
 }
 
@@ -34,6 +37,21 @@ export async function createFarmTask(userId: string, input: TaskInput): Promise<
   await withAuthRlsContext({ userId }, (tx) => tx.farmTask.create({
     data: { userId, title: input.title, dueDate: input.dueDate ? toDate(input.dueDate) : null },
   }));
+}
+
+export async function updateFarmTask(userId: string, taskId: string, input: TaskInput): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const result = await tx.farmTask.updateMany({
+      where: { id: taskId, userId },
+      data: { title: input.title, dueDate: input.dueDate ? toDate(input.dueDate) : null, updatedAt: new Date() },
+    });
+    return result.count === 1;
+  });
+}
+
+/** Deletes the farmer's own tasks among the given ids; returns how many were deleted. */
+export async function deleteFarmTasks(userId: string, taskIds: string[]): Promise<number> {
+  return withAuthRlsContext({ userId }, async (tx) => (await tx.farmTask.deleteMany({ where: { id: { in: taskIds }, userId } })).count);
 }
 
 export async function setFarmTaskCompleted(userId: string, taskId: string, completed: boolean): Promise<boolean> {

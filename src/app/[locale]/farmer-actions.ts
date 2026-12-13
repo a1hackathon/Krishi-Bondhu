@@ -7,8 +7,8 @@ import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
 import { currentCropStage, daysPassed, netProfit, sumAmounts, totalLandDecimals, type CropStage } from "@/server/farmer/calculations";
 import {
-  createCostRecord, createCropPlan, createFarmTask, createIncomeRecord, createPlot, listCashflow, listCropPlans,
-  listFarmerActiveAlerts, listFarmerAlertHistory, listFarmTasks, listPlots, setFarmTaskCompleted, updateCostRecord, updateCropPlan,
+  createCostRecord, createCropPlan, createFarmTask, deleteFarmTasks, createIncomeRecord, createPlot, listCashflow, listCropPlans,
+  listFarmerActiveAlerts, listFarmerAlertHistory, listFarmTasks, listPlots, setFarmTaskCompleted, updateFarmTask, updateCostRecord, updateCropPlan,
   updateIncomeRecord, updatePlot, type CashRecord, type CropPlanItem, type FarmerAlertHistoryItem, type FarmerAlertItem, type FarmTaskItem,
   type PlotItem,
 } from "@/server/farmer/records";
@@ -146,6 +146,19 @@ export async function loadTasksAction(): Promise<SectionResult<FarmTaskItem[]>> 
 export async function createTaskAction(input: unknown, locale: string): Promise<FarmActionState> {
   const parsed = taskSchema.safeParse(input);
   return runMutation(locale, (userId) => createFarmTask(userId, parsed.data!), parsed.success);
+}
+
+export async function updateTaskAction(taskId: unknown, input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = taskSchema.safeParse(input);
+  return runUpdate(locale, taskId, parsed.success, (userId, id) => updateFarmTask(userId, id, parsed.data!));
+}
+
+export async function deleteTasksAction(taskIds: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = z.array(taskIdSchema).min(1).max(200).safeParse(taskIds);
+  if (!parsed.success) return { ok: false, message: copyFor(locale).taskNotFound };
+  return runMutation(locale, async (userId) => {
+    await deleteFarmTasks(userId, parsed.data);
+  }, true);
 }
 
 export async function setTaskCompletedAction(taskId: unknown, completed: boolean, locale: string): Promise<FarmActionState> {

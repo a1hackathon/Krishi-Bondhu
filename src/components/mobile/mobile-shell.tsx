@@ -3,12 +3,13 @@
 import { createElement, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { BellRing, ChevronLeft, House, Menu, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { BellRing, ChevronLeft, House, ListChecks, Menu, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
 import { AllAlerts } from "./all-alerts";
 import { TaskWidget } from "./task-widget";
+import { TasksWindow } from "./tasks-window";
 import { Link } from "@/i18n/navigation";
 
 type Tab = { id: "home" | "suggestions" | "community" | "consult" | "you"; icon: LucideIcon };
@@ -23,15 +24,17 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-type Window = Tab["id"] | "assistant" | "allAlerts";
+type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks";
 
 /** Mobile-first shell under redesign: app bars, navigation drawer and the Krishi AI FAB. */
 export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPlace: string | null; appVersion: string; isFarmer: boolean }) {
   const t = useTranslations("workspace");
   const nav = useTranslations("mobileNav");
-  // Krishi AI opens from the FAB and Alerts from the drawer; neither is a bottom bar tab.
+  // Krishi AI opens from the FAB; Alerts and Tasks from the drawer; neither is a bottom bar tab.
   const [active, setActive] = useState<Window>("home");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The Tasks window puts its selection actions here, in place of the weather.
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
 
   return (
     <div className="min-h-dvh bg-background">
@@ -41,7 +44,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{active === "home" ? nav("appName") : nav(active)}</h1>
-          <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />
+          {active === "tasks" ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
           <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <BellRing aria-hidden="true" className="size-[1.35rem]" />
           </button>
@@ -53,16 +56,18 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {active === "home" && (
           <div className="space-y-4">
             <AlertList onAiHelp={() => setActive("assistant")} />
-            {isFarmer && <TaskWidget />}
+            {isFarmer && <TaskWidget onSeeAll={() => setActive("tasks")} />}
           </div>
         )}
         {active === "allAlerts" && <AllAlerts onAiHelp={() => setActive("assistant")} />}
+        {active === "tasks" && <TasksWindow toolbar={toolbar} />}
       </main>
 
       <NavigationDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         appVersion={appVersion}
+        isFarmer={isFarmer}
         active={active}
         onSelect={(window) => { setActive(window); setDrawerOpen(false); }}
       />
@@ -130,15 +135,17 @@ function WeatherLabel({ place }: { place: string }) {
 }
 
 /** Left-side navigation drawer: brand banner (a mini version of the desktop sign-in panel), then destinations. */
-function NavigationDrawer({ open, onOpenChange, appVersion, active, onSelect }: {
+function NavigationDrawer({ open, onOpenChange, appVersion, active, isFarmer, onSelect }: {
   open: boolean;
+  isFarmer: boolean;
   onOpenChange: (open: boolean) => void;
   appVersion: string;
   active: Window;
   onSelect: (window: Window) => void;
 }) {
   const nav = useTranslations("mobileNav");
-  const items: { id: Window; icon: LucideIcon }[] = [{ id: "allAlerts", icon: Siren }];
+  // Tasks belong to farmers; officers and admins have none.
+  const items: { id: Window; icon: LucideIcon }[] = [{ id: "allAlerts", icon: Siren }, ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }] : [])];
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
