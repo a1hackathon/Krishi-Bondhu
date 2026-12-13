@@ -14,17 +14,20 @@ export type AlertLevel = "fatal" | "medium";
 // Light theme: the original Home alert colors (soft amber field, amber edge), more saturated so the card
 // stands out, and a matching red for fatal. Dark theme: a very dark field with a bright edge.
 // Dark medium is built on the brand amber #ff8000 (oklch 0.72 0.19 50).
-const levelStyle: Record<AlertLevel, { card: string; accent: string; body: string; icon: typeof TriangleAlert }> = {
+// The AI Help button is a primary button in the alert's own colour: solid accent fill, contrasting text.
+const levelStyle: Record<AlertLevel, { card: string; accent: string; body: string; button: string; icon: typeof TriangleAlert }> = {
   fatal: {
     card: "border-[oklch(0.6_0.22_27)] bg-[oklch(0.93_0.06_22)] dark:border-[oklch(0.62_0.22_27)] dark:bg-[oklch(0.25_0.085_25)]",
     accent: "text-[oklch(0.46_0.19_27)] dark:text-[oklch(0.84_0.1_25)]",
     body: "text-[oklch(0.3_0.06_25)] dark:text-[oklch(0.96_0.01_80/0.88)]",
+    button: "bg-[oklch(0.5_0.2_27)] text-white hover:bg-[oklch(0.45_0.19_27)] dark:bg-[oklch(0.68_0.2_27)] dark:text-[oklch(0.18_0.05_25)] dark:hover:bg-[oklch(0.73_0.18_27)]",
     icon: OctagonAlert,
   },
   medium: {
     card: "border-[oklch(0.78_0.17_75)] bg-[oklch(0.93_0.1_85)] dark:border-[oklch(0.72_0.19_50)] dark:bg-[oklch(0.27_0.07_52)]",
     accent: "text-[oklch(0.44_0.12_58)] dark:text-[oklch(0.87_0.12_70)]",
     body: "text-[oklch(0.3_0.05_60)] dark:text-[oklch(0.96_0.01_80/0.88)]",
+    button: "bg-[oklch(0.5_0.14_55)] text-white hover:bg-[oklch(0.45_0.13_55)] dark:bg-[oklch(0.72_0.19_50)] dark:text-[oklch(0.18_0.05_50)] dark:hover:bg-[oklch(0.77_0.17_55)]",
     icon: TriangleAlert,
   },
 };
@@ -43,7 +46,7 @@ export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem; 
       <p className={`mt-2 whitespace-pre-wrap text-sm leading-6 ${style.body}`}>{alert.body}</p>
       {onAiHelp && (
         // Same AI Help button as the current Home's alert, placed under the description.
-        <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => onAiHelp(`${alert.title}\n\n${alert.body}\n\n${t("alertAiInstruction")}`)}>
+        <Button type="button" size="sm" className={`mt-3 ${style.button}`} onClick={() => onAiHelp(`${alert.title}\n\n${alert.body}\n\n${t("alertAiInstruction")}`)}>
           <Sparkles aria-hidden="true" />
           {t("alertAiHelp")}
         </Button>

@@ -61,10 +61,10 @@ INSERT INTO "crop_plans" ("id", "userId", "cropName", "startDate", "totalDays") 
 ON CONFLICT ("id") DO UPDATE SET "cropName" = EXCLUDED."cropName", "startDate" = EXCLUDED."startDate", "totalDays" = EXCLUDED."totalDays";
 
 INSERT INTO "farm_tasks" ("id", "userId", "title", "dueDate", "isCompleted", "completedAt") VALUES
-  ('00000000-0000-4000-8000-00000000d020', (SELECT farmer FROM demo_ids), 'Apply urea top-dressing on North plot', current_date, false, NULL),
-  ('00000000-0000-4000-8000-00000000d021', (SELECT farmer FROM demo_ids), 'Check paddy field for stem borers', current_date + 1, false, NULL),
-  ('00000000-0000-4000-8000-00000000d022', (SELECT farmer FROM demo_ids), 'Buy certified potato seed', current_date - 2, true, now() - interval '2 days'),
-  ('00000000-0000-4000-8000-00000000d023', (SELECT farmer FROM demo_ids), 'Clean irrigation channel before rain', current_date + 3, false, NULL)
+  ('00000000-0000-4000-8000-00000000d020', (SELECT farmer FROM demo_ids), 'উত্তরের জমিতে ইউরিয়া উপরি-প্রয়োগ করুন', current_date, false, NULL),
+  ('00000000-0000-4000-8000-00000000d021', (SELECT farmer FROM demo_ids), 'ধানক্ষেতে মাজরা পোকা আছে কিনা দেখুন', current_date + 1, false, NULL),
+  ('00000000-0000-4000-8000-00000000d022', (SELECT farmer FROM demo_ids), 'প্রত্যয়িত আলুর বীজ কিনুন', current_date - 2, true, now() - interval '2 days'),
+  ('00000000-0000-4000-8000-00000000d023', (SELECT farmer FROM demo_ids), 'বৃষ্টির আগে সেচের নালা পরিষ্কার করুন', current_date + 3, false, NULL)
 ON CONFLICT ("id") DO UPDATE SET
   "title" = EXCLUDED."title", "dueDate" = EXCLUDED."dueDate",
   "isCompleted" = EXCLUDED."isCompleted", "completedAt" = EXCLUDED."completedAt";

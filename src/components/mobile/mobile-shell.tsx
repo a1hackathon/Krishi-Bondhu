@@ -40,7 +40,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
           <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{nav(active)}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{active === "home" ? nav("appName") : nav(active)}</h1>
           <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />
           <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <BellRing aria-hidden="true" className="size-[1.35rem]" />

@@ -12,6 +12,11 @@ import type { FarmTaskItem } from "@/server/farmer/records";
 
 const DAY = 86_400_000;
 
+// Buttons take the widget's indigo (see the alert card for the same rule): outline = indigo border and text,
+// secondary = an indigo tint a little more saturated than the card.
+const taskOutline = "border-task bg-transparent text-task hover:bg-task/10 hover:text-task dark:border-task dark:bg-transparent dark:hover:bg-task/15";
+const taskSecondary = "bg-[oklch(0.86_0.1_275)] text-[oklch(0.33_0.15_270)] hover:bg-[oklch(0.82_0.12_275)] dark:bg-[oklch(0.33_0.09_274)] dark:text-task dark:hover:bg-[oklch(0.37_0.1_274)]";
+
 /** Local calendar date as YYYY-MM-DD, comparable with task due dates. */
 function isoDay(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -82,7 +87,7 @@ export function TaskWidget() {
   }
 
   return (
-    <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" className="rounded-3xl border border-task/35 bg-task-soft p-5 shadow-sm">
+    <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" className="rounded-3xl border-2 border-task bg-[oklch(0.925_0.06_275)] p-5 dark:bg-[oklch(0.2_0.03_275)] shadow-sm">
       <div className="flex items-center gap-4">
         <h2 id="mobile-tasks-heading" className="min-w-0 flex-1 text-task">
           <span className="block text-base font-medium">{t("weekDoneLead")}</span>
@@ -93,7 +98,7 @@ export function TaskWidget() {
       </div>
 
       <div className="mt-6 border-t border-task/25 pt-5">
-        <h3 className="text-base font-bold text-foreground">{t("leftToDo")}</h3>
+        <h3 className="text-lg font-bold text-foreground">{t("leftToDo")}</h3>
         <Feedback result={result} />
         {left.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("nothingLeft")}</p>
@@ -105,14 +110,14 @@ export function TaskWidget() {
                   <p className="font-bold leading-snug text-foreground">{task.title}</p>
                   <p className="mt-0.5 text-sm text-muted-foreground">{dueText(task.dueDate)}</p>
                 </div>
-                <Button type="button" variant="secondary" size="sm" disabled={markingId !== null} onClick={() => markDone(task)}>
+                <Button type="button" variant="outline" size="sm" className={taskOutline} disabled={markingId !== null} onClick={() => markDone(task)}>
                   {t("markDone")}
                 </Button>
               </li>
             ))}
           </ul>
         )}
-        <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => setAdding(true)}>
+        <Button type="button" variant="secondary" className={`mt-3 w-full ${taskSecondary}`} onClick={() => setAdding(true)}>
           <Plus aria-hidden="true" />
           {t("newTask")}
         </Button>
@@ -145,7 +150,7 @@ function ProgressRing({ ratio, label, description }: { ratio: number; label: str
 function TaskWidgetSkeleton() {
   const nav = useTranslations("mobileNav");
   return (
-    <div role="status" aria-busy="true" className="rounded-3xl border border-task/35 bg-task-soft p-5">
+    <div role="status" aria-busy="true" className="rounded-3xl border-2 border-task bg-[oklch(0.925_0.06_275)] p-5 dark:bg-[oklch(0.2_0.03_275)]">
       <span className="sr-only">{nav("loading")}</span>
       <div className="flex items-center gap-4">
         <div className="flex-1 space-y-2"><Skeleton className="h-4 w-36" /><Skeleton className="h-9 w-20" /><Skeleton className="h-4 w-28" /></div>
