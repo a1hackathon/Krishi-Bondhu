@@ -104,7 +104,7 @@
     "retry": "আবার চেষ্টা করুন"
   },
   "mobileNav": {
-    "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "menu": "মেনু", "you": "তুমি"
+    "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "menu": "মেনু", "allAlerts": "সব সতর্কতা", "activeNow": "এখন চলছে", "hasFinished": "শেষ হয়ে গেছে", "noActiveAlerts": "এই মুহূর্তে কোনো সক্রিয় সতর্কতা নেই।", "noFinishedAlerts": "এখনো কোনো সতর্কতা শেষ হয়নি।", "alertsLoadFailed": "সতর্কতা লোড করা যায়নি।", "appName": "কৃষি বন্ধু", "version": "সংস্করণ {version}", "closeMenu": "মেনু বন্ধ করুন", "you": "তুমি"
   },
   "workspace": {
     "home": "হোম", "suggestions": "পরামর্শ", "assistant": "এআই সহকারী", "community": "কমিউনিটি", "consult": "পরামর্শ নিন",

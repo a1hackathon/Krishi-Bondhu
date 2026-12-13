@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { MobileShell } from "@/components/mobile/mobile-shell";
+import packageJson from "../../../../package.json";
 import { routing } from "@/i18n/routing";
 import { getCurrentUser } from "@/server/auth/service";
 import { getAccountProfile } from "@/server/profile";
@@ -28,5 +29,5 @@ async function NewHomeContent({ params }: { params: Promise<{ locale: string }> 
   // Weather is fetched for the user's district (Dhaka when unset), so the top bar names that place.
   const location = (await getAccountProfile(user.id))?.location;
   const weatherPlace = location ? (locale === "bn" ? location.districtBnName : location.districtName) : null;
-  return <MobileShell weatherPlace={weatherPlace} />;
+  return <MobileShell weatherPlace={weatherPlace} appVersion={packageJson.version} />;
 }

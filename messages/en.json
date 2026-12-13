@@ -104,7 +104,7 @@
     "retry": "Retry"
   },
   "mobileNav": {
-    "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "you": "You"
+    "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "allAlerts": "All Alerts", "activeNow": "Active Now", "hasFinished": "Has finished", "noActiveAlerts": "No active alerts right now.", "noFinishedAlerts": "No finished alerts yet.", "alertsLoadFailed": "Could not load alerts.", "appName": "Krishi Bondhu", "version": "Version {version}", "closeMenu": "Close menu", "you": "You"
   },
   "workspace": {
     "home": "Home", "suggestions": "Suggestions", "assistant": "AI Assistant", "community": "Community", "consult": "Consult",

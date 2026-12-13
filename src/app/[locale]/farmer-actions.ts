@@ -8,8 +8,8 @@ import { logger } from "@/server/logger";
 import { currentCropStage, daysPassed, netProfit, sumAmounts, totalLandDecimals, type CropStage } from "@/server/farmer/calculations";
 import {
   createCostRecord, createCropPlan, createFarmTask, createIncomeRecord, createPlot, listCashflow, listCropPlans,
-  listFarmerActiveAlerts, listFarmTasks, listPlots, setFarmTaskCompleted, updateCostRecord, updateCropPlan,
-  updateIncomeRecord, updatePlot, type CashRecord, type CropPlanItem, type FarmerAlertItem, type FarmTaskItem,
+  listFarmerActiveAlerts, listFarmerAlertHistory, listFarmTasks, listPlots, setFarmTaskCompleted, updateCostRecord, updateCropPlan,
+  updateIncomeRecord, updatePlot, type CashRecord, type CropPlanItem, type FarmerAlertHistoryItem, type FarmerAlertItem, type FarmTaskItem,
   type PlotItem,
 } from "@/server/farmer/records";
 import { listFarmerSuggestions, refreshFarmerSuggestions, type SuggestionItem } from "@/server/farmer/suggestions";
@@ -238,6 +238,18 @@ export async function loadFarmerAlertsAction(): Promise<SectionResult<FarmerAler
   if (typeof farmer === "string") return { ok: false };
   try {
     return { ok: true, data: await listFarmerActiveAlerts(farmer.id) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function loadFarmerAlertHistoryAction(): Promise<SectionResult<FarmerAlertHistoryItem[]>> {
+  const farmer = await currentFarmer();
+  // Officers and admins can open the window too; alerts are matched to a farmer's area, so theirs is empty.
+  if (farmer === "role") return { ok: true, data: [] };
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await listFarmerAlertHistory(farmer.id) };
   } catch {
     return { ok: false };
   }

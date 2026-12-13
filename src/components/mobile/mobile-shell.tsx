@@ -1,11 +1,13 @@
 "use client";
 
 import { createElement, useState } from "react";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, ChevronLeft, House, Menu, Sparkles, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { Bell, BellRing, ChevronLeft, House, Menu, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
+import { AllAlerts } from "./all-alerts";
 import { Link } from "@/i18n/navigation";
 
 type Tab = { id: "home" | "suggestions" | "community" | "consult" | "you"; icon: LucideIcon };
@@ -20,18 +22,21 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-/** Mobile-first shell under redesign: top and bottom app bars and the Krishi AI FAB. Windows are still empty. */
-export function MobileShell({ weatherPlace }: { weatherPlace: string | null }) {
+type Window = Tab["id"] | "assistant" | "allAlerts";
+
+/** Mobile-first shell under redesign: app bars, navigation drawer and the Krishi AI FAB. */
+export function MobileShell({ weatherPlace, appVersion }: { weatherPlace: string | null; appVersion: string }) {
   const t = useTranslations("workspace");
   const nav = useTranslations("mobileNav");
-  // The Krishi AI window opens from the FAB rather than a bottom bar tab.
-  const [active, setActive] = useState<Tab["id"] | "assistant">("home");
+  // Krishi AI opens from the FAB and All Alerts from the drawer; neither is a bottom bar tab.
+  const [active, setActive] = useState<Window>("home");
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <div className="min-h-dvh bg-background">
       <header className="fixed inset-x-0 top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_-14px_oklch(0.3_0.04_140/0.35)]">
         <div className="mx-auto flex h-16 max-w-lg items-center gap-1 px-2">
-          <button type="button" aria-label={nav("menu")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
+          <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
           <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{nav(active)}</h1>
@@ -45,7 +50,16 @@ export function MobileShell({ weatherPlace }: { weatherPlace: string | null }) {
       <main aria-label={nav(active)} className="mx-auto min-h-dvh max-w-lg px-4 pb-40 pt-[calc(5rem+env(safe-area-inset-top))]">
         {/* AI Help on an alert opens the Krishi AI window (the assistant itself is not built here yet). */}
         {active === "home" && <AlertList onAiHelp={() => setActive("assistant")} />}
+        {active === "allAlerts" && <AllAlerts onAiHelp={() => setActive("assistant")} />}
       </main>
+
+      <NavigationDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        appVersion={appVersion}
+        active={active}
+        onSelect={(window) => { setActive(window); setDrawerOpen(false); }}
+      />
 
       {/* Temporary way back to the current Home while the redesign is in progress. */}
       <Link href="/" className={buttonVariants({ variant: "outline", className: "fixed left-1/2 top-1/2 h-11 -translate-x-1/2 -translate-y-1/2 gap-1 pl-2 pr-4" })}>
@@ -106,5 +120,56 @@ function WeatherLabel({ place }: { place: string }) {
       </div>
       {createElement(weatherIcon(weather?.conditionCode ?? null, weather?.isDay ?? true), { "aria-hidden": true, className: `size-7 shrink-0 ${weather ? "text-info" : "text-muted-foreground"}` })}
     </div>
+  );
+}
+
+/** Left-side navigation drawer: brand banner (a mini version of the desktop sign-in panel), then destinations. */
+function NavigationDrawer({ open, onOpenChange, appVersion, active, onSelect }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  appVersion: string;
+  active: Window;
+  onSelect: (window: Window) => void;
+}) {
+  const nav = useTranslations("mobileNav");
+  const items: { id: Window; icon: LucideIcon }[] = [{ id: "allAlerts", icon: BellRing }];
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col overflow-y-auto bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left">
+          <DialogPrimitive.Title className="sr-only">{nav("menu")}</DialogPrimitive.Title>
+          <div className="relative overflow-hidden bg-brand-panel px-5 pb-5 pt-[calc(1.25rem+env(safe-area-inset-top))] text-brand-panel-foreground">
+            {/* The concentric rings of the desktop sign-in panel, scaled down. */}
+            <div aria-hidden="true" className="absolute inset-0 opacity-15">
+              <div className="absolute -right-12 -top-10 size-44 rounded-full border border-current" />
+              <div className="absolute -right-4 top-2 size-32 rounded-full border border-current" />
+              <div className="absolute -bottom-24 -left-10 size-52 rounded-full border border-current" />
+            </div>
+            <DialogPrimitive.Close aria-label={nav("closeMenu")} className="absolute right-2 top-[calc(0.5rem+env(safe-area-inset-top))] grid size-11 place-items-center rounded-full outline-none hover:bg-brand-panel-foreground/10 focus-visible:bg-brand-panel-foreground/15">
+              <X aria-hidden="true" className="size-5" />
+            </DialogPrimitive.Close>
+            <span aria-hidden="true" className="relative grid size-12 place-items-center rounded-2xl bg-brand-panel-foreground/15 ring-1 ring-brand-panel-foreground/25"><Sprout className="size-7" /></span>
+            <p className="relative mt-4 text-xl font-semibold tracking-tight">{nav("appName")}</p>
+            <p className="relative mt-0.5 text-sm text-brand-panel-foreground/80">{nav("version", { version: appVersion })}</p>
+          </div>
+          <ul className="space-y-1 p-3">
+            {items.map(({ id, icon: Icon }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  aria-current={active === id ? "page" : undefined}
+                  onClick={() => onSelect(id)}
+                  className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active === id ? "bg-primary-soft text-primary" : "text-foreground hover:bg-muted"}`}
+                >
+                  <Icon aria-hidden="true" className="size-5 shrink-0" />
+                  {nav(id)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

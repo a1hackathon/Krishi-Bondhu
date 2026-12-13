@@ -168,3 +168,33 @@ export async function listFarmerActiveAlerts(userId: string): Promise<FarmerAler
     severity: row.severity,
   }));
 }
+
+export type FarmerAlertHistoryItem = FarmerAlertItem & { finished: boolean };
+
+/** Active and finished alerts for the farmer's area, active first; up to 50. */
+export async function listFarmerAlertHistory(userId: string): Promise<FarmerAlertHistoryItem[]> {
+  const rows = await withAuthRlsContext({ userId }, (tx) => tx.$queryRaw<
+    {
+      id: string;
+      title: string;
+      body: string;
+      districtName: string;
+      upazilaName: string | null;
+      endsAt: Date | null;
+      createdAt: Date;
+      severity: "MEDIUM" | "FATAL";
+      finished: boolean;
+    }[]
+  >`SELECT * FROM farmer_alert_history()`);
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    districtName: row.districtName,
+    upazilaName: row.upazilaName,
+    endsAt: row.endsAt ? row.endsAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    severity: row.severity,
+    finished: row.finished,
+  }));
+}

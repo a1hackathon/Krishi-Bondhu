@@ -35,10 +35,10 @@ export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem; 
   const Icon = style.icon;
   return (
     <article className={`rounded-2xl border-[3px] p-4 shadow-sm ${style.card}`}>
-      <h2 className={`flex items-start gap-2.5 text-base font-semibold leading-snug ${style.accent}`}>
+      <h3 className={`flex items-start gap-2.5 text-base font-semibold leading-snug ${style.accent}`}>
         <Icon aria-hidden="true" className="mt-px size-6 shrink-0" />
         <span className="min-w-0">{alert.title}</span>
-      </h2>
+      </h3>
       <p className={`mt-2 whitespace-pre-wrap text-sm leading-6 ${style.body}`}>{alert.body}</p>
       {onAiHelp && (
         // Same AI Help button as the current Home's alert, placed under the description.

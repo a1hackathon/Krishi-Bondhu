@@ -157,7 +157,7 @@ VALUES ('00000000-0000-4000-8000-0000000000a1', '01900000104', 'OFFICER', 'Rafiq
 ON CONFLICT ("phoneNumber") DO UPDATE SET
   "role" = 'OFFICER', "status" = 'ACTIVE', "officerVerifiedAt" = NULL, "updatedAt" = now();
 -- ---------------------------------------------------------------------------
--- Alerts: three timed-out alerts (Previous alerts) and one active alert (Farmer Home,
+-- Alerts, written in Bangla: three timed-out alerts (Previous alerts; the first and third are Fatal) and one active alert (Farmer Home,
 -- Admin Ongoing). All are in Dhaka district (id 55). Officer submits, Admin confirms;
 -- the active alert is issued directly by the Admin. Times are relative to now().
 -- ---------------------------------------------------------------------------
@@ -167,24 +167,25 @@ ON CONFLICT ("phoneNumber") DO UPDATE SET
 UPDATE "users" SET "upazilaId" = 438
 WHERE id = (SELECT farmer FROM demo_ids) AND "upazilaId" IS NULL;
 
-INSERT INTO "farm_alerts" ("id", "submittedById", "confirmedById", "confirmedAt", "districtId", "upazilaId", "title", "body", "status", "endsAt", "createdAt", "updatedAt") VALUES
+INSERT INTO "farm_alerts" ("id", "submittedById", "confirmedById", "confirmedAt", "districtId", "upazilaId", "title", "body", "status", "endsAt", "createdAt", "updatedAt", "severity") VALUES
   ('00000000-0000-4000-8000-00000000f001', (SELECT officer FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '9 days 2 hours', 55, NULL,
-   'Stem borer warning for boro paddy',
-   'Stem borer activity has been reported in nearby paddy fields. Check fields every three days and report heavy infestations to the upazila office.',
-   'ACTIVE', now() - interval '5 days', now() - interval '9 days', now() - interval '5 days'),
+   'জরুরি: বোরো ধানে মাজরা পোকার ব্যাপক আক্রমণ',
+   'আশপাশের বোরো ধানক্ষেতে মাজরা পোকার ব্যাপক আক্রমণ দেখা দিয়েছে; দ্রুত ব্যবস্থা না নিলে পুরো ফসল নষ্ট হতে পারে। আজই ক্ষেত পরীক্ষা করুন, মরা ডিগওয়ালা গাছ তুলে ফেলুন এবং অবিলম্বে উপজেলা কৃষি অফিসে জানান।',
+   'ACTIVE', now() - interval '5 days', now() - interval '9 days', now() - interval '5 days', 'FATAL'),
   ('00000000-0000-4000-8000-00000000f002', (SELECT officer FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '14 days 1 hour', 55, NULL,
-   'Hailstorm risk for vegetable plots',
-   'Hailstorms are expected in the afternoon. Cover seedbeds and harvest mature vegetables early where possible.',
-   'ACTIVE', now() - interval '12 days', now() - interval '14 days', now() - interval '12 days'),
+   'সবজি জমিতে শিলাবৃষ্টির ঝুঁকি',
+   'বিকেলে শিলাবৃষ্টির সম্ভাবনা রয়েছে। বীজতলা ঢেকে রাখুন এবং সম্ভব হলে পরিপক্ব সবজি আগেভাগে তুলে ফেলুন।',
+   'ACTIVE', now() - interval '12 days', now() - interval '14 days', now() - interval '12 days', 'MEDIUM'),
   ('00000000-0000-4000-8000-00000000f003', (SELECT officer FROM demo_ids), (SELECT admin FROM demo_ids), now() - interval '22 days 3 hours', 55, NULL,
-   'Irrigation water shortage',
-   'Canal water levels are low. Share pump schedules with neighbours and irrigate in the early morning or evening to reduce loss.',
-   'ACTIVE', now() - interval '20 days', now() - interval '22 days', now() - interval '20 days')
+   'জরুরি: সেচের পানির তীব্র সংকট',
+   'খালের পানি বিপজ্জনকভাবে কমে গেছে; সেচ না পেলে ফসল শুকিয়ে মারা যেতে পারে। প্রতিবেশীদের সাথে পাম্প চালানোর সময়সূচি ভাগ করে নিন এবং পানির অপচয় কমাতে ভোরে বা সন্ধ্যায় সেচ দিন।',
+   'ACTIVE', now() - interval '20 days', now() - interval '22 days', now() - interval '20 days', 'FATAL')
 ON CONFLICT ("id") DO UPDATE SET
   "submittedById" = EXCLUDED."submittedById", "confirmedById" = EXCLUDED."confirmedById",
   "confirmedAt" = EXCLUDED."confirmedAt", "districtId" = EXCLUDED."districtId", "upazilaId" = EXCLUDED."upazilaId",
   "title" = EXCLUDED."title", "body" = EXCLUDED."body", "status" = EXCLUDED."status",
-  "endsAt" = EXCLUDED."endsAt", "completedAt" = NULL, "createdAt" = EXCLUDED."createdAt", "updatedAt" = EXCLUDED."updatedAt";
+  "endsAt" = EXCLUDED."endsAt", "completedAt" = NULL, "createdAt" = EXCLUDED."createdAt", "updatedAt" = EXCLUDED."updatedAt",
+  "severity" = EXCLUDED."severity";
 
 -- The active alert: issued by the Admin directly, ends in seven days. Written in Bangla, like a real local alert.
 INSERT INTO "farm_alerts" ("id", "submittedById", "confirmedById", "confirmedAt", "districtId", "upazilaId", "title", "body", "status", "endsAt", "createdAt", "updatedAt") VALUES
