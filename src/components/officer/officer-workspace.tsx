@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CalendarClock, CalendarDays, MapPinned, MessageCircle, Star, TriangleAlert, Users, X } from "lucide-react";
 import { FeatureCard, StatTile } from "@/components/feature-card";
+import { SeverityPicker, type AlertSeverity } from "@/components/alert-severity";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ChatSheet, dhakaDateKey, formatDhakaDay, formatDhakaTime, overlayClass } from "@/components/consult/consult-shared";
@@ -88,6 +89,7 @@ function IssueAlertDialog({ onClose }: { onClose: () => void }) {
   const [districtId, setDistrictId] = useState<number | null>(null);
   const [upazilaId, setUpazilaId] = useState<number | null>(null);
   const [endsAt, setEndsAt] = useState("");
+  const [severity, setSeverity] = useState<AlertSeverity>("MEDIUM");
   const [outcome, setOutcome] = useState<ProfileActionState | null>(null);
   const [busy, startSubmit] = useTransition();
 
@@ -111,6 +113,7 @@ function IssueAlertDialog({ onClose }: { onClose: () => void }) {
       districtId,
       upazilaId,
       endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+      severity,
     };
     startSubmit(async () => {
       const next = await submitOfficerAlertAction(payload, locale);
@@ -160,6 +163,7 @@ function IssueAlertDialog({ onClose }: { onClose: () => void }) {
                 </select>
               </label>
             </div>
+            <SeverityPicker value={severity} onChange={setSeverity} />
             <label className="block space-y-1.5 text-sm font-medium">
               {w("alertEndsLabel")}
               <input type="datetime-local" className={alertFieldClass} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />

@@ -2,9 +2,10 @@
 
 import { createElement, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, ChevronLeft, House, Sparkles, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, House, Menu, Sparkles, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
+import { AlertList } from "./alert-card";
 import { Link } from "@/i18n/navigation";
 
 type Tab = { id: "home" | "suggestions" | "community" | "consult" | "you"; icon: LucideIcon };
@@ -29,7 +30,10 @@ export function MobileShell({ weatherPlace }: { weatherPlace: string | null }) {
   return (
     <div className="min-h-dvh bg-background">
       <header className="fixed inset-x-0 top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_-14px_oklch(0.3_0.04_140/0.35)]">
-        <div className="mx-auto flex h-16 max-w-lg items-center gap-2 pl-4 pr-2">
+        <div className="mx-auto flex h-16 max-w-lg items-center gap-1 px-2">
+          <button type="button" aria-label={nav("menu")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
+            <Menu aria-hidden="true" className="size-[1.35rem]" />
+          </button>
           <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{nav(active)}</h1>
           <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />
           <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
@@ -38,7 +42,10 @@ export function MobileShell({ weatherPlace }: { weatherPlace: string | null }) {
         </div>
       </header>
 
-      <main aria-label={nav(active)} className="min-h-dvh pb-24 pt-[calc(4rem+env(safe-area-inset-top))]" />
+      <main aria-label={nav(active)} className="mx-auto min-h-dvh max-w-lg px-4 pb-40 pt-[calc(5rem+env(safe-area-inset-top))]">
+        {/* AI Help on an alert opens the Krishi AI window (the assistant itself is not built here yet). */}
+        {active === "home" && <AlertList onAiHelp={() => setActive("assistant")} />}
+      </main>
 
       {/* Temporary way back to the current Home while the redesign is in progress. */}
       <Link href="/" className={buttonVariants({ variant: "outline", className: "fixed left-1/2 top-1/2 h-11 -translate-x-1/2 -translate-y-1/2 gap-1 pl-2 pr-4" })}>

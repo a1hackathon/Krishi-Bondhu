@@ -30,6 +30,7 @@ import type { AlertListPage, AlertRow, AlertScope } from "@/server/admin-alerts"
 import type { LocationData } from "@/server/location/types";
 import { Activity, Flag, Hourglass, ShieldCheck, Users } from "lucide-react";
 import { FeatureCard, StatTile, type FeatureTone } from "@/components/feature-card";
+import { SeverityBadge, SeverityPicker, type AlertSeverity } from "@/components/alert-severity";
 
 type HomeData = { metrics: AdminHomeMetrics; activity: AdminActivityItem[] };
 
@@ -284,8 +285,8 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
   );
 }
 
-type AlertDraft = { title: string; body: string; districtId: number | null; upazilaId: number | null; endsAt: string };
-const emptyDraft: AlertDraft = { title: "", body: "", districtId: null, upazilaId: null, endsAt: "" };
+type AlertDraft = { title: string; body: string; districtId: number | null; upazilaId: number | null; endsAt: string; severity: AlertSeverity };
+const emptyDraft: AlertDraft = { title: "", body: "", districtId: null, upazilaId: null, endsAt: "", severity: "MEDIUM" };
 
 export function AlertDirectory() {
   const t = useTranslations("workspace");
@@ -360,6 +361,7 @@ export function AlertDirectory() {
       districtId: draft.districtId,
       upazilaId: draft.upazilaId,
       endsAt: draft.endsAt ? new Date(draft.endsAt).toISOString() : null,
+      severity: draft.severity,
     };
     runAction(() => issueAlertAction(payload, locale), () => { setComposing(false); setDraft(emptyDraft); });
   }
@@ -412,6 +414,7 @@ export function AlertDirectory() {
               </select>
             </label>
           </div>
+          <SeverityPicker value={draft.severity} onChange={(severity) => setDraft({ ...draft, severity })} />
           <label className="block space-y-1.5 text-sm font-medium">
             {t("alertEndsLabel")}
             <input type="datetime-local" className={selectClass} value={draft.endsAt} onChange={(event) => setDraft({ ...draft, endsAt: event.target.value })} />
@@ -468,6 +471,7 @@ export function AlertDirectory() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <SeverityBadge severity={alert.severity} />
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${alert.status === "PENDING" ? "bg-warning-soft text-warning-strong" : alert.status === "ACTIVE" ? "bg-success-soft text-success" : "bg-muted text-muted-foreground"}`}>
                       {alert.status === "PENDING" ? t("statusPending") : alert.status === "ACTIVE" ? t("statusActive") : t("statusCompleted")}
                     </span>

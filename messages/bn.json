@@ -104,7 +104,7 @@
     "retry": "আবার চেষ্টা করুন"
   },
   "mobileNav": {
-    "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "you": "তুমি"
+    "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "menu": "মেনু", "you": "তুমি"
   },
   "workspace": {
     "home": "হোম", "suggestions": "পরামর্শ", "assistant": "এআই সহকারী", "community": "কমিউনিটি", "consult": "পরামর্শ নিন",
@@ -120,7 +120,7 @@
     "warnTitle": "{name}-কে সতর্ক করুন", "banTitle": "{name}-কে নিষিদ্ধ করবেন? তাঁর সেশনগুলো শেষ হবে।", "restoreTitle": "{name}-এর অ্যাকাউন্ট পুনরুদ্ধার করবেন?",
     "moderationNoteLabel": "কারণ (অডিট রেকর্ডে থাকবে, সর্বোচ্চ ৩০০ অক্ষর)",
     "alertsNeedConfirmation": "{count}টি সতর্কবার্তা নিশ্চিতকরণের অপেক্ষায়", "ongoingAlerts": "চলমান সতর্কবার্তা", "previousAlerts": "আগের সতর্কবার্তা", "newAlert": "+ নতুন সতর্কবার্তা",
-    "alertTitleLabel": "শিরোনাম (সর্বোচ্চ ১২০ অক্ষর)", "alertBodyLabel": "বার্তা (সর্বোচ্চ ১০০০ অক্ষর)", "alertEndsLabel": "শেষ হবে (ঐচ্ছিক)",
+    "alertTitleLabel": "শিরোনাম (সর্বোচ্চ ১২০ অক্ষর)", "alertBodyLabel": "বার্তা (সর্বোচ্চ ১০০০ অক্ষর)", "alertSeverityLabel": "তীব্রতা", "severityMedium": "মাঝারি", "severityFatal": "মারাত্মক", "alertEndsLabel": "শেষ হবে (ঐচ্ছিক)",
     "alertIssue": "সতর্কবার্তা জারি করুন", "alertSendForConfirmation": "নিশ্চিতকরণের জন্য পাঠান", "chooseDistrict": "একটি জেলা বেছে নিন",
     "alertsLoadFailed": "সতর্কবার্তা লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।", "noAlerts": "এই ফিল্টারে কোনো সতর্কবার্তা নেই।",
     "alertSubmittedBy": "জমা দিয়েছেন {name}", "alertEndsOn": "শেষ {date}",

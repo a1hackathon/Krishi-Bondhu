@@ -141,6 +141,7 @@ export type FarmerAlertItem = {
   upazilaName: string | null;
   endsAt: string | null;
   createdAt: string;
+  severity: "MEDIUM" | "FATAL";
 };
 
 export async function listFarmerActiveAlerts(userId: string): Promise<FarmerAlertItem[]> {
@@ -153,6 +154,7 @@ export async function listFarmerActiveAlerts(userId: string): Promise<FarmerAler
       upazilaName: string | null;
       endsAt: Date | null;
       createdAt: Date;
+      severity: "MEDIUM" | "FATAL";
     }[]
   >`SELECT * FROM farmer_active_alerts()`);
   return rows.map((row) => ({
@@ -163,5 +165,6 @@ export async function listFarmerActiveAlerts(userId: string): Promise<FarmerAler
     upazilaName: row.upazilaName,
     endsAt: row.endsAt ? row.endsAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
+    severity: row.severity,
   }));
 }

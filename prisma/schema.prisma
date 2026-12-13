@@ -423,6 +423,8 @@ model FarmAlert {
   title         String    @db.VarChar(120)
   body          String    @db.VarChar(1000)
   status        String    @db.VarChar(10)
+  /// MEDIUM or FATAL (CHECK in SQL).
+  severity      String    @default("MEDIUM") @db.VarChar(10)
   endsAt        DateTime? @db.Timestamptz(6)
   confirmedAt   DateTime? @db.Timestamptz(6)
   completedAt   DateTime? @db.Timestamptz(6)

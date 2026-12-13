@@ -267,6 +267,7 @@ const alertInputSchema = z.object({
   districtId: z.number().int().positive(),
   upazilaId: z.number().int().positive().nullable(),
   endsAt: z.string().datetime().nullable(),
+  severity: z.enum(["MEDIUM", "FATAL"]),
 });
 
 const alertIdSchema = z.object({ alertId: z.string().uuid() });

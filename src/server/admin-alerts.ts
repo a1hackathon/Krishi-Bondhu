@@ -4,12 +4,14 @@ import { withAuthRlsContext } from "@/server/auth/rls";
 
 export type AlertStatus = "PENDING" | "ACTIVE" | "COMPLETED";
 export type AlertScope = "ONGOING" | "PAST";
+export type AlertSeverity = "MEDIUM" | "FATAL";
 
 export type AlertRow = {
   id: string;
   title: string;
   body: string;
   status: AlertStatus;
+  severity: AlertSeverity;
   districtName: string | null;
   upazilaName: string | null;
   submittedByName: string;
@@ -26,6 +28,7 @@ export type AlertInput = {
   districtId: number;
   upazilaId: number | null;
   endsAt: string | null;
+  severity: AlertSeverity;
 };
 
 const ALERT_PAGE_SIZE = 20;
@@ -43,6 +46,7 @@ export async function listAlerts(
       title: string;
       body: string;
       status: AlertStatus;
+  severity: AlertSeverity;
       districtName: string | null;
       upazilaName: string | null;
       submittedByName: string;
@@ -66,6 +70,7 @@ export async function listAlerts(
       title: row.title,
       body: row.body,
       status: row.status,
+      severity: row.severity,
       districtName: row.districtName,
       upazilaName: row.upazilaName,
       submittedByName: row.submittedByName,
@@ -87,7 +92,7 @@ export async function issueAlert(adminId: string, input: AlertInput): Promise<st
   const rows = await withAuthRlsContext({ userId: adminId }, (tx) => tx.$queryRaw<{ id: string | null }[]>`
     SELECT admin_issue_alert(
       ${input.title}::text, ${input.body}::text, ${input.districtId}::int, ${input.upazilaId}::int,
-      ${input.endsAt}::timestamptz
+      ${input.endsAt}::timestamptz, ${input.severity}::text
     )::text AS id
   `);
   return rows[0]?.id ?? null;
@@ -111,7 +116,7 @@ export async function submitOfficerAlert(officerId: string, input: AlertInput): 
   const rows = await withAuthRlsContext({ userId: officerId }, (tx) => tx.$queryRaw<{ id: string | null }[]>`
     SELECT officer_submit_alert(
       ${input.title}::text, ${input.body}::text, ${input.districtId}::int, ${input.upazilaId}::int,
-      ${input.endsAt}::timestamptz
+      ${input.endsAt}::timestamptz, ${input.severity}::text
     )::text AS id
   `);
   return rows[0]?.id ?? null;

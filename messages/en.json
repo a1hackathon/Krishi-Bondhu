@@ -104,7 +104,7 @@
     "retry": "Retry"
   },
   "mobileNav": {
-    "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "you": "You"
+    "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "you": "You"
   },
   "workspace": {
     "home": "Home", "suggestions": "Suggestions", "assistant": "AI Assistant", "community": "Community", "consult": "Consult",
@@ -121,7 +121,7 @@
     "warnTitle": "Warn {name}", "banTitle": "Ban {name}? Their sessions will end.", "restoreTitle": "Restore {name}?",
     "moderationNoteLabel": "Reason (shown in the audit record, up to 300 characters)",
     "alertsNeedConfirmation": "{count} alerts need confirmation", "ongoingAlerts": "Ongoing alerts", "previousAlerts": "Previous alerts", "newAlert": "+ New alert",
-    "alertTitleLabel": "Title (up to 120 characters)", "alertBodyLabel": "Message (up to 1000 characters)", "alertEndsLabel": "Ends at (optional)",
+    "alertTitleLabel": "Title (up to 120 characters)", "alertBodyLabel": "Message (up to 1000 characters)", "alertSeverityLabel": "Severity", "severityMedium": "Medium", "severityFatal": "Fatal", "alertEndsLabel": "Ends at (optional)",
     "alertIssue": "Issue alert", "alertSendForConfirmation": "Send for confirmation", "chooseDistrict": "Choose a district",
     "alertsLoadFailed": "Alerts could not be loaded. Refresh and try again.", "noAlerts": "No alerts match this filter.",
     "alertSubmittedBy": "Submitted by {name}", "alertEndsOn": "Ends {date}",
