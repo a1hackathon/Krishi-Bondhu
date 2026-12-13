@@ -3,7 +3,7 @@
 import { createElement, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, BellRing, ChevronLeft, House, Menu, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { BellRing, ChevronLeft, House, Menu, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
@@ -39,10 +39,10 @@ export function MobileShell({ weatherPlace, appVersion }: { weatherPlace: string
           <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{nav(active)}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{nav(active)}</h1>
           <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />
           <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
-            <Bell aria-hidden="true" className="size-[1.35rem]" />
+            <BellRing aria-hidden="true" className="size-[1.35rem]" />
           </button>
         </div>
       </header>
@@ -132,7 +132,7 @@ function NavigationDrawer({ open, onOpenChange, appVersion, active, onSelect }: 
   onSelect: (window: Window) => void;
 }) {
   const nav = useTranslations("mobileNav");
-  const items: { id: Window; icon: LucideIcon }[] = [{ id: "allAlerts", icon: BellRing }];
+  const items: { id: Window; icon: LucideIcon }[] = [{ id: "allAlerts", icon: Siren }];
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
