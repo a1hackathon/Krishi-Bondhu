@@ -6,12 +6,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { CheckCheck, Pencil, Trash2 } from "lucide-react";
 import { deleteTasksAction, loadTasksAction, setTaskCompletedAction, type FarmActionState } from "@/app/[locale]/farmer-actions";
 import { AddTaskDialog } from "@/components/farmer/task-and-cashflow-cards";
-import { Feedback, FormDialog, SectionError, formatNumber, idle, useSection } from "@/components/farmer/farmer-shared";
+import { Feedback, FormDialog, SectionError, idle, useSection } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmTaskItem } from "@/server/farmer/records";
 import { groupTasks } from "./task-order";
-import { TaskRow, taskCard } from "./task-row";
+import { TaskRow, brandCard } from "./task-row";
 
 const toolbarButton = "grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted disabled:opacity-40";
 
@@ -95,14 +95,11 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
 
       {sections.map((section) => (
         <section key={section.id} aria-labelledby={`tasks-${section.id}`} data-testid={`tasks-${section.id}`}>
-          <div className="mb-3 flex items-center gap-2">
-            <h2 id={`tasks-${section.id}`} className="text-base font-semibold">{section.title}</h2>
-            <span className="grid h-6 min-w-6 place-items-center rounded-full bg-task px-1.5 text-xs font-semibold tabular-nums text-card">{formatNumber(section.items.length, locale)}</span>
-          </div>
+          <h2 id={`tasks-${section.id}`} className="mb-3 text-base font-semibold">{section.title}</h2>
           {section.items.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{t("sectionEmpty")}</p>
           ) : (
-            <ul className={`${taskCard} divide-y divide-task/20 px-5 py-1`}>
+            <ul className={`${brandCard} divide-y divide-primary/20 px-5 py-1`}>
               {section.items.map((task) => (
                 <TaskRow
                   key={task.id}
@@ -111,6 +108,7 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
                   marking={markingId !== null || pending}
                   onMarkDone={section.canMark ? () => markDone(task) : undefined}
                   selection={{ selecting, selected: selected.has(task.id), onToggle: () => toggle(task.id) }}
+                  tone="brand"
                 />
               ))}
             </ul>
@@ -140,7 +138,7 @@ function TasksSkeleton() {
       {[3, 2, 1].map((rows, index) => (
         <div key={index}>
           <Skeleton className="mb-3 h-6 w-36" />
-          <div className={`${taskCard} space-y-4 px-5 py-4`}>
+          <div className={`${brandCard} space-y-4 px-5 py-4`}>
             {Array.from({ length: rows }, (_, i) => (
               <div key={i} className="flex items-center gap-3">
                 <div className="flex-1 space-y-1.5"><Skeleton className="h-4 w-3/5" /><Skeleton className="h-3 w-2/5" /></div>

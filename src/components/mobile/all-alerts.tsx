@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { loadFarmerAlertHistoryAction } from "@/app/[locale]/farmer-actions";
-import { SectionError, formatNumber, useSection } from "@/components/farmer/farmer-shared";
+import { SectionError, useSection } from "@/components/farmer/farmer-shared";
 import type { FarmerAlertHistoryItem } from "@/server/farmer/records";
 import { AlertCard, AlertSkeleton } from "./alert-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,12 +38,10 @@ export function AllAlerts({ onAiHelp }: { onAiHelp: (prompt: string) => void }) 
 }
 
 function AlertGroup({ id, title, empty, alerts, onAiHelp }: { id: string; title: string; empty: string; alerts: FarmerAlertHistoryItem[]; onAiHelp?: (prompt: string) => void }) {
-  const locale = useLocale();
   return (
     <section aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+      <h2 id={id} className="text-sm font-semibold text-muted-foreground">
         {title}
-        <span className="grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">{formatNumber(alerts.length, locale)}</span>
       </h2>
       {alerts.length === 0
         ? <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{empty}</p>
