@@ -84,5 +84,48 @@ describe("M5 Krishi AI Assistant", () => {
       expect(res.content.length).toBeGreaterThan(20);
       expect(res.options).toBeDefined();
     }, 15000);
+
+    const okBody = (content: string) =>
+      new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+    const limited = (retryAfter: string) =>
+      new Response("{}", { status: 429, headers: { "retry-after": retryAfter } });
+    const ask = (prompt: string, locale: string) =>
+      generateAiReply({ prompt, conversationContext: "", shadowCopy: mockShadow, locale });
+
+    it("retries once after a short rate limit and strips reasoning tags", async () => {
+      vi.stubEnv("AI_API_KEY", "test-key");
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(limited("0.01"))
+        .mockResolvedValueOnce(okBody("<think>plan</think>ধানে পানি দিন।"));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const res = await ask("amar dhane ki korbo?", "bn");
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(res.content).toBe("ধানে পানি দিন।");
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("says the AI is busy instead of a canned topic when the provider stays unavailable", async () => {
+      vi.stubEnv("AI_API_KEY", "test-key");
+      const fetchMock = vi.fn().mockResolvedValue(limited("60"));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const res = await ask("My cow is not eating", "en");
+        expect(fetchMock).toHaveBeenCalledTimes(1); // 60s is too long to wait
+        expect(res.content).toMatch(/busy/i);
+        expect(res.options).toBeUndefined();
+
+        fetchMock.mockReset().mockRejectedValue(new Error("network"));
+        const bn = await ask("আমার গরু খাচ্ছে না", "bn");
+        expect(bn.content).toContain("এক মিনিট পর");
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    });
   });
 });

@@ -82,53 +82,89 @@ export async function generateAiReply(params: {
   const apiKey = process.env.AI_API_KEY?.trim();
   const isBangla = params.locale === "bn" || /[\u0980-\u09FF]/.test(params.prompt);
 
-  if (apiKey) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-      const messages: MessageHistory = [
-        { role: "system", content: `${SYSTEM_PROMPT}\n\n${buildShadowCopyContext(params.shadowCopy)}\n\n[CONVERSATION CONTEXT SO FAR]\n${params.conversationContext || "New conversation started."}` },
-      ];
-
-      if (params.recentMessages && params.recentMessages.length > 0) {
-        for (const msg of params.recentMessages.slice(-4)) {
-          messages.push({ role: msg.role, content: msg.content });
-        }
-      }
-
-      messages.push({ role: "user", content: params.prompt });
-
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "qwen/qwen3.8-27b",
-          messages,
-          temperature: 0.6,
-          max_tokens: 800,
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const json = await response.json();
-        const rawContent = json?.choices?.[0]?.message?.content;
-        if (typeof rawContent === "string" && rawContent.trim().length > 0) {
-          return parseAssistantOutput(rawContent);
-        }
-      }
-    } catch {
-      // Fallback to contextual agricultural engine below
-    }
+  // No key configured (local dev, unit tests): use the offline engine.
+  if (!apiKey) {
+    return getFallbackAgriculturalReply(params.prompt, params.shadowCopy, isBangla);
   }
 
-  return getFallbackAgriculturalReply(params.prompt, params.shadowCopy, isBangla);
+  const messages: MessageHistory = [
+    { role: "system", content: `${SYSTEM_PROMPT}\n\n${buildShadowCopyContext(params.shadowCopy)}\n\n[CONVERSATION CONTEXT SO FAR]\n${params.conversationContext || "New conversation started."}` },
+  ];
+  for (const msg of params.recentMessages?.slice(-4) ?? []) {
+    messages.push({ role: msg.role, content: msg.content });
+  }
+  messages.push({ role: "user", content: params.prompt });
+
+  let result = await callProvider(apiKey, messages);
+  // Rate limited: wait once if the provider says the budget frees up soon.
+  if (result.kind === "rateLimited" && result.retryAfterMs <= MAX_RETRY_WAIT_MS) {
+    const waitMs = result.retryAfterMs;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    result = await callProvider(apiKey, messages);
+  }
+  if (result.kind === "ok") return result.reply;
+
+  // The provider is configured but unavailable: say so honestly instead of
+  // answering an unrelated canned topic.
+  return busyReply(isBangla);
+}
+
+const MAX_RETRY_WAIT_MS = 15_000;
+
+type ProviderResult =
+  | { kind: "ok"; reply: AiResponse }
+  | { kind: "rateLimited"; retryAfterMs: number }
+  | { kind: "failed" };
+
+async function callProvider(apiKey: string, messages: MessageHistory): Promise<ProviderResult> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "qwen/qwen3.8-27b",
+        messages,
+        temperature: 0.6,
+        max_tokens: 800,
+      }),
+      signal: controller.signal,
+    });
+
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get("retry-after"));
+      return { kind: "rateLimited", retryAfterMs: Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 5000 };
+    }
+    if (response.ok) {
+      const json = await response.json();
+      const rawContent = json?.choices?.[0]?.message?.content;
+      if (typeof rawContent === "string" && rawContent.trim().length > 0) {
+        return { kind: "ok", reply: parseAssistantOutput(stripThinking(rawContent)) };
+      }
+    }
+    return { kind: "failed" };
+  } catch {
+    return { kind: "failed" };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/** Reasoning models may emit <think>…</think>; farmers should only see the answer. */
+function stripThinking(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
+export function busyReply(isBangla: boolean): AiResponse {
+  return {
+    content: isBangla
+      ? "দুঃখিত, এই মুহূর্তে অনেকে একসাথে প্রশ্ন করছেন, তাই কৃষি বন্ধু এআই উত্তর দিতে পারছে না। অনুগ্রহ করে এক মিনিট পর আবার প্রশ্নটি পাঠান।"
+      : "Sorry, Krishi Bondhu AI is busy right now and could not answer. Please send your question again in a minute.",
+  };
 }
 
 export function getFallbackAgriculturalReply(
