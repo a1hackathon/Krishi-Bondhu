@@ -41,8 +41,8 @@ test("farmer creates and edits records, and the dashboard reflects them", async 
   // Cashflow: add a cost, then edit its amount; totals follow the saved value.
   const cashflow = page.getByTestId("farmer-cashflow");
   await cashflow.getByRole("button", { name: "Add cost" }).click();
-  await page.getByLabel("Title").fill("Fertilizer bag");
-  await page.getByLabel("Category").fill("Inputs");
+  await page.getByLabel("Title").fill("সারের বস্তা");
+  await page.getByLabel("Category").fill("উপকরণ");
   await page.getByLabel("Amount (BDT)").fill("500");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(cashflow.getByText("৳ 500").first()).toBeVisible({ timeout: actionTimeout });
