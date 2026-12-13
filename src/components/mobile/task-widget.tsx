@@ -12,10 +12,10 @@ import type { FarmTaskItem } from "@/server/farmer/records";
 
 const DAY = 86_400_000;
 
-// Buttons take the widget's indigo (see the alert card for the same rule): outline = indigo border and text,
-// secondary = an indigo tint a little more saturated than the card.
-const taskOutline = "border-task bg-transparent text-task hover:bg-task/10 hover:text-task dark:border-task dark:bg-transparent dark:hover:bg-task/15";
-const taskSecondary = "bg-[oklch(0.86_0.1_275)] text-[oklch(0.33_0.15_270)] hover:bg-[oklch(0.82_0.12_275)] dark:bg-[oklch(0.33_0.09_274)] dark:text-task dark:hover:bg-[oklch(0.37_0.1_274)]";
+// Buttons take the widget's green (the app primary) (see the alert card for the same rule): outline = green border and text,
+// secondary = a green tint a little more saturated than the card.
+const taskOutline = "border-primary bg-transparent text-primary hover:bg-primary/10 hover:text-primary dark:border-primary dark:bg-transparent dark:hover:bg-primary/15";
+const taskSecondary = "bg-[oklch(0.86_0.1_150)] text-[oklch(0.32_0.1_150)] hover:bg-[oklch(0.82_0.12_150)] dark:bg-[oklch(0.33_0.08_150)] dark:text-primary dark:hover:bg-[oklch(0.37_0.09_150)]";
 
 /** Local calendar date as YYYY-MM-DD, comparable with task due dates. */
 function isoDay(date: Date) {
@@ -87,9 +87,9 @@ export function TaskWidget() {
   }
 
   return (
-    <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" className="rounded-3xl border-2 border-task bg-[oklch(0.925_0.06_275)] p-5 dark:bg-[oklch(0.2_0.03_275)] shadow-sm">
+    <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" className="rounded-3xl border-2 border-primary bg-[oklch(0.925_0.06_150)] p-5 dark:bg-[oklch(0.2_0.035_150)] shadow-sm">
       <div className="flex items-center gap-4">
-        <h2 id="mobile-tasks-heading" className="min-w-0 flex-1 text-task">
+        <h2 id="mobile-tasks-heading" className="min-w-0 flex-1 text-primary">
           <span className="block text-base font-medium">{t("weekDoneLead")}</span>
           <span className="block text-4xl font-bold tabular-nums leading-tight">{formatNumber(weekDone, locale)}/{formatNumber(weekTasks.length, locale)}</span>
           <span className="block text-base font-medium">{t("weekDoneTail")}</span>
@@ -97,13 +97,13 @@ export function TaskWidget() {
         <ProgressRing ratio={ratio} label={percent} description={t("weekProgress", { percent })} />
       </div>
 
-      <div className="mt-6 border-t border-task/25 pt-5">
+      <div className="mt-6">
         <h3 className="text-lg font-bold text-foreground">{t("leftToDo")}</h3>
         <Feedback result={result} />
         {left.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("nothingLeft")}</p>
         ) : (
-          <ul className="mt-2 divide-y divide-task/20">
+          <ul className="mt-2 divide-y divide-primary/20">
             {left.map((task) => (
               <li key={task.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
@@ -134,14 +134,14 @@ function ProgressRing({ ratio, label, description }: { ratio: number; label: str
   return (
     <div role="img" aria-label={description} className="relative grid size-24 shrink-0 place-items-center">
       <svg viewBox="0 0 80 80" aria-hidden="true" className="absolute inset-0 size-full -rotate-90">
-        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="8" className="stroke-task/20" />
+        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="8" className="stroke-primary/20" />
         <circle
           cx="40" cy="40" r={r} fill="none" strokeWidth="8" strokeLinecap="round"
           strokeDasharray={circumference} strokeDashoffset={circumference * (1 - ratio)}
-          className="stroke-task transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
+          className="stroke-primary transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
         />
       </svg>
-      <span aria-hidden="true" className="text-lg font-bold tabular-nums text-task">{label}</span>
+      <span aria-hidden="true" className="text-lg font-bold tabular-nums text-primary">{label}</span>
     </div>
   );
 }
@@ -150,13 +150,13 @@ function ProgressRing({ ratio, label, description }: { ratio: number; label: str
 function TaskWidgetSkeleton() {
   const nav = useTranslations("mobileNav");
   return (
-    <div role="status" aria-busy="true" className="rounded-3xl border-2 border-task bg-[oklch(0.925_0.06_275)] p-5 dark:bg-[oklch(0.2_0.03_275)]">
+    <div role="status" aria-busy="true" className="rounded-3xl border-2 border-primary bg-[oklch(0.925_0.06_150)] p-5 dark:bg-[oklch(0.2_0.035_150)]">
       <span className="sr-only">{nav("loading")}</span>
       <div className="flex items-center gap-4">
         <div className="flex-1 space-y-2"><Skeleton className="h-4 w-36" /><Skeleton className="h-9 w-20" /><Skeleton className="h-4 w-28" /></div>
         <Skeleton className="size-24 rounded-full" />
       </div>
-      <div className="mt-6 space-y-4 border-t border-task/25 pt-5">
+      <div className="mt-6 space-y-4">
         <Skeleton className="h-5 w-24" />
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex items-center gap-3">
