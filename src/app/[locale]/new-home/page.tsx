@@ -29,5 +29,5 @@ async function NewHomeContent({ params }: { params: Promise<{ locale: string }> 
   // Weather is fetched for the user's district (Dhaka when unset), so the top bar names that place.
   const location = (await getAccountProfile(user.id))?.location;
   const weatherPlace = location ? (locale === "bn" ? location.districtBnName : location.districtName) : null;
-  return <MobileShell weatherPlace={weatherPlace} appVersion={packageJson.version} />;
+  return <MobileShell weatherPlace={weatherPlace} appVersion={packageJson.version} isFarmer={user.role === "FARMER"} />;
 }

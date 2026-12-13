@@ -6,6 +6,7 @@ import { OctagonAlert, Sparkles, TriangleAlert } from "lucide-react";
 import { loadFarmerAlertsAction } from "@/app/[locale]/farmer-actions";
 import { useSection } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmerAlertItem } from "@/server/farmer/records";
 
 export type AlertLevel = "fatal" | "medium";
@@ -42,7 +43,7 @@ export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem; 
       <p className={`mt-2 whitespace-pre-wrap text-sm leading-6 ${style.body}`}>{alert.body}</p>
       {onAiHelp && (
         // Same AI Help button as the current Home's alert, placed under the description.
-        <Button type="button" size="sm" className="mt-3" onClick={() => onAiHelp(`${alert.title}\n\n${alert.body}\n\n${t("alertAiInstruction")}`)}>
+        <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => onAiHelp(`${alert.title}\n\n${alert.body}\n\n${t("alertAiInstruction")}`)}>
           <Sparkles aria-hidden="true" />
           {t("alertAiHelp")}
         </Button>
@@ -56,10 +57,25 @@ export function AlertList({ onAiHelp }: { onAiHelp?: (prompt: string) => void })
   const t = useTranslations("farmer");
   const loader = useCallback(() => loadFarmerAlertsAction(), []);
   const { state } = useSection<FarmerAlertItem[]>(loader);
+  if (state.status === "loading") return <AlertSkeleton />;
   if (state.status !== "ready" || state.data.length === 0) return null;
   return (
     <section aria-label={t("alerts")} className="space-y-3">
       {state.data.map((alert) => <AlertCard key={alert.id} alert={alert} level={alert.severity === "FATAL" ? "fatal" : "medium"} onAiHelp={onAiHelp} />)}
     </section>
+  );
+}
+
+/** Loading placeholder shaped like one alert card. */
+export function AlertSkeleton() {
+  const nav = useTranslations("mobileNav");
+  return (
+    <div role="status" aria-busy="true" className="rounded-2xl border-[3px] border-foreground/10 p-4">
+      <span className="sr-only">{nav("loading")}</span>
+      <div className="flex items-center gap-2.5"><Skeleton className="size-6 rounded-full" /><Skeleton className="h-5 flex-1" /></div>
+      <Skeleton className="mt-3 h-3.5 w-full" />
+      <Skeleton className="mt-2 h-3.5 w-4/5" />
+      <Skeleton className="mt-4 h-8 w-24 rounded-lg" />
+    </div>
   );
 }

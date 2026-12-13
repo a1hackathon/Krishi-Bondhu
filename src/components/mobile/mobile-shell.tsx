@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
 import { AllAlerts } from "./all-alerts";
+import { TaskWidget } from "./task-widget";
 import { Link } from "@/i18n/navigation";
 
 type Tab = { id: "home" | "suggestions" | "community" | "consult" | "you"; icon: LucideIcon };
@@ -25,10 +26,10 @@ const tabs: Tab[] = [
 type Window = Tab["id"] | "assistant" | "allAlerts";
 
 /** Mobile-first shell under redesign: app bars, navigation drawer and the Krishi AI FAB. */
-export function MobileShell({ weatherPlace, appVersion }: { weatherPlace: string | null; appVersion: string }) {
+export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPlace: string | null; appVersion: string; isFarmer: boolean }) {
   const t = useTranslations("workspace");
   const nav = useTranslations("mobileNav");
-  // Krishi AI opens from the FAB and All Alerts from the drawer; neither is a bottom bar tab.
+  // Krishi AI opens from the FAB and Alerts from the drawer; neither is a bottom bar tab.
   const [active, setActive] = useState<Window>("home");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -49,7 +50,12 @@ export function MobileShell({ weatherPlace, appVersion }: { weatherPlace: string
 
       <main aria-label={nav(active)} className="mx-auto min-h-dvh max-w-lg px-4 pb-40 pt-[calc(5rem+env(safe-area-inset-top))]">
         {/* AI Help on an alert opens the Krishi AI window (the assistant itself is not built here yet). */}
-        {active === "home" && <AlertList onAiHelp={() => setActive("assistant")} />}
+        {active === "home" && (
+          <div className="space-y-4">
+            <AlertList onAiHelp={() => setActive("assistant")} />
+            {isFarmer && <TaskWidget />}
+          </div>
+        )}
         {active === "allAlerts" && <AllAlerts onAiHelp={() => setActive("assistant")} />}
       </main>
 

@@ -82,7 +82,7 @@ export function TaskCard() {
   );
 }
 
-function AddTaskDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export function AddTaskDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
   const { result, pending, submit } = useSave((data) => createTaskAction({
