@@ -10,17 +10,20 @@ import type { FarmerAlertItem } from "@/server/farmer/records";
 
 export type AlertLevel = "fatal" | "medium";
 
-// Deliberately the same in light and dark themes: a very dark field with a bright edge reads as urgent on both.
-// Medium is built on the brand amber #ff8000 (oklch 0.72 0.19 50).
-const levelStyle: Record<AlertLevel, { card: string; accent: string; icon: typeof TriangleAlert }> = {
+// Light theme: the original Home alert colors (soft amber field, amber edge), more saturated so the card
+// stands out, and a matching red for fatal. Dark theme: a very dark field with a bright edge.
+// Dark medium is built on the brand amber #ff8000 (oklch 0.72 0.19 50).
+const levelStyle: Record<AlertLevel, { card: string; accent: string; body: string; icon: typeof TriangleAlert }> = {
   fatal: {
-    card: "border-[oklch(0.62_0.22_27)] bg-[oklch(0.25_0.085_25)]",
-    accent: "text-[oklch(0.84_0.1_25)]",
+    card: "border-[oklch(0.6_0.22_27)] bg-[oklch(0.93_0.06_22)] dark:border-[oklch(0.62_0.22_27)] dark:bg-[oklch(0.25_0.085_25)]",
+    accent: "text-[oklch(0.46_0.19_27)] dark:text-[oklch(0.84_0.1_25)]",
+    body: "text-[oklch(0.3_0.06_25)] dark:text-[oklch(0.96_0.01_80/0.88)]",
     icon: OctagonAlert,
   },
   medium: {
-    card: "border-[oklch(0.72_0.19_50)] bg-[oklch(0.27_0.07_52)]",
-    accent: "text-[oklch(0.87_0.12_70)]",
+    card: "border-[oklch(0.78_0.17_75)] bg-[oklch(0.93_0.1_85)] dark:border-[oklch(0.72_0.19_50)] dark:bg-[oklch(0.27_0.07_52)]",
+    accent: "text-[oklch(0.44_0.12_58)] dark:text-[oklch(0.87_0.12_70)]",
+    body: "text-[oklch(0.3_0.05_60)] dark:text-[oklch(0.96_0.01_80/0.88)]",
     icon: TriangleAlert,
   },
 };
@@ -31,12 +34,12 @@ export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem; 
   const style = levelStyle[level];
   const Icon = style.icon;
   return (
-    <article className={`rounded-2xl border-[3px] p-4 text-[oklch(0.96_0.01_80)] shadow-sm ${style.card}`}>
+    <article className={`rounded-2xl border-[3px] p-4 shadow-sm ${style.card}`}>
       <h2 className={`flex items-start gap-2.5 text-base font-semibold leading-snug ${style.accent}`}>
         <Icon aria-hidden="true" className="mt-px size-6 shrink-0" />
         <span className="min-w-0">{alert.title}</span>
       </h2>
-      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[oklch(0.96_0.01_80/0.88)]">{alert.body}</p>
+      <p className={`mt-2 whitespace-pre-wrap text-sm leading-6 ${style.body}`}>{alert.body}</p>
       {onAiHelp && (
         // Same AI Help button as the current Home's alert, placed under the description.
         <Button type="button" size="sm" className="mt-3" onClick={() => onAiHelp(`${alert.title}\n\n${alert.body}\n\n${t("alertAiInstruction")}`)}>
