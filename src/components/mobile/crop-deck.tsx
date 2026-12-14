@@ -146,10 +146,10 @@ function Slide({ crop, rank, shown, position, priority }: { crop: CropDeckItem; 
         <div className="absolute inset-0" style={{ backgroundImage: shadeFade }} />
       </div>
 
-      <div className="relative flex flex-col px-12 py-4">
-        <p className="text-xl font-extrabold leading-none tabular-nums">#{formatNumber(rank, locale)}</p>
+      {/* Everything sits at the bottom; the rank stays three small lines above the comment. */}
+      <div className="absolute inset-0 flex flex-col justify-end px-12 pb-4">
+        <p className="text-xl font-extrabold leading-none tabular-nums drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">#{formatNumber(rank, locale)}</p>
 
-        {/* Three small text lines below the rank. */}
         <div className="mt-12 max-w-[80%] drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
           <p className="text-xs font-medium text-white/65">{comment}</p>
           <h3 className="mt-0.5 truncate text-3xl font-bold leading-tight text-white">{crop.cropName}</h3>
@@ -203,11 +203,11 @@ function StretchBar({ fraction, before, after, fromLabel, toLabel }: { fraction:
 }
 
 /**
- * Near-black shade over the left of the picture, clear by 60% of its width. Opacity eases out
+ * Near-black shade over the left of the picture, 90% at the edge and clear by 60% of its width. Opacity eases out
  * (1 - t³): it lifts slowly at first, so the text area stays dark, then fades at normal speed.
  */
 const shadeFade = `linear-gradient(to right, ${[0, 0.2, 0.4, 0.6, 0.8, 1]
-  .map((t) => `rgb(22 22 22 / ${(1 - t ** 3).toFixed(2)}) ${(t * 60).toFixed(0)}%`)
+  .map((t) => `rgb(22 22 22 / ${(0.9 * (1 - t ** 3)).toFixed(2)}) ${(t * 60).toFixed(0)}%`)
   .join(", ")})`;
 
 /** The app's primary green, more saturated so it holds its own on photos. */
@@ -220,7 +220,7 @@ function DeckButton({ side, label, onClick, children }: { side: "left" | "right"
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`absolute inset-y-0 z-10 grid w-9 place-items-center bg-black/25 text-white transition-colors hover:bg-black/45 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${side === "left" ? "left-0" : "right-0"}`}
+      className={`absolute inset-y-0 z-10 grid w-9 place-items-center bg-[rgb(22_22_22/0.18)] text-white transition-colors hover:bg-[rgb(22_22_22/0.4)] hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${side === "left" ? "left-0" : "right-0"}`}
     >
       {children}
     </button>
