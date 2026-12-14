@@ -82,7 +82,7 @@ function Deck({ crops, label }: { crops: CropDeckItem[]; label: string }) {
       aria-label={label}
       // Always dark: the overlay and text sit on a photo, so both themes look the same,
       // and the dark tokens give the brighter primary for the knob.
-      className="dark relative grid aspect-[5/3] overflow-hidden rounded-3xl bg-black text-white shadow-[0_10px_28px_-12px_oklch(0_0_0/0.55)]"
+      className="dark relative grid aspect-[3/2] overflow-hidden rounded-3xl bg-[rgb(22_22_22)] text-white shadow-[0_10px_28px_-12px_oklch(0_0_0/0.55)]"
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -140,11 +140,10 @@ function Slide({ crop, rank, shown, position, priority }: { crop: CropDeckItem; 
       // All slides share one grid cell, so the card is as tall as its content and they crossfade in place.
       className={`relative [grid-area:1/1] transition-opacity duration-700 ease-out motion-reduce:transition-none ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}
     >
-      {/* The card is 90% as tall as a 3:2 picture of its width, so the picture, kept at 3:2 against the
-          right edge, leaves a black strip on the left; the black fades into it until a little past its middle. */}
-      <div aria-hidden="true" className="absolute inset-y-0 right-0 aspect-[3/2]">
-        <Image src={imageFor(crop)} alt="" fill priority={priority} placeholder="blur" sizes="(max-width: 640px) 90vw, 440px" className="object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black to-transparent to-55%" />
+      {/* The card has the picture's 3:2 shape, so the picture fills it. */}
+      <div aria-hidden="true" className="absolute inset-0">
+        <Image src={imageFor(crop)} alt="" fill priority={priority} placeholder="blur" sizes="(max-width: 640px) 100vw, 480px" className="object-cover" />
+        <div className="absolute inset-0" style={{ backgroundImage: shadeFade }} />
       </div>
 
       <div className="relative flex flex-col px-12 py-4">
@@ -203,6 +202,14 @@ function StretchBar({ fraction, before, after, fromLabel, toLabel }: { fraction:
   );
 }
 
+/**
+ * Near-black shade over the left of the picture, clear by 60% of its width. Opacity eases out
+ * (1 - t³): it lifts slowly at first, so the text area stays dark, then fades at normal speed.
+ */
+const shadeFade = `linear-gradient(to right, ${[0, 0.2, 0.4, 0.6, 0.8, 1]
+  .map((t) => `rgb(22 22 22 / ${(1 - t ** 3).toFixed(2)}) ${(t * 60).toFixed(0)}%`)
+  .join(", ")})`;
+
 /** The app's primary green, more saturated so it holds its own on photos. */
 const deckGreen = "bg-[oklch(0.7_0.22_147)]";
 
@@ -221,5 +228,5 @@ function DeckButton({ side, label, onClick, children }: { side: "left" | "right"
 }
 
 export function CropDeckSkeleton() {
-  return <Skeleton data-testid="mobile-crop-deck-skeleton" className="aspect-[5/3] w-full rounded-3xl" />;
+  return <Skeleton data-testid="mobile-crop-deck-skeleton" className="aspect-[3/2] w-full rounded-3xl" />;
 }
