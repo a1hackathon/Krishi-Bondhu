@@ -7,13 +7,15 @@ import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
 import { currentCropStage, daysPassed, netProfit, sumAmounts, totalLandDecimals, type CropStage } from "@/server/farmer/calculations";
 import {
-  createCostRecord, createCropPlan, createFarmTask, deleteFarmTasks, createIncomeRecord, createPlot, listCashflow, listCropPlans,
+  createCostRecord, createCropPlan, createFarmTask, deleteCashRecords, deleteFarmTasks, createIncomeRecord, createPlot, listCashflow, listCropPlans,
   listFarmerActiveAlerts, listFarmerAlertHistory, listFarmTasks, listPlots, setFarmTaskCompleted, updateFarmTask, updateCostRecord, updateCropPlan,
   updateIncomeRecord, updatePlot, type CashRecord, type CropPlanItem, type FarmerAlertHistoryItem, type FarmerAlertItem, type FarmTaskItem,
   type PlotItem,
 } from "@/server/farmer/records";
 import { listFarmerSuggestions, refreshFarmerSuggestions, type SuggestionItem } from "@/server/farmer/suggestions";
 import { loadPostForAssistant } from "@/server/community/community";
+import { financeRanges } from "@/lib/finance-range";
+import { getFinanceInsight, type FinanceInsight } from "@/server/farmer/finance-insight";
 import {
   deleteFarmerConversation, getFarmerConversation, listFarmerConversations, sendFarmerMessage,
   type ConversationDetail, type ConversationSummary, type ChatMessageItem,
@@ -192,6 +194,32 @@ export async function createCostAction(input: unknown, locale: string): Promise<
 export async function updateCostAction(recordId: unknown, input: unknown, locale: string): Promise<FarmActionState> {
   const parsed = costSchema.safeParse(input);
   return runUpdate(locale, recordId, parsed.success, (userId, id) => updateCostRecord(userId, id, parsed.data!));
+}
+
+export async function deleteCashRecordsAction(input: unknown, locale: string): Promise<FarmActionState> {
+  const ids = z.array(z.string().uuid()).max(200);
+  const parsed = z.object({ costIds: ids, incomeIds: ids })
+    .refine((value) => value.costIds.length + value.incomeIds.length > 0)
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, message: copyFor(locale).recordNotFound };
+  return runMutation(locale, async (userId) => {
+    await deleteCashRecords(userId, parsed.data);
+  }, true);
+}
+
+/** AI summary of the farmer's own income and cost in one Finance range; `today` is the farmer's local date. */
+export async function loadFinanceInsightAction(range: unknown, today: unknown, locale: string): Promise<SectionResult<FinanceInsight>> {
+  const parsed = z.object({ range: z.enum(financeRanges), today: isoDate }).safeParse({ range, today });
+  if (!parsed.success) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    const cash = await listCashflow(farmer.id);
+    return { ok: true, data: await getFinanceInsight(farmer.id, cash, parsed.data.range, parsed.data.today, locale) };
+  } catch (error) {
+    logger.error("Finance insight failed.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
 }
 
 export async function createIncomeAction(input: unknown, locale: string): Promise<FarmActionState> {

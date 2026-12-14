@@ -3,14 +3,16 @@
 import { createElement, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { BellRing, ChevronLeft, House, ListChecks, Menu, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { BellRing, ChevronLeft, House, ListChecks, Menu, Wallet, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
 import { AllAlerts } from "./all-alerts";
 import { CashflowWidget } from "./cashflow-widget";
+import { FinanceWindow } from "./finance-window";
 import { TaskWidget } from "./task-widget";
 import { TasksWindow } from "./tasks-window";
+import { fabClass } from "./window-toolbar";
 import { Link } from "@/i18n/navigation";
 
 type Tab = { id: "home" | "suggestions" | "community" | "consult" | "you"; icon: LucideIcon };
@@ -25,16 +27,19 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks";
+type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance";
+
+// List windows put their own actions (search, selection) in the top bar and their own add FAB.
+const listWindows: Window[] = ["tasks", "finance"];
 
 /** Mobile-first shell under redesign: app bars, navigation drawer and the Krishi AI FAB. */
 export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPlace: string | null; appVersion: string; isFarmer: boolean }) {
   const t = useTranslations("workspace");
   const nav = useTranslations("mobileNav");
-  // Krishi AI opens from the FAB; Alerts and Tasks from the drawer; neither is a bottom bar tab.
+  // Krishi AI opens from the FAB; Alerts, Tasks and Finance from the drawer; none is a bottom bar tab.
   const [active, setActive] = useState<Window>("home");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // The Tasks window puts its selection actions here, in place of the weather.
+  // The Tasks and Finance windows put their search and selection actions here, in place of the weather.
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
 
   return (
@@ -45,7 +50,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{active === "home" ? nav("appName") : nav(active)}</h1>
-          {active === "tasks" ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
+          {listWindows.includes(active) ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
           <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <BellRing aria-hidden="true" className="size-[1.35rem]" />
           </button>
@@ -58,11 +63,12 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
           <div className="space-y-4">
             <AlertList onAiHelp={() => setActive("assistant")} />
             {isFarmer && <TaskWidget onSeeAll={() => setActive("tasks")} />}
-            {isFarmer && <CashflowWidget />}
+            {isFarmer && <CashflowWidget onSeeMore={() => setActive("finance")} />}
           </div>
         )}
         {active === "allAlerts" && <AllAlerts onAiHelp={() => setActive("assistant")} />}
         {active === "tasks" && <TasksWindow toolbar={toolbar} />}
+        {active === "finance" && <FinanceWindow toolbar={toolbar} />}
       </main>
 
       <NavigationDrawer
@@ -80,16 +86,18 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {t("back")}
       </Link>
 
-      {/* Primary action of the screen: open Krishi AI. Sits above the bottom app bar, clear of the home indicator. */}
-      <button
-        type="button"
-        aria-label={nav("assistant")}
-        aria-current={active === "assistant" ? "page" : undefined}
-        onClick={() => setActive("assistant")}
-        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[0_6px_16px_-4px_oklch(0.3_0.08_150/0.45)] outline-none transition-transform duration-150 hover:bg-primary/90 focus-visible:ring-4 focus-visible:ring-ring/40 active:scale-95"
-      >
-        <Sparkles aria-hidden="true" className="size-6" />
-      </button>
+      {/* Primary action of the screen: open Krishi AI. List windows show their own add FAB instead. */}
+      {!listWindows.includes(active) && (
+        <button
+          type="button"
+          aria-label={nav("assistant")}
+          aria-current={active === "assistant" ? "page" : undefined}
+          onClick={() => setActive("assistant")}
+          className={fabClass}
+        >
+          <Sparkles aria-hidden="true" className="size-6" />
+        </button>
+      )}
 
       <nav aria-label={t("bottomBar")} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_oklch(0.3_0.04_140/0.3)]">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
@@ -146,8 +154,11 @@ function NavigationDrawer({ open, onOpenChange, appVersion, active, isFarmer, on
   onSelect: (window: Window) => void;
 }) {
   const nav = useTranslations("mobileNav");
-  // Tasks belong to farmers; officers and admins have none.
-  const items: { id: Window; icon: LucideIcon }[] = [{ id: "allAlerts", icon: Siren }, ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }] : [])];
+  // Tasks and Finance belong to farmers; officers and admins have neither.
+  const items: { id: Window; icon: LucideIcon }[] = [
+    { id: "allAlerts", icon: Siren },
+    ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }, { id: "finance" as const, icon: Wallet }] : []),
+  ];
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>

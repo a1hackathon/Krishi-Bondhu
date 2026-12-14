@@ -1,10 +1,9 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FarmTaskItem } from "@/server/farmer/records";
+import { SelectableRow, type Selection } from "./selectable-row";
 import { daysUntil, largestUnit, untilMidnight } from "./task-order";
 
 // Buttons take the task widget's indigo (see the alert card for the same rule): outline = indigo border and text,
@@ -26,89 +25,28 @@ export function useDueText() {
   };
 }
 
-const HOLD_MS = 500;
-
-type Selection = { selecting: boolean; selected: boolean; onToggle: () => void };
-
-/** Colours for a row: the Home widget's indigo, or the brand green in the Tasks window. */
-const tones = {
-  task: { outline: taskOutline, selected: "bg-task/15", check: "border-task bg-task text-card", unchecked: "border-task/50", ring: "focus-visible:ring-task" },
-  brand: { outline: brandOutline, selected: "bg-primary/15", check: "border-primary bg-primary text-primary-foreground", unchecked: "border-primary/50", ring: "focus-visible:ring-primary" },
-};
+/** Mark-as-done outline per tone: the Home widget's indigo, or the brand green in the Tasks window. */
+const outlines = { task: taskOutline, brand: brandOutline };
 
 /**
  * One task: bold title with its deadline under it (an undated title sits centred), and an optional Mark as done.
- * With `selection`, holding the row selects it; while anything is selected, a tap toggles it.
- * Keyboard users press Enter or Space on the row to toggle.
+ * With `selection`, the row can be held to select it (see SelectableRow).
  */
-export function TaskRow({ task, now, onMarkDone, marking, selection, tone = "task" }: { task: FarmTaskItem; now: Date; onMarkDone?: () => void; marking?: boolean; selection?: Selection; tone?: keyof typeof tones }) {
-  const colors = tones[tone];
+export function TaskRow({ task, now, onMarkDone, marking, selection, tone = "task" }: { task: FarmTaskItem; now: Date; onMarkDone?: () => void; marking?: boolean; selection?: Selection; tone?: keyof typeof outlines }) {
   const t = useTranslations("farmer");
   const dueText = useDueText();
-  const timer = useRef<number | null>(null);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const held = useRef(false);
-
-  const cancelHold = () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = null;
-  };
-  const onPointerDown = (event: PointerEvent) => {
-    if (!selection || event.button !== 0) return;
-    held.current = false;
-    start.current = { x: event.clientX, y: event.clientY };
-    timer.current = window.setTimeout(() => {
-      held.current = true;
-      timer.current = null;
-      if (!selection.selected) selection.onToggle();
-    }, HOLD_MS);
-  };
-  const onPointerMove = (event: PointerEvent) => {
-    // Scrolling is not a hold.
-    if (start.current && Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 10) cancelHold();
-  };
-
-  const body = (
-    <>
-      <p className="font-bold leading-snug text-foreground">{task.title}</p>
-      {task.dueDate && !task.isCompleted && <p className="mt-0.5 text-sm text-muted-foreground">{dueText(task.dueDate, now)}</p>}
-    </>
-  );
-
   return (
-    <li className={`-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors ${selection?.selected ? colors.selected : ""}`}>
-      {selection?.selecting && (
-        <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border-2 ${selection.selected ? colors.check : colors.unchecked}`}>
-          {selection.selected && <Check className="size-4" strokeWidth={3} />}
-        </span>
-      )}
-      {selection ? (
-        <button
-          type="button"
-          aria-pressed={selection.selected}
-          className={`min-w-0 flex-1 select-none rounded-md text-left outline-none [-webkit-touch-callout:none] focus-visible:ring-2 ${colors.ring}`}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={cancelHold}
-          onPointerLeave={cancelHold}
-          onPointerCancel={cancelHold}
-          onContextMenu={(event) => event.preventDefault()}
-          onClick={(event) => {
-            if (held.current) { held.current = false; return; }
-            // A pointer tap toggles only while selecting; Enter or Space (detail 0) always toggles.
-            if (selection.selecting || event.detail === 0) selection.onToggle();
-          }}
-        >
-          {body}
-        </button>
-      ) : (
-        <div className="min-w-0 flex-1">{body}</div>
-      )}
-      {onMarkDone && (
-        <Button type="button" variant="outline" size="sm" className={colors.outline} disabled={marking} onClick={onMarkDone}>
+    <SelectableRow
+      selection={selection}
+      tone={tone}
+      trailing={onMarkDone && (
+        <Button type="button" variant="outline" size="sm" className={outlines[tone]} disabled={marking} onClick={onMarkDone}>
           {t("markDone")}
         </Button>
       )}
-    </li>
+    >
+      <p className="font-bold leading-snug text-foreground">{task.title}</p>
+      {task.dueDate && !task.isCompleted && <p className="mt-0.5 text-sm text-muted-foreground">{dueText(task.dueDate, now)}</p>}
+    </SelectableRow>
   );
 }

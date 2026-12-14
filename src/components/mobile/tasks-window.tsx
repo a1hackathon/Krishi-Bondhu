@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
-import { CheckCheck, Pencil, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { deleteTasksAction, loadTasksAction, setTaskCompletedAction, type FarmActionState } from "@/app/[locale]/farmer-actions";
 import { AddTaskDialog } from "@/components/farmer/task-and-cashflow-cards";
 import { Feedback, FormDialog, SectionError, idle, useSection } from "@/components/farmer/farmer-shared";
@@ -12,12 +11,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmTaskItem } from "@/server/farmer/records";
 import { groupTasks } from "./task-order";
 import { TaskRow, brandCard } from "./task-row";
-
-const toolbarButton = "grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted disabled:opacity-40";
+import { SearchField, WindowToolbar, fabClass, matchesQuery } from "./window-toolbar";
 
 /**
  * The Tasks window: Time remaining, Timed out but unfinished, Others, Completed.
- * Holding a task selects it; Select all, Edit and Delete then appear in the top bar (`toolbar`).
+ * The top bar (`toolbar`) holds Search; holding a task selects it and swaps Search for Select all, Edit and Delete.
+ * The FAB adds a task.
  */
 export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const t = useTranslations("farmer");
@@ -29,6 +28,7 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [result, setResult] = useState<FarmActionState>(idle);
   const [dialog, setDialog] = useState<"add" | "edit" | "delete" | null>(null);
+  const [query, setQuery] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   if (state.status === "loading") return <TasksSkeleton />;
@@ -37,7 +37,8 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const now = new Date();
   // Tasks marked done here move to Completed at once, without a reload.
   const tasks = state.data.map((task) => (done.has(task.id) ? { ...task, isCompleted: true, completedAt: done.get(task.id)! } : task));
-  const groups = groupTasks(tasks, now);
+  const searching = query !== null && query.trim() !== "";
+  const groups = groupTasks(tasks.filter((task) => matchesQuery(query ?? "", task.title)), now);
   const selecting = selected.size > 0;
   const editing = selected.size === 1 ? tasks.find((task) => selected.has(task.id)) : undefined;
 
@@ -72,27 +73,25 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
     { id: "timed-out", title: t("sectionTimedOut"), items: groups.timedOut, canMark: true },
     { id: "others", title: t("sectionOthers"), items: groups.others, canMark: true },
     { id: "completed", title: t("sectionCompleted"), items: groups.completed, canMark: false },
-  ];
+  ].filter((section) => !searching || section.items.length > 0); // a search shows only sections with matches
 
   return (
     <div className="space-y-7">
-      {toolbar && selecting && createPortal(
-        <>
-          <span role="status" className="sr-only">{t("selectedCount", { count: selected.size })}</span>
-          <button type="button" aria-label={t("selectAll")} className={toolbarButton} onClick={() => setSelected(new Set(tasks.map((task) => task.id)))}>
-            <CheckCheck aria-hidden="true" className="size-[1.35rem]" />
-          </button>
-          <button type="button" aria-label={t("editTask")} disabled={!editing} className={toolbarButton} onClick={() => setDialog("edit")}>
-            <Pencil aria-hidden="true" className="size-[1.2rem]" />
-          </button>
-          <button type="button" aria-label={t("deleteSelected")} className={`${toolbarButton} text-destructive`} onClick={() => setDialog("delete")}>
-            <Trash2 aria-hidden="true" className="size-[1.3rem]" />
-          </button>
-        </>,
-        toolbar,
-      )}
+      <WindowToolbar
+        toolbar={toolbar}
+        selectedCount={selected.size}
+        selectedLabel={t("selectedCount", { count: selected.size })}
+        editLabel={t("editTask")}
+        canEdit={Boolean(editing)}
+        onSearch={() => setQuery("")}
+        onSelectAll={() => setSelected(new Set(tasks.map((task) => task.id)))}
+        onEdit={() => setDialog("edit")}
+        onDelete={() => setDialog("delete")}
+      />
+      {query !== null && <SearchField value={query} placeholder={t("searchTasks")} onChange={setQuery} onClose={() => setQuery(null)} />}
       <Feedback result={result} />
 
+      {searching && sections.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">{t("noResults", { query: query.trim() })}</p>}
       {sections.map((section) => (
         <section key={section.id} aria-labelledby={`tasks-${section.id}`} data-testid={`tasks-${section.id}`}>
           <h2 id={`tasks-${section.id}`} className="mb-3 text-base font-semibold">{section.title}</h2>
@@ -117,6 +116,10 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
       ))}
 
       {dialog === "edit" && editing && <AddTaskDialog task={editing} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {dialog === "add" && <AddTaskDialog onClose={() => setDialog(null)} onSaved={refresh} />}
+      <button type="button" aria-label={t("addTask")} className={fabClass} onClick={() => setDialog("add")}>
+        <Plus aria-hidden="true" className="size-6" />
+      </button>
       {dialog === "delete" && (
         <FormDialog title={t("deleteTasksTitle", { count: selected.size })} description={t("deleteTasksBody")} onClose={() => setDialog(null)}>
           <div className="flex justify-end gap-2">

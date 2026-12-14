@@ -95,14 +95,8 @@ export async function generateAiReply(params: {
   }
   messages.push({ role: "user", content: params.prompt });
 
-  let result = await callProvider(apiKey, messages);
-  // Rate limited: wait once if the provider says the budget frees up soon.
-  if (result.kind === "rateLimited" && result.retryAfterMs <= MAX_RETRY_WAIT_MS) {
-    const waitMs = result.retryAfterMs;
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
-    result = await callProvider(apiKey, messages);
-  }
-  if (result.kind === "ok") return result.reply;
+  const text = await completeChat(apiKey, messages, 800);
+  if (text !== null) return parseAssistantOutput(text);
 
   // The provider is configured but unavailable: say so honestly instead of
   // answering an unrelated canned topic.
@@ -111,12 +105,27 @@ export async function generateAiReply(params: {
 
 const MAX_RETRY_WAIT_MS = 15_000;
 
+/**
+ * One chat completion from the configured provider, retried once after a short rate limit.
+ * Returns the answer text without reasoning tags, or null when the provider is unavailable.
+ */
+export async function completeChat(apiKey: string, messages: MessageHistory, maxTokens: number): Promise<string | null> {
+  let result = await callProvider(apiKey, messages, maxTokens);
+  // Rate limited: wait once if the provider says the budget frees up soon.
+  if (result.kind === "rateLimited" && result.retryAfterMs <= MAX_RETRY_WAIT_MS) {
+    const waitMs = result.retryAfterMs;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    result = await callProvider(apiKey, messages, maxTokens);
+  }
+  return result.kind === "ok" ? result.text : null;
+}
+
 type ProviderResult =
-  | { kind: "ok"; reply: AiResponse }
+  | { kind: "ok"; text: string }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "failed" };
 
-async function callProvider(apiKey: string, messages: MessageHistory): Promise<ProviderResult> {
+async function callProvider(apiKey: string, messages: MessageHistory, maxTokens: number): Promise<ProviderResult> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
@@ -130,7 +139,7 @@ async function callProvider(apiKey: string, messages: MessageHistory): Promise<P
         model: "qwen/qwen3.8-27b",
         messages,
         temperature: 0.6,
-        max_tokens: 800,
+        max_tokens: maxTokens,
       }),
       signal: controller.signal,
     });
@@ -143,7 +152,8 @@ async function callProvider(apiKey: string, messages: MessageHistory): Promise<P
       const json = await response.json();
       const rawContent = json?.choices?.[0]?.message?.content;
       if (typeof rawContent === "string" && rawContent.trim().length > 0) {
-        return { kind: "ok", reply: parseAssistantOutput(stripThinking(rawContent)) };
+        const text = stripThinking(rawContent);
+        if (text) return { kind: "ok", text };
       }
     }
     return { kind: "failed" };

@@ -169,7 +169,7 @@ export function CashflowCard() {
   );
 }
 
-function AddCashDialog({ kind, record, onClose, onSaved }: { kind: "cost" | "income"; record?: CashRecord; onClose: () => void; onSaved: () => void }) {
+export function AddCashDialog({ kind, record, onClose, onSaved }: { kind: "cost" | "income"; record?: CashRecord; onClose: () => void; onSaved: () => void }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
   const isCost = kind === "cost";

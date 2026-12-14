@@ -77,6 +77,15 @@ export async function listCashflow(userId: string): Promise<{ costs: CashRecord[
   });
 }
 
+/** Deletes the farmer's own cost and income records among the given ids, in one transaction. */
+export async function deleteCashRecords(userId: string, ids: { costIds: string[]; incomeIds: string[] }): Promise<number> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const costs = await tx.costRecord.deleteMany({ where: { id: { in: ids.costIds }, userId } });
+    const incomes = await tx.incomeRecord.deleteMany({ where: { id: { in: ids.incomeIds }, userId } });
+    return costs.count + incomes.count;
+  });
+}
+
 export async function createCostRecord(userId: string, input: CostInput): Promise<void> {
   await withAuthRlsContext({ userId }, (tx) => tx.costRecord.create({
     data: { userId, title: input.title, category: input.category, amountTaka: input.amountTaka, recordDate: toDate(input.recordDate), note: input.note },
