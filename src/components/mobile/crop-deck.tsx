@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image, { type StaticImageData } from "next/image";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { loadCropDeckAction, type CropDeckItem } from "@/app/[locale]/farmer-actions";
 import { SectionError, formatNumber, useSection } from "@/components/farmer/farmer-shared";
@@ -81,7 +82,7 @@ function Deck({ crops, label }: { crops: CropDeckItem[]; label: string }) {
       aria-label={label}
       // Always dark: the overlay and text sit on a photo, so both themes look the same,
       // and the dark tokens give the brighter primary for the knob.
-      className="dark relative aspect-[3/2] overflow-hidden rounded-3xl bg-black text-white shadow-[0_10px_28px_-12px_oklch(0_0_0/0.55)]"
+      className="dark relative grid overflow-hidden rounded-3xl bg-black text-white shadow-[0_10px_28px_-12px_oklch(0_0_0/0.55)]"
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -111,6 +112,12 @@ function Deck({ crops, label }: { crops: CropDeckItem[]; label: string }) {
           priority={index === 0}
         />
       ))}
+      {count > 1 && (
+        <div className="absolute right-3 top-3 z-10 flex gap-2">
+          <DeckButton label={t("cropDeckPrev")} onClick={() => go(-1)}><ChevronLeft aria-hidden="true" className="size-5" /></DeckButton>
+          <DeckButton label={t("cropDeckNext")} onClick={() => go(1)}><ChevronRight aria-hidden="true" className="size-5" /></DeckButton>
+        </div>
+      )}
     </section>
   );
 }
@@ -130,21 +137,26 @@ function Slide({ crop, rank, shown, position, priority }: { crop: CropDeckItem; 
       aria-roledescription="slide"
       aria-label={position}
       aria-hidden={!shown}
-      className={`absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      // All slides share one grid cell, so the card is as tall as its content and they crossfade in place.
+      className={`relative [grid-area:1/1] transition-opacity duration-700 ease-out motion-reduce:transition-none ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}
     >
-      <Image src={imageFor(crop)} alt="" fill priority={priority} placeholder="blur" sizes="(max-width: 640px) 100vw, 480px" className="object-cover object-right" />
-      {/* Black from the left, fading out so the picture shows on the right. */}
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 via-45% to-transparent" />
+      {/* The picture covers the right part of the card; the card's black shows on the left and fades
+          into the picture until a little past its middle, so the text stays clear. */}
+      <div aria-hidden="true" className="absolute inset-y-0 right-0 w-[65%]">
+        <Image src={imageFor(crop)} alt="" fill priority={priority} placeholder="blur" sizes="260px" className="object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black to-transparent to-55%" />
+      </div>
 
-      <div className="absolute inset-0 flex flex-col p-5">
-        <p className="text-xl font-extrabold tabular-nums">#{formatNumber(rank, locale)}</p>
+      <div className="relative flex flex-col p-5">
+        <p className="text-xl font-extrabold leading-none tabular-nums">#{formatNumber(rank, locale)}</p>
 
-        <div className="mt-auto max-w-[72%]">
+        {/* Three small text lines below the rank. */}
+        <div className="mt-12 max-w-[72%]">
           <p className="text-xs font-medium text-white/65">{comment}</p>
           <h3 className="mt-0.5 truncate text-3xl font-bold leading-tight text-white">{crop.cropName}</h3>
         </div>
 
-        <div className="mt-4 flex items-start gap-3">
+        <div className="mt-3 flex items-start gap-3 drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
           <StretchBar
             fraction={segment.fraction}
             before={segment.stagesBefore}
@@ -189,6 +201,19 @@ function StretchBar({ fraction, before, after, fromLabel, toLabel }: { fraction:
   );
 }
 
+function DeckButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="grid size-9 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/25 backdrop-blur-sm transition-colors hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+    >
+      {children}
+    </button>
+  );
+}
+
 export function CropDeckSkeleton() {
-  return <Skeleton data-testid="mobile-crop-deck-skeleton" className="aspect-[3/2] w-full rounded-3xl" />;
+  return <Skeleton data-testid="mobile-crop-deck-skeleton" className="h-[12.5rem] w-full rounded-3xl" />;
 }
