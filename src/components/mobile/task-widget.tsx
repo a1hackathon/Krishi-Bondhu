@@ -18,7 +18,7 @@ const HOME_LIMIT = 3;
 export function TaskWidget({ onSeeAll }: { onSeeAll: () => void }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
-  const loader = useCallback(() => loadTasksAction(isoDay(new Date()), locale), [locale]);
+  const loader = useCallback(() => loadTasksAction(isoDay(new Date())), []);
   const { state, reload } = useSection<FarmTaskItem[]>(loader);
   const [doneIds, setDoneIds] = useState<ReadonlySet<string>>(new Set());
   const [markingId, setMarkingId] = useState<string | null>(null);

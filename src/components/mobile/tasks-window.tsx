@@ -21,7 +21,7 @@ import { SearchField, WindowToolbar, fabClass, matchesQuery } from "./window-too
 export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
-  const loader = useCallback(() => loadTasksAction(isoDay(new Date()), locale), [locale]);
+  const loader = useCallback(() => loadTasksAction(isoDay(new Date())), []);
   const { state, reload } = useSection<FarmTaskItem[]>(loader);
   const [done, setDone] = useState<ReadonlyMap<string, string>>(new Map());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

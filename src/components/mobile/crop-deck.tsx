@@ -44,8 +44,7 @@ function imageFor(crop: CropDeckItem) {
 /** Mobile Home crop tracker: one slide per crop in the field, most urgent first, turning on its own. */
 export function CropDeck() {
   const t = useTranslations("farmer");
-  const locale = useLocale();
-  const loader = useCallback(() => loadCropDeckAction(isoDay(new Date()), locale), [locale]);
+  const loader = useCallback(() => loadCropDeckAction(isoDay(new Date())), []);
   const { state, reload } = useSection<CropDeckItem[]>(loader);
 
   if (state.status === "loading") return <CropDeckSkeleton />;

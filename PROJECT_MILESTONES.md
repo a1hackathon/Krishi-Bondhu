@@ -502,3 +502,4 @@ Establish the server-side identity and authorization base before building role s
 - Crop deck, third pass: card back to the 3:2 picture shape with the picture filling it; the left shade is near-black (rgb 22 22 22) easing out as 1 - t³ until 60% of the width, so it stays dark over the text and then fades.
 - Crop deck, fourth pass: the shade starts at 90% (not 100%) at the left edge, lighter arrow strip tint, and the text block (comment, crop name, bar) sits at the bottom with the rank three small lines above it.
 - Crop deck: comment and crop name moved 16px up, nearer the rank; rank and bar unchanged.
+- Automatic crop stage tasks are always written in Bangla for now, whatever the app language; the deck and task loaders no longer send the locale. One English task already on production was retitled in Bangla.

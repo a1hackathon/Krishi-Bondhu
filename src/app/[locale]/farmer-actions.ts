@@ -60,7 +60,6 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
 }, "Invalid date");
 /** The client's calendar day, accepted only near the server's own (time zones differ by at most a day). */
 const clientToday = isoDate.refine((value) => Math.abs(Date.parse(`${value}T00:00:00.000Z`) - Date.now()) <= 2 * 86_400_000);
-const stageSyncInput = z.object({ today: clientToday, locale: z.enum(["en", "bn"]) });
 
 const optionalNote = z.string().trim().max(300).transform((value) => value || null);
 const amountTaka = z.number().int().min(1).max(100_000_000);
@@ -143,14 +142,14 @@ async function runUpdate(
 }
 
 /**
- * With the client's day and locale, crops that just reached a stage first get their one-day task,
+ * With the client's day, crops that just reached a stage first get their one-day task,
  * so it shows in the same list. A failed sync never blocks the tasks themselves.
  */
-export async function loadTasksAction(today?: unknown, locale?: unknown): Promise<SectionResult<FarmTaskItem[]>> {
+export async function loadTasksAction(today?: unknown): Promise<SectionResult<FarmTaskItem[]>> {
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return { ok: false };
-  const sync = stageSyncInput.safeParse({ today, locale });
-  if (sync.success) await syncStageTasks(farmer.id, sync.data.today, sync.data.locale);
+  const sync = clientToday.safeParse(today);
+  if (sync.success) await syncStageTasks(farmer.id, sync.data);
   try {
     return { ok: true, data: await listFarmTasks(farmer.id) };
   } catch {
@@ -266,9 +265,10 @@ export async function updatePlotAction(plotId: unknown, input: unknown, locale: 
   return runUpdate(locale, plotId, parsed.success, (userId, id) => updatePlot(userId, id, parsed.data!));
 }
 
-async function syncStageTasks(userId: string, today: string, locale: "en" | "bn") {
+/** Stage tasks are written in Bangla whatever the app language, for now. */
+async function syncStageTasks(userId: string, today: string) {
   try {
-    const t = await getTranslations({ locale, namespace: "farmer" });
+    const t = await getTranslations({ locale: "bn", namespace: "farmer" });
     await syncCropStageTasks(userId, today, (milestone, crop) => t(`stageTask_${milestone}`, { crop }));
   } catch (error) {
     logger.error("Crop stage task sync failed.", { error: error instanceof Error ? error.message : "unknown" });
@@ -278,14 +278,14 @@ async function syncStageTasks(userId: string, today: string, locale: "en" | "bn"
 export type CropDeckItem = { id: string; cropName: string; totalDays: number; status: CropStatus };
 
 /** Crops in the field for the Home deck, the one nearest a milestone first. */
-export async function loadCropDeckAction(today: unknown, locale: unknown): Promise<SectionResult<CropDeckItem[]>> {
-  const parsed = stageSyncInput.safeParse({ today, locale });
+export async function loadCropDeckAction(today: unknown): Promise<SectionResult<CropDeckItem[]>> {
+  const parsed = clientToday.safeParse(today);
   if (!parsed.success) return { ok: false };
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return { ok: false };
-  await syncStageTasks(farmer.id, parsed.data.today, parsed.data.locale);
+  await syncStageTasks(farmer.id, parsed.data);
   try {
-    const ranked = rankCrops(await listCropPlans(farmer.id), parsed.data.today);
+    const ranked = rankCrops(await listCropPlans(farmer.id), parsed.data);
     return { ok: true, data: ranked.map(({ id, cropName, totalDays, status }) => ({ id, cropName, totalDays, status })) };
   } catch {
     return { ok: false };
