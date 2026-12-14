@@ -12,8 +12,8 @@ export const taskOutline = "border-task bg-transparent text-task hover:bg-task/1
 export const taskSecondary = "bg-[oklch(0.86_0.1_275)] text-[oklch(0.33_0.15_270)] hover:bg-[oklch(0.82_0.12_275)] dark:bg-[oklch(0.33_0.09_274)] dark:text-task dark:hover:bg-[oklch(0.37_0.1_274)]";
 // The Tasks window uses the app brand green instead (same rules: outline = green border and text).
 export const brandOutline = "border-primary bg-transparent text-primary hover:bg-primary/10 hover:text-primary dark:border-primary dark:bg-transparent dark:hover:bg-primary/15";
-export const brandCard = "rounded-3xl bg-[oklch(0.935_0.06_150)] dark:bg-[oklch(0.215_0.035_150)] shadow-[0_10px_28px_-12px_oklch(0.4_0.12_150/0.45)] dark:shadow-[0_10px_28px_-12px_oklch(0_0_0/0.7)]";
-export const taskCard = "rounded-3xl bg-[oklch(0.935_0.06_275)] dark:bg-[oklch(0.215_0.03_275)] shadow-[0_10px_28px_-12px_oklch(0.4_0.14_270/0.45)] dark:shadow-[0_10px_28px_-12px_oklch(0_0_0/0.7)]";
+export const brandCard = "rounded-3xl bg-[oklch(0.94_0.04_150)] dark:bg-[oklch(0.25_0.04_150)] shadow-[0_10px_28px_-12px_oklch(0.4_0.12_150/0.45)] dark:shadow-[0_10px_28px_-12px_oklch(0_0_0/0.7)]";
+export const taskCard = "rounded-3xl bg-[oklch(0.935_0.06_275)] dark:bg-[oklch(0.25_0.035_275)] shadow-[0_10px_28px_-12px_oklch(0.4_0.14_270/0.45)] dark:shadow-[0_10px_28px_-12px_oklch(0_0_0/0.7)]";
 
 /** "3 days remaining" / "আর ৩ দিন বাকি"; a task due today counts hours, then minutes, to midnight. */
 export function useDueText() {

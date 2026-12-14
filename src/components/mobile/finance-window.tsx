@@ -151,7 +151,7 @@ const costText = "text-[oklch(0.52_0.2_27)] dark:text-[oklch(0.74_0.17_25)]";
 
 // The alert card's look in the app's brand green, with a regular 1px border.
 const insightStyle = {
-  card: "border-[oklch(0.62_0.15_150)] bg-[oklch(0.925_0.075_150)] dark:border-[oklch(0.62_0.16_150)] dark:bg-[oklch(0.26_0.065_150)]",
+  card: "border-[oklch(0.62_0.15_150)] bg-[oklch(0.925_0.075_150)] dark:border-[oklch(0.62_0.16_150)] dark:bg-[oklch(0.29_0.07_150)]",
   accent: "text-[oklch(0.4_0.12_150)] dark:text-[oklch(0.86_0.12_150)]",
   body: "text-[oklch(0.28_0.05_150)] dark:text-[oklch(0.96_0.01_80/0.88)]",
   button: "bg-[oklch(0.48_0.13_150)] text-white hover:bg-[oklch(0.43_0.12_150)] dark:bg-[oklch(0.76_0.15_150)] dark:text-[oklch(0.2_0.03_150)] dark:hover:bg-[oklch(0.8_0.14_150)]",

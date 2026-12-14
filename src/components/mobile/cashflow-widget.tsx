@@ -13,7 +13,7 @@ type Cashflow = { costs: CashRecord[]; incomes: CashRecord[]; totals: { cost: nu
 
 // Cyan card, shaded like the tasks card: a light tint by day, a barely-there dark shade at night.
 // The light tint leans blue so the green profit figure stands apart from it.
-const cashCard = "rounded-3xl bg-[oklch(0.935_0.05_226)] dark:bg-[oklch(0.215_0.03_215)] shadow-[0_10px_28px_-12px_oklch(0.42_0.1_220/0.45)] dark:shadow-[0_10px_28px_-12px_oklch(0_0_0/0.7)]";
+const cashCard = "rounded-3xl bg-[oklch(0.935_0.05_226)] dark:bg-[oklch(0.25_0.035_215)] shadow-[0_10px_28px_-12px_oklch(0.42_0.1_220/0.45)] dark:shadow-[0_10px_28px_-12px_oklch(0_0_0/0.7)]";
 const profitText = "text-[oklch(0.5_0.15_150)] dark:text-[oklch(0.8_0.22_148)]";
 const lossText = "text-[oklch(0.52_0.2_27)] dark:text-[oklch(0.74_0.17_25)]";
 // Secondary button in the widget's cyan: a slightly more saturated tint of the card.
