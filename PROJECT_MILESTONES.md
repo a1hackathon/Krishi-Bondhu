@@ -501,3 +501,4 @@ Establish the server-side identity and authorization base before building role s
 - Crop deck, second layout pass: card is 90% of a 3:2 picture tall (aspect 5:3), picture at 3:2 against the right edge with the black fading to clear about 55% into it, full-height rectangular previous/next strips at both ends, a more saturated green knob, and the crossed part of the bar in that green.
 - Crop deck, third pass: card back to the 3:2 picture shape with the picture filling it; the left shade is near-black (rgb 22 22 22) easing out as 1 - t³ until 60% of the width, so it stays dark over the text and then fades.
 - Crop deck, fourth pass: the shade starts at 90% (not 100%) at the left edge, lighter arrow strip tint, and the text block (comment, crop name, bar) sits at the bottom with the rank three small lines above it.
+- Crop deck: comment and crop name moved 16px up, nearer the rank; rank and bar unchanged.

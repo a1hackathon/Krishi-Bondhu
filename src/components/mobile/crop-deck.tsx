@@ -146,16 +146,16 @@ function Slide({ crop, rank, shown, position, priority }: { crop: CropDeckItem; 
         <div className="absolute inset-0" style={{ backgroundImage: shadeFade }} />
       </div>
 
-      {/* Everything sits at the bottom; the rank stays three small lines above the comment. */}
+      {/* Everything sits at the bottom; the comment and crop name sit nearer the rank than the bar. */}
       <div className="absolute inset-0 flex flex-col justify-end px-12 pb-4">
         <p className="text-xl font-extrabold leading-none tabular-nums drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">#{formatNumber(rank, locale)}</p>
 
-        <div className="mt-12 max-w-[80%] drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
+        <div className="mt-8 max-w-[80%] drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
           <p className="text-xs font-medium text-white/65">{comment}</p>
           <h3 className="mt-0.5 truncate text-3xl font-bold leading-tight text-white">{crop.cropName}</h3>
         </div>
 
-        <div className="mt-3 flex items-start gap-3 drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
+        <div className="mt-7 flex items-start gap-3 drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
           <StretchBar
             fraction={segment.fraction}
             before={segment.stagesBefore}
