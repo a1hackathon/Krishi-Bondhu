@@ -9,6 +9,7 @@ import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
 import { AllAlerts } from "./all-alerts";
 import { CashflowWidget } from "./cashflow-widget";
+import { CropDeck } from "./crop-deck";
 import { FinanceWindow } from "./finance-window";
 import { TaskWidget } from "./task-widget";
 import { TasksWindow } from "./tasks-window";
@@ -62,6 +63,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {active === "home" && (
           <div className="space-y-4">
             <AlertList onAiHelp={() => setActive("assistant")} />
+            {isFarmer && <CropDeck />}
             {isFarmer && <TaskWidget onSeeAll={() => setActive("tasks")} />}
             {isFarmer && <CashflowWidget onSeeMore={() => setActive("finance")} />}
           </div>

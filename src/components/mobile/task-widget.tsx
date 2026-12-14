@@ -9,7 +9,7 @@ import { Feedback, SectionError, formatNumber, idle, useSection } from "@/compon
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmTaskItem } from "@/server/farmer/records";
-import { remainingTasks, thisWeek } from "./task-order";
+import { isoDay, remainingTasks, thisWeek } from "./task-order";
 import { TaskRow, taskCard, taskSecondary } from "./task-row";
 
 const HOME_LIMIT = 3;
@@ -18,7 +18,7 @@ const HOME_LIMIT = 3;
 export function TaskWidget({ onSeeAll }: { onSeeAll: () => void }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
-  const loader = useCallback(() => loadTasksAction(), []);
+  const loader = useCallback(() => loadTasksAction(isoDay(new Date()), locale), [locale]);
   const { state, reload } = useSection<FarmTaskItem[]>(loader);
   const [doneIds, setDoneIds] = useState<ReadonlySet<string>>(new Set());
   const [markingId, setMarkingId] = useState<string | null>(null);

@@ -154,7 +154,8 @@ export async function updateCropPlan(userId: string, planId: string, input: Crop
   return withAuthRlsContext({ userId }, async (tx) => {
     const result = await tx.cropPlan.updateMany({
       where: { id: planId, userId },
-      data: { cropName: input.cropName, startDate: toDate(input.startDate), totalDays: input.totalDays },
+      // New dates mean new milestones: let the automatic stage tasks start over.
+      data: { cropName: input.cropName, startDate: toDate(input.startDate), totalDays: input.totalDays, notifiedMilestone: null },
     });
     return result.count === 1;
   });

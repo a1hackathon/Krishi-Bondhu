@@ -9,7 +9,7 @@ import { Feedback, FormDialog, SectionError, idle, useSection } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmTaskItem } from "@/server/farmer/records";
-import { groupTasks } from "./task-order";
+import { groupTasks, isoDay } from "./task-order";
 import { TaskRow, brandCard } from "./task-row";
 import { SearchField, WindowToolbar, fabClass, matchesQuery } from "./window-toolbar";
 
@@ -21,7 +21,7 @@ import { SearchField, WindowToolbar, fabClass, matchesQuery } from "./window-too
 export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
-  const loader = useCallback(() => loadTasksAction(), []);
+  const loader = useCallback(() => loadTasksAction(isoDay(new Date()), locale), [locale]);
   const { state, reload } = useSection<FarmTaskItem[]>(loader);
   const [done, setDone] = useState<ReadonlyMap<string, string>>(new Map());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

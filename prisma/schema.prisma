@@ -171,6 +171,8 @@ model CropPlan {
   cropName  String   @db.VarChar(80)
   startDate DateTime @db.Date
   totalDays Int
+  /// Index of the last crop milestone that already got its automatic task (0 sowing .. 4 harvested).
+  notifiedMilestone Int?
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([userId, startDate])
