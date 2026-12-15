@@ -34,7 +34,7 @@ ON CONFLICT ("id") DO UPDATE SET "label" = EXCLUDED."label", "amount" = EXCLUDED
 -- The two plans from demo-accounts.sql, in Bangla like the rest of the demo, with kind and place.
 UPDATE "crop_plans" SET "cropName" = 'বোরো ধান', "variety" = 'ব্রি ধান২৮', "plotId" = '00000000-0000-4000-8000-0000000f0101', "notifiedMilestone" = NULL
 WHERE id = '00000000-0000-4000-8000-00000000d010';
-UPDATE "crop_plans" SET "cropName" = 'আলু (দক্ষিণের জমি)', "variety" = 'কার্ডিনাল', "plotId" = '00000000-0000-4000-8000-0000000f0103', "notifiedMilestone" = NULL
+UPDATE "crop_plans" SET "cropName" = 'আলু', "variety" = 'কার্ডিনাল', "plotId" = '00000000-0000-4000-8000-0000000f0103', "notifiedMilestone" = NULL
 WHERE id = '00000000-0000-4000-8000-00000000d011';
 
 -- p: plot id suffix (d001, d002 from demo-accounts.sql; f0101..f0103 above).

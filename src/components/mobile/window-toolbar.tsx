@@ -72,7 +72,18 @@ export function useListSelection() {
     setKeep(all);
   };
   const clear = () => { setSelected(new Set()); setKeep(false); };
-  return { selected, selecting: selected.size > 0 || keep, toggle, toggleAll, clear };
+  const selecting = selected.size > 0 || keep;
+  // A touch in the window's content outside every row ends selecting; the app bars and dialogs sit outside <main>.
+  useEffect(() => {
+    if (!selecting) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (target.closest("main") && !target.closest("[data-selectable-row]")) { setSelected(new Set()); setKeep(false); }
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [selecting]);
+  return { selected, selecting, toggle, toggleAll, clear };
 }
 
 /** Search box at the top of a list window; closing it clears the query. */

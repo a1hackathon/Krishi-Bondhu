@@ -510,3 +510,4 @@ Establish the server-side identity and authorization base before building role s
 - Select all in list windows toggles: all, then none (still selecting), then all again.
 - Finance AI card title: "Krishi AI's view" / "কৃষি এআই এর মতামত".
 - `demo-crops.sql` now also renames the demo plots in Bangla, adds three plots, gives every demo crop a kind and place, and adds two past Aman seasons on the same plot.
+- List windows: a tap in the window content outside every row ends selecting (app bars and dialogs do not). Demo potato crop renamed "আলু" (the plot name was in its crop name), in the seed and on production.

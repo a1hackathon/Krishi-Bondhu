@@ -48,7 +48,7 @@ export function SelectableRow({ selection, tone = "brand", trailing, children }:
   };
 
   return (
-    <li className={`-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors ${selection?.selected ? colors.selected : ""}`}>
+    <li data-selectable-row className={`-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors ${selection?.selected ? colors.selected : ""}`}>
       {selection?.selecting && (
         <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border-2 ${selection.selected ? colors.check : colors.unchecked}`}>
           {selection.selected && <Check className="size-4" strokeWidth={3} />}
