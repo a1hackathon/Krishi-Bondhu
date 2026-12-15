@@ -503,3 +503,10 @@ Establish the server-side identity and authorization base before building role s
 - Crop deck, fourth pass: the shade starts at 90% (not 100%) at the left edge, lighter arrow strip tint, and the text block (comment, crop name, bar) sits at the bottom with the rank three small lines above it.
 - Crop deck: comment and crop name moved 16px up, nearer the rank; rank and bar unchanged.
 - Automatic crop stage tasks are always written in Bangla for now, whatever the app language; the deck and task loaders no longer send the locale. One English task already on production was retitled in Bangla.
+- Crop tracker (2026-12-15): crop plans get a kind (`variety`) and a planting place (`plotId` → cultivated plot, checked to be the farmer's own); migration `20261215090000_crop_variety_plot` also lets farmers delete their own crop plans. The crop plan form has Kind and Planting place fields.
+- Home crop deck: the kind sits where the comment was, the comment moves under the crop name, and the whole card opens the crop in the new window.
+- New mobile window Crop tracker / চাষকৃত ফসলের অবস্থা (drawer, farmers): search, hold-to-select with delete and edit, add FAB; an AI-card-styled question "জমি ও ফসলের স্বাস্থ্য কিভাবে ভালো রাখা যায়" whose arrow opens Krishi AI and asks it with the farm data; lists Currently ongoing / এখনো চলছে and Already harvested / ফলন হয়ে গিয়েছে with name (kind) and passed/total days (capped), and a chevron that unfolds planting date, planting place and the estimated milestone dates on a progress bar.
+- Krishi AI context now lists every crop plan with kind, plot, start date and status (past seasons too), so it can judge crop rotation per plot. Krishi AI opens inside the mobile shell (no FAB there).
+- Select all in list windows toggles: all, then none (still selecting), then all again.
+- Finance AI card title: "Krishi AI's view" / "কৃষি এআই এর মতামত".
+- `demo-crops.sql` now also renames the demo plots in Bangla, adds three plots, gives every demo crop a kind and place, and adds two past Aman seasons on the same plot.

@@ -13,7 +13,7 @@ const mockShadow: FarmerShadowCopy = {
   totalLandDecimals: 150,
   plots: [{ label: "North plot", amount: 150, unit: "decimal" }],
   activeCrops: [
-    { cropName: "Boro Rice", daysPassed: 20, totalDays: 120, stage: "sowing" },
+    { cropName: "Boro Rice", variety: "BRRI dhan28", plot: "North plot", startDate: "2026-01-01", daysPassed: 20, totalDays: 120, stage: "sowing" },
   ],
   tasksSummary: { pending: 2, completed: 1, upcomingTitles: ["Check nursery seedbed"] },
   cashflowSummary: { totalCost: 5000, totalIncome: 12000, netProfit: 7000 },

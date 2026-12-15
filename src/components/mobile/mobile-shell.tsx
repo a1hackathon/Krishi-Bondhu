@@ -3,7 +3,7 @@
 import { createElement, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { BellRing, ChevronLeft, House, ListChecks, Menu, Wallet, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { BellRing, ChevronLeft, House, ListChecks, Menu, Wallet, Wheat, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
@@ -11,6 +11,8 @@ import { AllAlerts } from "./all-alerts";
 import { CashflowWidget } from "./cashflow-widget";
 import { CropDeck } from "./crop-deck";
 import { FinanceWindow } from "./finance-window";
+import { CropTrackerWindow } from "./crop-tracker-window";
+import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
 import { TaskWidget } from "./task-widget";
 import { TasksWindow } from "./tasks-window";
 import { fabClass } from "./window-toolbar";
@@ -28,10 +30,10 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance";
+type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cropTracker";
 
 // List windows put their own actions (search, selection) in the top bar and their own add FAB.
-const listWindows: Window[] = ["tasks", "finance"];
+const listWindows: Window[] = ["tasks", "finance", "cropTracker"];
 
 /** Mobile-first shell under redesign: app bars, navigation drawer and the Krishi AI FAB. */
 export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPlace: string | null; appVersion: string; isFarmer: boolean }) {
@@ -42,6 +44,10 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
   const [drawerOpen, setDrawerOpen] = useState(false);
   // The Tasks and Finance windows put their search and selection actions here, in place of the weather.
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  // A crop tapped on the Home deck, opened in the Crop tracker; a question sent once to Krishi AI.
+  const [focusCrop, setFocusCrop] = useState<string | null>(null);
+  const [aiPrompt, setAiPrompt] = useState<string | null>(null);
+  const open = (window: Window) => { setFocusCrop(null); setActive(window); };
 
   return (
     <div className="min-h-dvh bg-background">
@@ -59,11 +65,11 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
       </header>
 
       <main aria-label={nav(active)} className="mx-auto min-h-dvh max-w-lg px-4 pb-40 pt-[calc(5rem+env(safe-area-inset-top))]">
-        {/* AI Help on an alert opens the Krishi AI window (the assistant itself is not built here yet). */}
+        {/* AI Help on an alert opens the Krishi AI window. */}
         {active === "home" && (
           <div className="space-y-4">
             <AlertList onAiHelp={() => setActive("assistant")} />
-            {isFarmer && <CropDeck />}
+            {isFarmer && <CropDeck onOpen={(id) => { setFocusCrop(id); setActive("cropTracker"); }} />}
             {isFarmer && <TaskWidget onSeeAll={() => setActive("tasks")} />}
             {isFarmer && <CashflowWidget onSeeMore={() => setActive("finance")} />}
           </div>
@@ -71,6 +77,10 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {active === "allAlerts" && <AllAlerts onAiHelp={() => setActive("assistant")} />}
         {active === "tasks" && <TasksWindow toolbar={toolbar} />}
         {active === "finance" && <FinanceWindow toolbar={toolbar} />}
+        {active === "cropTracker" && (
+          <CropTrackerWindow toolbar={toolbar} focusId={focusCrop} onAsk={(prompt) => { setAiPrompt(prompt); setActive("assistant"); }} />
+        )}
+        {active === "assistant" && isFarmer && <KrishiAiAssistant autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} />}
       </main>
 
       <NavigationDrawer
@@ -79,7 +89,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         appVersion={appVersion}
         isFarmer={isFarmer}
         active={active}
-        onSelect={(window) => { setActive(window); setDrawerOpen(false); }}
+        onSelect={(window) => { open(window); setDrawerOpen(false); }}
       />
 
       {/* Temporary way back to the current Home while the redesign is in progress. */}
@@ -88,12 +98,11 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {t("back")}
       </Link>
 
-      {/* Primary action of the screen: open Krishi AI. List windows show their own add FAB instead. */}
-      {!listWindows.includes(active) && (
+      {/* Primary action of the screen: open Krishi AI. List windows show their own add FAB; Krishi AI itself needs none. */}
+      {!listWindows.includes(active) && active !== "assistant" && (
         <button
           type="button"
           aria-label={nav("assistant")}
-          aria-current={active === "assistant" ? "page" : undefined}
           onClick={() => setActive("assistant")}
           className={fabClass}
         >
@@ -159,7 +168,7 @@ function NavigationDrawer({ open, onOpenChange, appVersion, active, isFarmer, on
   // Tasks and Finance belong to farmers; officers and admins have neither.
   const items: { id: Window; icon: LucideIcon }[] = [
     { id: "allAlerts", icon: Siren },
-    ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }, { id: "finance" as const, icon: Wallet }] : []),
+    ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }, { id: "finance" as const, icon: Wallet }, { id: "cropTracker" as const, icon: Wheat }] : []),
   ];
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

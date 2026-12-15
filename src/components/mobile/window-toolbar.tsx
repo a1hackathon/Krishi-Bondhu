@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { CheckCheck, Pencil, Search, Trash2, X } from "lucide-react";
@@ -12,10 +12,11 @@ export const fabClass = "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] r
 
 /**
  * Top-bar actions of a list window, portaled into the shell's `toolbar` slot beside notifications:
- * Search while nothing is selected; Select all, Edit (exactly one selected) and Delete while selecting.
+ * Search unless selecting; Select all, Edit (exactly one selected) and Delete while selecting.
  */
-export function WindowToolbar({ toolbar, selectedCount, selectedLabel, editLabel, canEdit, onSearch, onSelectAll, onEdit, onDelete }: {
+export function WindowToolbar({ toolbar, selecting, selectedCount, selectedLabel, editLabel, canEdit, onSearch, onSelectAll, onEdit, onDelete }: {
   toolbar: HTMLElement | null;
+  selecting: boolean;
   selectedCount: number;
   selectedLabel: string;
   editLabel: string;
@@ -28,7 +29,7 @@ export function WindowToolbar({ toolbar, selectedCount, selectedLabel, editLabel
   const t = useTranslations("farmer");
   if (!toolbar) return null;
   return createPortal(
-    selectedCount > 0 ? (
+    selecting ? (
       <>
         <span role="status" className="sr-only">{selectedLabel}</span>
         <button type="button" aria-label={t("selectAll")} className={toolbarButton} onClick={onSelectAll}>
@@ -37,7 +38,7 @@ export function WindowToolbar({ toolbar, selectedCount, selectedLabel, editLabel
         <button type="button" aria-label={editLabel} disabled={!canEdit} className={toolbarButton} onClick={onEdit}>
           <Pencil aria-hidden="true" className="size-[1.2rem]" />
         </button>
-        <button type="button" aria-label={t("deleteSelected")} className={`${toolbarButton} text-destructive`} onClick={onDelete}>
+        <button type="button" aria-label={t("deleteSelected")} disabled={selectedCount === 0} className={`${toolbarButton} text-destructive`} onClick={onDelete}>
           <Trash2 aria-hidden="true" className="size-[1.3rem]" />
         </button>
       </>
@@ -48,6 +49,30 @@ export function WindowToolbar({ toolbar, selectedCount, selectedLabel, editLabel
     ),
     toolbar,
   );
+}
+
+/**
+ * Hold-to-select state of a list window. Select all toggles: everything, then nothing (still selecting, so
+ * the next press selects everything again). Deselecting the last row by tapping it ends selecting.
+ */
+export function useListSelection() {
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [keep, setKeep] = useState(false);
+  const toggle = (id: string) => {
+    setKeep(false);
+    setSelected((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  };
+  const toggleAll = (ids: readonly string[]) => {
+    const all = ids.length > 0 && ids.every((id) => selected.has(id));
+    setSelected(new Set(all ? [] : ids));
+    setKeep(all);
+  };
+  const clear = () => { setSelected(new Set()); setKeep(false); };
+  return { selected, selecting: selected.size > 0 || keep, toggle, toggleAll, clear };
 }
 
 /** Search box at the top of a list window; closing it clears the query. */

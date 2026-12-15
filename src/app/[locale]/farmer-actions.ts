@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
 import { currentCropStage, daysPassed, netProfit, sumAmounts, totalLandDecimals, type CropStage } from "@/server/farmer/calculations";
 import {
-  createCostRecord, createCropPlan, createFarmTask, deleteCashRecords, deleteFarmTasks, createIncomeRecord, createPlot, listCashflow, listCropPlans,
+  createCostRecord, createCropPlan, createFarmTask, deleteCashRecords, deleteCropPlans, deleteFarmTasks, createIncomeRecord, createPlot, listCashflow, listCropPlans,
   listFarmerActiveAlerts, listFarmerAlertHistory, listFarmTasks, listPlots, setFarmTaskCompleted, updateFarmTask, updateCostRecord, updateCropPlan,
   updateIncomeRecord, updatePlot, type CashRecord, type CropPlanItem, type FarmerAlertHistoryItem, type FarmerAlertItem, type FarmTaskItem,
   type PlotItem,
@@ -88,8 +88,10 @@ const plotSchema = z.object({
 });
 const cropSchema = z.object({
   cropName: z.string().trim().min(1).max(80),
+  variety: z.string().trim().max(60).default("").transform((value) => value || null),
   startDate: isoDate,
   totalDays: z.number().int().min(1).max(365),
+  plotId: z.union([z.string().uuid(), z.literal("")]).default("").transform((value) => value || null),
 });
 const taskIdSchema = z.string().uuid();
 
@@ -275,7 +277,7 @@ async function syncStageTasks(userId: string, today: string) {
   }
 }
 
-export type CropDeckItem = { id: string; cropName: string; totalDays: number; status: CropStatus };
+export type CropDeckItem = { id: string; cropName: string; variety: string | null; totalDays: number; status: CropStatus };
 
 /** Crops in the field for the Home deck, the one nearest a milestone first. */
 export async function loadCropDeckAction(today: unknown): Promise<SectionResult<CropDeckItem[]>> {
@@ -286,7 +288,7 @@ export async function loadCropDeckAction(today: unknown): Promise<SectionResult<
   await syncStageTasks(farmer.id, parsed.data);
   try {
     const ranked = rankCrops(await listCropPlans(farmer.id), parsed.data);
-    return { ok: true, data: ranked.map(({ id, cropName, totalDays, status }) => ({ id, cropName, totalDays, status })) };
+    return { ok: true, data: ranked.map(({ id, cropName, variety, totalDays, status }) => ({ id, cropName, variety, totalDays, status })) };
   } catch {
     return { ok: false };
   }
@@ -337,7 +339,17 @@ export async function loadFarmerAlertHistoryAction(): Promise<SectionResult<Farm
 
 export async function createCropPlanAction(input: unknown, locale: string): Promise<FarmActionState> {
   const parsed = cropSchema.safeParse(input);
-  return runMutation(locale, (userId) => createCropPlan(userId, parsed.data!), parsed.success);
+  return runMutation(locale, async (userId) => {
+    if (!(await createCropPlan(userId, parsed.data!))) throw new RecordNotFoundError();
+  }, parsed.success);
+}
+
+export async function deleteCropPlansAction(planIds: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = z.array(z.string().uuid()).min(1).max(200).safeParse(planIds);
+  if (!parsed.success) return { ok: false, message: copyFor(locale).recordNotFound };
+  return runMutation(locale, async (userId) => {
+    await deleteCropPlans(userId, parsed.data);
+  }, true);
 }
 
 export async function updateCropPlanAction(planId: unknown, input: unknown, locale: string): Promise<FarmActionState> {

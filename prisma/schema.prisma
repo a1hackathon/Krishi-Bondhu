@@ -160,6 +160,7 @@ model CultivatedPlot {
   amount    Decimal  @db.Decimal(10, 2)
   unit      String   @db.VarChar(8)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
+  cropPlans CropPlan[]
 
   @@index([userId])
   @@map("cultivated_plots")
@@ -171,11 +172,17 @@ model CropPlan {
   cropName  String   @db.VarChar(80)
   startDate DateTime @db.Date
   totalDays Int
+  /// Kind of the crop, e.g. a rice variety such as BRRI dhan28.
+  variety   String?  @db.VarChar(60)
+  /// Where it is planted; cleared if the plot goes away.
+  plotId    String?  @db.Uuid
+  plot      CultivatedPlot? @relation(fields: [plotId], references: [id], onDelete: SetNull)
   /// Index of the last crop milestone that already got its automatic task (0 sowing .. 4 harvested).
   notifiedMilestone Int?
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([userId, startDate])
+  @@index([plotId])
   @@map("crop_plans")
 }
 

@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmTaskItem } from "@/server/farmer/records";
 import { groupTasks, isoDay } from "./task-order";
 import { TaskRow, brandCard } from "./task-row";
-import { SearchField, WindowToolbar, fabClass, matchesQuery } from "./window-toolbar";
+import { SearchField, WindowToolbar, fabClass, matchesQuery, useListSelection } from "./window-toolbar";
 
 /**
  * The Tasks window: Time remaining, Timed out but unfinished, Others, Completed.
@@ -24,7 +24,7 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const loader = useCallback(() => loadTasksAction(isoDay(new Date())), []);
   const { state, reload } = useSection<FarmTaskItem[]>(loader);
   const [done, setDone] = useState<ReadonlyMap<string, string>>(new Map());
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const { selected, selecting, toggle, toggleAll, clear } = useListSelection();
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [result, setResult] = useState<FarmActionState>(idle);
   const [dialog, setDialog] = useState<"add" | "edit" | "delete" | null>(null);
@@ -39,15 +39,9 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const tasks = state.data.map((task) => (done.has(task.id) ? { ...task, isCompleted: true, completedAt: done.get(task.id)! } : task));
   const searching = query !== null && query.trim() !== "";
   const groups = groupTasks(tasks.filter((task) => matchesQuery(query ?? "", task.title)), now);
-  const selecting = selected.size > 0;
   const editing = selected.size === 1 ? tasks.find((task) => selected.has(task.id)) : undefined;
 
-  const refresh = () => { setSelected(new Set()); setDone(new Map()); setDialog(null); reload(); };
-  const toggle = (id: string) => setSelected((ids) => {
-    const next = new Set(ids);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  });
+  const refresh = () => { clear(); setDone(new Map()); setDialog(null); reload(); };
 
   function markDone(task: FarmTaskItem) {
     setMarkingId(task.id);
@@ -79,12 +73,13 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
     <div className="space-y-7">
       <WindowToolbar
         toolbar={toolbar}
+        selecting={selecting}
         selectedCount={selected.size}
         selectedLabel={t("selectedCount", { count: selected.size })}
         editLabel={t("editTask")}
         canEdit={Boolean(editing)}
         onSearch={() => setQuery("")}
-        onSelectAll={() => setSelected(new Set(tasks.map((task) => task.id)))}
+        onSelectAll={() => toggleAll(tasks.map((task) => task.id))}
         onEdit={() => setDialog("edit")}
         onDelete={() => setDialog("delete")}
       />

@@ -42,7 +42,7 @@ function imageFor(crop: CropDeckItem) {
 }
 
 /** Mobile Home crop tracker: one slide per crop in the field, most urgent first, turning on its own. */
-export function CropDeck() {
+export function CropDeck({ onOpen }: { onOpen: (cropId: string) => void }) {
   const t = useTranslations("farmer");
   const loader = useCallback(() => loadCropDeckAction(isoDay(new Date())), []);
   const { state, reload } = useSection<CropDeckItem[]>(loader);
@@ -50,10 +50,10 @@ export function CropDeck() {
   if (state.status === "loading") return <CropDeckSkeleton />;
   if (state.status === "error") return <SectionError onRetry={reload} />;
   if (state.data.length === 0) return null;
-  return <Deck crops={state.data} label={t("cropDeck")} />;
+  return <Deck crops={state.data} label={t("cropDeck")} onOpen={onOpen} />;
 }
 
-function Deck({ crops, label }: { crops: CropDeckItem[]; label: string }) {
+function Deck({ crops, label, onOpen }: { crops: CropDeckItem[]; label: string; onOpen: (cropId: string) => void }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
   const [active, setActive] = useState(0);
@@ -109,6 +109,7 @@ function Deck({ crops, label }: { crops: CropDeckItem[]; label: string }) {
           shown={index === current}
           position={t("cropDeckSlide", { index: formatNumber(index + 1, locale), count: formatNumber(count, locale) })}
           priority={index === 0}
+          onOpen={() => onOpen(crop.id)}
         />
       ))}
       {count > 1 && (
@@ -121,7 +122,9 @@ function Deck({ crops, label }: { crops: CropDeckItem[]; label: string }) {
   );
 }
 
-function Slide({ crop, rank, shown, position, priority }: { crop: CropDeckItem; rank: number; shown: boolean; position: string; priority: boolean }) {
+function Slide({ crop, rank, shown, position, priority, onOpen }: {
+  crop: CropDeckItem; rank: number; shown: boolean; position: string; priority: boolean; onOpen: () => void;
+}) {
   const t = useTranslations("farmer");
   const locale = useLocale();
   const { status } = crop;
@@ -145,13 +148,23 @@ function Slide({ crop, rank, shown, position, priority }: { crop: CropDeckItem; 
         <div className="absolute inset-0" style={{ backgroundImage: shadeFade }} />
       </div>
 
+      {/* The whole card opens the crop in the Crop tracker; the arrow strips sit above it. */}
+      <button
+        type="button"
+        tabIndex={shown ? 0 : -1}
+        aria-label={t("openCropTracker", { crop: crop.cropName })}
+        onClick={onOpen}
+        className="absolute inset-0 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+      />
+
       {/* Everything sits at the bottom; the comment and crop name sit nearer the rank than the bar. */}
-      <div className="absolute inset-0 flex flex-col justify-end px-12 pb-4">
+      <div className="pointer-events-none absolute inset-0 flex flex-col justify-end px-12 pb-4">
         <p className="text-xl font-extrabold leading-none tabular-nums drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">#{formatNumber(rank, locale)}</p>
 
         <div className="mt-8 max-w-[80%] drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
-          <p className="text-xs font-medium text-white/65">{comment}</p>
+          {crop.variety && <p className="truncate text-xs font-medium text-white/65">{crop.variety}</p>}
           <h3 className="mt-0.5 truncate text-3xl font-bold leading-tight text-white">{crop.cropName}</h3>
+          <p className="mt-0.5 text-xs font-medium text-white/65">{comment}</p>
         </div>
 
         <div className="mt-7 flex items-start gap-3 drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">

@@ -28,7 +28,10 @@ function buildShadowCopyContext(shadow: FarmerShadowCopy): string {
     ? `${shadow.location.upazila ?? ""}, ${shadow.location.district ?? ""}, ${shadow.location.division ?? ""}`
     : "Not specified";
   const cropsStr = shadow.activeCrops.length > 0
-    ? shadow.activeCrops.map((c) => `${c.cropName} (Day ${c.daysPassed}/${c.totalDays}, Stage: ${c.stage})`).join("; ")
+    ? shadow.activeCrops.map((c) => {
+        const status = c.daysPassed >= c.totalDays ? "harvested" : `Day ${c.daysPassed}/${c.totalDays}, Stage: ${c.stage}`;
+        return `${c.cropName}${c.variety ? ` [${c.variety}]` : ""} on ${c.plot ?? "unspecified plot"}, started ${c.startDate} (${status})`;
+      }).join("; ")
     : "None registered";
   const plotsStr = shadow.plots.length > 0
     ? shadow.plots.map((p) => `${p.label}: ${p.amount} ${p.unit}`).join("; ")
@@ -40,7 +43,7 @@ Location: ${locStr}
 Season: ${shadow.currentSeason}
 Total Cultivated Land: ${shadow.totalLandDecimals} decimals
 Plots: ${plotsStr}
-Active Crops: ${cropsStr}
+Crop plans (newest first, past seasons included): ${cropsStr}
 Pending Tasks: ${shadow.tasksSummary.pending}
 Cashflow: Total Cost ৳${shadow.cashflowSummary.totalCost}, Total Income ৳${shadow.cashflowSummary.totalIncome}, Net Profit ৳${shadow.cashflowSummary.netProfit}`;
 }

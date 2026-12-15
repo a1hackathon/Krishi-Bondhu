@@ -8,7 +8,7 @@ import {
   createCropPlanAction, createPlotAction, loadCropPlansAction, loadLandAction, updateCropPlanAction, updatePlotAction, type CropPlanView,
 } from "@/app/[locale]/farmer-actions";
 import { CROP_STAGES, DECIMALS_PER_ACRE, type CropStage } from "@/server/farmer/calculations";
-import type { PlotItem } from "@/server/farmer/records";
+import type { CropPlanItem, PlotItem } from "@/server/farmer/records";
 import { Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, inputClass, todayIso, useSave, useSection } from "./farmer-shared";
 import { FeatureCard } from "@/components/feature-card";
 
@@ -174,12 +174,18 @@ function CropPlanList({ plans, onEdit, onClose }: { plans: CropPlanView[]; onEdi
   );
 }
 
-function AddCropDialog({ plan, onClose, onSaved }: { plan?: CropPlanView; onClose: () => void; onSaved: () => void }) {
+/** Add or edit a crop plan; the plot list comes from the farmer's land. */
+export function AddCropDialog({ plan, onClose, onSaved }: { plan?: CropPlanItem; onClose: () => void; onSaved: () => void }) {
   const t = useTranslations("farmer");
   const locale = useLocale();
+  const plotsLoader = useCallback(() => loadLandAction(), []);
+  const { state: land } = useSection<Land>(plotsLoader);
+  const plots = land.status === "ready" ? land.data.plots : [];
   const { result, pending, submit } = useSave((data) => {
     const input = {
       cropName: String(data.get("cropName") ?? ""),
+      variety: String(data.get("variety") ?? ""),
+      plotId: String(data.get("plotId") ?? ""),
       startDate: String(data.get("startDate") ?? ""),
       totalDays: Number(data.get("totalDays")),
     };
@@ -189,6 +195,15 @@ function AddCropDialog({ plan, onClose, onSaved }: { plan?: CropPlanView; onClos
     <FormDialog title={plan ? t("editCropPlan") : t("addCropPlan")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block space-y-1.5 text-sm font-medium"><span>{t("cropName")}</span><input name="cropName" required maxLength={80} defaultValue={plan?.cropName ?? ""} className={inputClass} /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("cropVariety")}</span><input name="variety" maxLength={60} placeholder={t("cropVarietyHint")} defaultValue={plan?.variety ?? ""} className={inputClass} /></label>
+        <label className="block space-y-1.5 text-sm font-medium">
+          <span>{t("cropPlace")}</span>
+          {/* Keyed so the saved plot shows once the plots have loaded. */}
+          <select key={plots.length} name="plotId" defaultValue={plan?.plotId ?? ""} className={inputClass}>
+            <option value="">{t("cropPlaceNone")}</option>
+            {plots.map((plot) => <option key={plot.id} value={plot.id}>{plot.label}</option>)}
+          </select>
+        </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("startDate")}</span><input name="startDate" type="date" required defaultValue={plan?.startDate ?? todayIso()} className={inputClass} /></label>
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("totalDays")}</span><input name="totalDays" type="number" min={1} max={365} step={1} required defaultValue={plan?.totalDays} className={inputClass} /></label>

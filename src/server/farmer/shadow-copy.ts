@@ -15,7 +15,11 @@ export type FarmerShadowCopy = {
   } | null;
   readonly totalLandDecimals: number;
   readonly plots: ReadonlyArray<{ readonly label: string; readonly amount: number; readonly unit: string }>;
-  readonly activeCrops: ReadonlyArray<{ readonly cropName: string; readonly daysPassed: number; readonly totalDays: number; readonly stage: string }>;
+  /** Every crop plan, past ones too, so crop rotation on each plot can be judged. */
+  readonly activeCrops: ReadonlyArray<{
+    readonly cropName: string; readonly variety: string | null; readonly plot: string | null; readonly startDate: string;
+    readonly daysPassed: number; readonly totalDays: number; readonly stage: string;
+  }>;
   readonly tasksSummary: { readonly pending: number; readonly completed: number; readonly upcomingTitles: ReadonlyArray<string> };
   readonly cashflowSummary: { readonly totalCost: number; readonly totalIncome: number; readonly netProfit: number };
   readonly currentSeason: string;
@@ -39,14 +43,14 @@ export async function getFarmerShadowCopy(userId: string): Promise<FarmerShadowC
       { userId },
       async (tx): Promise<{
         plots: CultivatedPlot[];
-        crops: CropPlan[];
+        crops: (CropPlan & { plot: { label: string } | null })[];
         tasks: FarmTask[];
         costs: CostRecord[];
         incomes: IncomeRecord[];
       }> => {
         const [plots, crops, tasks, costs, incomes] = await Promise.all([
           tx.cultivatedPlot.findMany({ where: { userId }, take: 50 }),
-          tx.cropPlan.findMany({ where: { userId }, take: 50 }),
+          tx.cropPlan.findMany({ where: { userId }, take: 50, orderBy: { startDate: "desc" }, include: { plot: { select: { label: true } } } }),
           tx.farmTask.findMany({ where: { userId }, take: 50 }),
           tx.costRecord.findMany({ where: { userId }, take: 100 }),
           tx.incomeRecord.findMany({ where: { userId }, take: 100 }),
@@ -69,6 +73,9 @@ export async function getFarmerShadowCopy(userId: string): Promise<FarmerShadowC
     const stage = currentCropStage(passed, crop.totalDays);
     return {
       cropName: crop.cropName,
+      variety: crop.variety,
+      plot: crop.plot?.label ?? null,
+      startDate: crop.startDate.toISOString().slice(0, 10),
       daysPassed: passed,
       totalDays: crop.totalDays,
       stage,

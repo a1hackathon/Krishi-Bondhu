@@ -6,7 +6,7 @@ const shadow = {
   location: { division: "Rajshahi", district: "Bogura", upazila: "Sariakandi", area: "Ward 4, house 12" },
   totalLandDecimals: 150,
   plots: [{ label: "Rahim's north plot", amount: 150, unit: "decimal" }],
-  activeCrops: [{ cropName: "Boro Rice", daysPassed: 20, totalDays: 120, stage: "sowing" }],
+  activeCrops: [{ cropName: "Boro Rice", variety: "BRRI dhan28", plot: "North plot", startDate: "2026-01-01", daysPassed: 20, totalDays: 120, stage: "sowing" }],
   tasksSummary: { pending: 1, completed: 0, upcomingTitles: ["Call Karim about seed"] },
   cashflowSummary: { totalCost: 1, totalIncome: 1, netProfit: 0 },
   currentSeason: "Rabi (Winter)",

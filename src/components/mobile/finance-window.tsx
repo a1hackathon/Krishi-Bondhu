@@ -14,7 +14,7 @@ import type { CashRecord } from "@/server/farmer/records";
 import { SelectableRow } from "./selectable-row";
 import { isoDay } from "./task-order";
 import { brandCard } from "./task-row";
-import { SearchField, WindowToolbar, fabClass, matchesQuery } from "./window-toolbar";
+import { SearchField, WindowToolbar, fabClass, matchesQuery, useListSelection } from "./window-toolbar";
 
 type Kind = "cost" | "income";
 type Cashflow = { costs: CashRecord[]; incomes: CashRecord[] };
@@ -39,7 +39,7 @@ export function FinanceWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const locale = useLocale();
   const loader = useCallback(() => loadCashflowAction(), []);
   const { state, reload } = useSection<Cashflow>(loader);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const { selected, selecting, toggle, toggleAll, clear } = useListSelection();
   const [query, setQuery] = useState<string | null>(null);
   const [range, setRange] = useState<FinanceRange>("all");
   const [version, setVersion] = useState(0); // bumped after a save or delete so the summary is regenerated
@@ -54,15 +54,9 @@ export function FinanceWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const all = entries({ costs: inRange(state.data.costs, range, today), incomes: inRange(state.data.incomes, range, today) });
   const searching = query !== null && query.trim() !== "";
   const visible = all.filter(({ record }) => matchesQuery(query ?? "", record.title, record.category, record.note));
-  const selecting = selected.size > 0;
   const editing = selected.size === 1 ? all.find((entry) => selected.has(entry.key)) : undefined;
-  const refresh = () => { setSelected(new Set()); setDialog(null); setVersion((v) => v + 1); reload(); };
-  const pickRange = (next: FinanceRange) => { setRange(next); setSelected(new Set()); };
-  const toggle = (key: string) => setSelected((keys) => {
-    const next = new Set(keys);
-    if (!next.delete(key)) next.add(key);
-    return next;
-  });
+  const refresh = () => { clear(); setDialog(null); setVersion((v) => v + 1); reload(); };
+  const pickRange = (next: FinanceRange) => { setRange(next); clear(); };
 
   function deleteSelected() {
     const chosen = all.filter((entry) => selected.has(entry.key));
@@ -78,12 +72,13 @@ export function FinanceWindow({ toolbar }: { toolbar: HTMLElement | null }) {
     <div className="space-y-7">
       <WindowToolbar
         toolbar={toolbar}
+        selecting={selecting}
         selectedCount={selected.size}
         selectedLabel={t("recordsSelected", { count: selected.size })}
         editLabel={t("editRecord")}
         canEdit={Boolean(editing)}
         onSearch={() => setQuery("")}
-        onSelectAll={() => setSelected(new Set(visible.map((entry) => entry.key)))}
+        onSelectAll={() => toggleAll(visible.map((entry) => entry.key))}
         onEdit={() => setDialog({ type: "edit" })}
         onDelete={() => setDialog({ type: "delete" })}
       />
@@ -150,7 +145,7 @@ const incomeText = "text-[oklch(0.5_0.15_150)] dark:text-[oklch(0.8_0.22_148)]";
 const costText = "text-[oklch(0.52_0.2_27)] dark:text-[oklch(0.74_0.17_25)]";
 
 // The alert card's look in the app's brand green, with a regular 1px border.
-const insightStyle = {
+export const insightStyle = {
   card: "border-[oklch(0.62_0.15_150)] bg-[oklch(0.925_0.075_150)] dark:border-[oklch(0.62_0.16_150)] dark:bg-[oklch(0.29_0.07_150)]",
   accent: "text-[oklch(0.4_0.12_150)] dark:text-[oklch(0.86_0.12_150)]",
   body: "text-[oklch(0.28_0.05_150)] dark:text-[oklch(0.96_0.01_80/0.88)]",

@@ -2,18 +2,21 @@ import "server-only";
 
 import { withAuthRlsContext } from "@/server/auth/rls";
 import type { LandUnit } from "./calculations";
+import type { Prisma } from "@/generated/prisma/client";
 
 /** createdAt and completedAt are ISO timestamps, used to order undated and completed tasks. */
 export type FarmTaskItem = { id: string; title: string; dueDate: string | null; isCompleted: boolean; createdAt: string; completedAt: string | null };
 export type CashRecord = { id: string; title: string; category: string | null; amountTaka: number; recordDate: string; note: string | null };
 export type PlotItem = { id: string; label: string; amount: number; unit: LandUnit };
-export type CropPlanItem = { id: string; cropName: string; startDate: string; totalDays: number };
+export type CropPlanItem = {
+  id: string; cropName: string; variety: string | null; startDate: string; totalDays: number; plotId: string | null; plotLabel: string | null;
+};
 
 export type TaskInput = { title: string; dueDate: string | null };
 export type CostInput = { title: string; category: string; amountTaka: number; recordDate: string; note: string | null };
 export type IncomeInput = { title: string; amountTaka: number; recordDate: string; note: string | null };
 export type PlotInput = { label: string; amount: number; unit: LandUnit };
-export type CropPlanInput = { cropName: string; startDate: string; totalDays: number };
+export type CropPlanInput = { cropName: string; variety: string | null; startDate: string; totalDays: number; plotId: string | null };
 
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const toDate = (isoDate: string) => new Date(`${isoDate}T00:00:00.000Z`);
@@ -140,25 +143,47 @@ export async function updatePlot(userId: string, plotId: string, input: PlotInpu
 }
 
 export async function listCropPlans(userId: string): Promise<CropPlanItem[]> {
-  const rows = await withAuthRlsContext({ userId }, (tx) => tx.cropPlan.findMany({ orderBy: { startDate: "desc" }, take: 200 }));
-  return rows.map((row) => ({ id: row.id, cropName: row.cropName, startDate: dateOnly(row.startDate), totalDays: row.totalDays }));
+  const rows = await withAuthRlsContext({ userId }, (tx) => tx.cropPlan.findMany({
+    orderBy: { startDate: "desc" }, take: 200, include: { plot: { select: { label: true } } },
+  }));
+  return rows.map((row) => ({
+    id: row.id, cropName: row.cropName, variety: row.variety, startDate: dateOnly(row.startDate), totalDays: row.totalDays,
+    plotId: row.plotId, plotLabel: row.plot?.label ?? null,
+  }));
 }
 
-export async function createCropPlan(userId: string, input: CropPlanInput): Promise<void> {
-  await withAuthRlsContext({ userId }, (tx) => tx.cropPlan.create({
-    data: { userId, cropName: input.cropName, startDate: toDate(input.startDate), totalDays: input.totalDays },
-  }));
+function cropData(input: CropPlanInput) {
+  return { cropName: input.cropName, variety: input.variety, startDate: toDate(input.startDate), totalDays: input.totalDays, plotId: input.plotId };
+}
+
+/** A foreign key does not see row security, so the plot must be checked to be the farmer's own. */
+async function ownsPlot(tx: Prisma.TransactionClient, userId: string, plotId: string | null) {
+  return plotId === null || (await tx.cultivatedPlot.count({ where: { id: plotId, userId } })) === 1;
+}
+
+export async function createCropPlan(userId: string, input: CropPlanInput): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    if (!(await ownsPlot(tx, userId, input.plotId))) return false;
+    await tx.cropPlan.create({ data: { userId, ...cropData(input) } });
+    return true;
+  });
 }
 
 export async function updateCropPlan(userId: string, planId: string, input: CropPlanInput): Promise<boolean> {
   return withAuthRlsContext({ userId }, async (tx) => {
+    if (!(await ownsPlot(tx, userId, input.plotId))) return false;
     const result = await tx.cropPlan.updateMany({
       where: { id: planId, userId },
       // New dates mean new milestones: let the automatic stage tasks start over.
-      data: { cropName: input.cropName, startDate: toDate(input.startDate), totalDays: input.totalDays, notifiedMilestone: null },
+      data: { ...cropData(input), notifiedMilestone: null },
     });
     return result.count === 1;
   });
+}
+
+export async function deleteCropPlans(userId: string, planIds: string[]): Promise<number> {
+  const result = await withAuthRlsContext({ userId }, (tx) => tx.cropPlan.deleteMany({ where: { id: { in: planIds }, userId } }));
+  return result.count;
 }
 
 export type FarmerAlertItem = {
