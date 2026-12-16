@@ -6,8 +6,8 @@ import { isSameOriginAction } from "@/server/auth/csrf";
 import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
 import {
-  addComment, createCommunityPost, detectImageMime, listComments, listCommunityPosts, listNotifications,
-  loadAuthorContact, MAX_IMAGE_BYTES, markNotificationsRead, reportPost, setPostLiked,
+  addComment, createCommunityPost, detectMediaMime, listComments, listCommunityPosts, listNotifications,
+  loadAuthorContact, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, markNotificationsRead, reportPost, setPostLiked,
   type AuthorContact, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
 } from "@/server/community/community";
 
@@ -26,8 +26,8 @@ const messages = {
     alreadyReported: "You have already reported this post.",
     ownPost: "You cannot report your own post.",
     notFound: "This post could not be found. It may have been removed.",
-    imageType: "Upload a JPEG, PNG or WebP image.",
-    imageSize: "The image must be 2 MB or smaller.",
+    imageType: "Upload a JPEG, PNG or WebP photo, or an MP4 or WebM video.",
+    imageSize: "Photos must be 2 MB or smaller and videos 4 MB or smaller.",
     failed: "Could not save. Please try again.",
   },
   bn: {
@@ -41,8 +41,8 @@ const messages = {
     alreadyReported: "আপনি এই পোস্টটি আগেই রিপোর্ট করেছেন।",
     ownPost: "আপনি নিজের পোস্ট রিপোর্ট করতে পারবেন না।",
     notFound: "এই পোস্টটি খুঁজে পাওয়া যায়নি। এটি মুছে ফেলা হয়ে থাকতে পারে।",
-    imageType: "JPEG, PNG বা WebP ছবি আপলোড করুন।",
-    imageSize: "ছবিটি ২ MB বা তার কম হতে হবে।",
+    imageType: "JPEG, PNG বা WebP ছবি অথবা MP4 বা WebM ভিডিও আপলোড করুন।",
+    imageSize: "ছবি ২ MB এবং ভিডিও ৪ MB বা তার কম হতে হবে।",
     failed: "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
   },
 } as const;
@@ -98,10 +98,11 @@ export async function createCommunityPostAction(_previous: CommunityActionState,
   let image: ImageInput | null = null;
   const file = formData.get("image");
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_IMAGE_BYTES) return { ok: false, message: t.imageSize };
+    if (file.size > MAX_VIDEO_BYTES) return { ok: false, message: t.imageSize };
     const data = Buffer.from(await file.arrayBuffer());
-    const mime = detectImageMime(data);
+    const mime = detectMediaMime(data);
     if (!mime) return { ok: false, message: t.imageType };
+    if (!mime.startsWith("video/") && file.size > MAX_IMAGE_BYTES) return { ok: false, message: t.imageSize };
     image = { mime, data };
   }
 

@@ -83,7 +83,10 @@ export function TaskCard() {
 }
 
 /** Adds a task, or edits one when `task` is given (prefilled, with its own title and save label). */
-export function AddTaskDialog({ task, onClose, onSaved }: { task?: FarmTaskItem; onClose: () => void; onSaved: () => void }) {
+/** Edits `task`, or adds a new task, prefilled from `draft` (e.g. a suggestion) when given. */
+export function AddTaskDialog({ task, draft, onClose, onSaved }: {
+  task?: FarmTaskItem; draft?: { title: string; dueDate: string }; onClose: () => void; onSaved: () => void;
+}) {
   const t = useTranslations("farmer");
   const locale = useLocale();
   const { result, pending, submit } = useSave((data) => {
@@ -95,10 +98,10 @@ export function AddTaskDialog({ task, onClose, onSaved }: { task?: FarmTaskItem;
       <form onSubmit={submit} className="space-y-4">
         <label className="block space-y-1.5 text-sm font-medium">
           <span>{t("taskTitle")}</span>
-          <input name="title" required minLength={3} maxLength={120} defaultValue={task?.title} aria-describedby="task-title-help" className={inputClass} />
+          <input name="title" required minLength={3} maxLength={120} defaultValue={task?.title ?? draft?.title} aria-describedby="task-title-help" className={inputClass} />
           <span id="task-title-help" className="block text-xs font-normal text-muted-foreground">{t("taskTitleHelp")}</span>
         </label>
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("dueDate")}</span><input name="dueDate" type="date" defaultValue={task?.dueDate ?? ""} className={inputClass} /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("dueDate")}</span><input name="dueDate" type="date" defaultValue={task?.dueDate ?? draft?.dueDate ?? ""} className={inputClass} /></label>
         <Feedback result={result} />
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : task ? t("saveChanges") : t("save")}</Button></div>
       </form>

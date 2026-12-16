@@ -4,8 +4,10 @@ import { withAuthRlsContext } from "@/server/auth/rls";
 
 export const POST_PAGE_SIZE = 20;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+// Vercel caps a request body at 4.5 MB, so videos stay under that.
+export const MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 
-export type AuthorSummary = { id: string; fullName: string; isExpert: boolean };
+export type AuthorSummary = { id: string; fullName: string; isExpert: boolean; avatarUrl: string | null };
 export type AuthorContact = AuthorSummary & { phoneNumber: string };
 
 export type PostItem = {
@@ -14,11 +16,14 @@ export type PostItem = {
   createdAt: string;
   author: AuthorSummary;
   isOwn: boolean;
+  /** Photo or video URL; see mediaType. */
   imageUrl: string | null;
+  mediaType: "image" | "video" | null;
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
   reportedByMe: boolean;
+  savedByMe: boolean;
 };
 
 export type CommentItem = { id: string; body: string; createdAt: string; author: AuthorSummary; isOwn: boolean };
@@ -33,13 +38,17 @@ export type NotificationItem = {
   postPreview: string | null;
 };
 
-export type ImageInput = { mime: "image/jpeg" | "image/png" | "image/webp"; data: Buffer };
+export type ImageInput = { mime: "image/jpeg" | "image/png" | "image/webp" | "video/mp4" | "video/webm"; data: Buffer };
 
-type AuthorRow = { id: string; fullName: string; isExpert: boolean };
+type AuthorRow = { id: string; fullName: string; isExpert: boolean; hasAvatar?: boolean };
 type AuthorContactRow = AuthorRow & { phoneNumber: string };
 
-/** Detects the image type from its leading bytes; the client-supplied type is never trusted. */
-export function detectImageMime(data: Uint8Array): ImageInput["mime"] | null {
+export function mediaTypeOf(mime: string | null): PostItem["mediaType"] {
+  return mime ? (mime.startsWith("video/") ? "video" : "image") : null;
+}
+
+/** Detects the photo or video type from its leading bytes; the client-supplied type is never trusted. */
+export function detectMediaMime(data: Uint8Array): ImageInput["mime"] | null {
   if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "image/jpeg";
   if (data.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => data[index] === byte)) return "image/png";
   if (
@@ -47,10 +56,12 @@ export function detectImageMime(data: Uint8Array): ImageInput["mime"] | null {
     String.fromCharCode(...data.slice(0, 4)) === "RIFF" &&
     String.fromCharCode(...data.slice(8, 12)) === "WEBP"
   ) return "image/webp";
+  if (data.length >= 12 && String.fromCharCode(...data.slice(4, 8)) === "ftyp") return "video/mp4";
+  if (data.length >= 4 && [0x1a, 0x45, 0xdf, 0xa3].every((byte, index) => data[index] === byte)) return "video/webm";
   return null;
 }
 
-async function loadAuthors(tx: Parameters<Parameters<typeof withAuthRlsContext>[1]>[0], ids: string[]): Promise<Map<string, AuthorRow>> {
+export async function loadAuthors(tx: Parameters<Parameters<typeof withAuthRlsContext>[1]>[0], ids: string[]): Promise<Map<string, AuthorRow>> {
   const unique = [...new Set(ids)];
   const map = new Map<string, AuthorRow>();
   if (unique.length === 0) return map;
@@ -78,7 +89,8 @@ async function loadAuthorContactRow(tx: Parameters<Parameters<typeof withAuthRls
 }
 
 function summarize(row: AuthorRow | undefined): AuthorSummary {
-  return { id: row?.id ?? "", fullName: row?.fullName ?? "Farmer", isExpert: row?.isExpert ?? false };
+  const id = row?.id ?? "";
+  return { id, fullName: row?.fullName ?? "Farmer", isExpert: row?.isExpert ?? false, avatarUrl: row?.hasAvatar ? `/api/v1/users/${id}/avatar` : null };
 }
 
 export async function listCommunityPosts(userId: string, before?: string): Promise<{ items: PostItem[]; nextCursor: string | null }> {
@@ -96,6 +108,7 @@ export async function listCommunityPosts(userId: string, before?: string): Promi
         _count: { select: { likes: true, comments: true } },
         likes: { where: { userId }, select: { userId: true } },
         reports: { where: { reporterId: userId }, select: { id: true } },
+        savedBy: { where: { userId }, select: { id: true } },
       },
     });
     const pageRows = rows.slice(0, POST_PAGE_SIZE);
@@ -107,10 +120,12 @@ export async function listCommunityPosts(userId: string, before?: string): Promi
       author: summarize(authors.get(row.authorId)),
       isOwn: row.authorId === userId,
       imageUrl: row.imageMime ? `/api/v1/community/posts/${row.id}/image` : null,
+      mediaType: mediaTypeOf(row.imageMime),
       likeCount: row._count.likes,
       commentCount: row._count.comments,
       likedByMe: row.likes.length > 0,
       reportedByMe: row.reports.length > 0,
+      savedByMe: row.savedBy.length > 0,
     }));
     const last = pageRows.at(-1);
     return {
@@ -144,6 +159,14 @@ export async function loadPostImage(userId: string, postId: string): Promise<Ima
     });
     if (!row || !row.imageData || !row.imageMime) return null;
     return { mime: row.imageMime as ImageInput["mime"], data: Buffer.from(row.imageData) };
+  });
+}
+
+/** Returns the author's profile picture if the caller may see the author; null otherwise. */
+export async function loadAuthorAvatar(userId: string, authorId: string): Promise<{ mime: string; data: Buffer } | null> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const rows = await tx.$queryRaw<{ mime: string; data: Uint8Array }[]>`SELECT * FROM community_author_avatar(${authorId}::uuid)`;
+    return rows[0] ? { mime: rows[0].mime, data: Buffer.from(rows[0].data) } : null;
   });
 }
 

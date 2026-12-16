@@ -12,6 +12,9 @@ import { CashflowWidget } from "./cashflow-widget";
 import { CropDeck } from "./crop-deck";
 import { FinanceWindow } from "./finance-window";
 import { CropTrackerWindow } from "./crop-tracker-window";
+import { SuggestionsWindow } from "./suggestions-window";
+import { ProfileWindow, SavedItemWindow, SavedWindow } from "./saved-window";
+import type { SavedItem } from "@/server/farmer/saved";
 import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
 import { TaskWidget } from "./task-widget";
 import { TasksWindow } from "./tasks-window";
@@ -30,7 +33,7 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cropTracker";
+type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cropTracker" | "saved" | "savedItem";
 
 // List windows put their own actions (search, selection) in the top bar and their own add FAB.
 const listWindows: Window[] = ["tasks", "finance", "cropTracker"];
@@ -47,6 +50,9 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
   // A crop tapped on the Home deck, opened in the Crop tracker; a question sent once to Krishi AI.
   const [focusCrop, setFocusCrop] = useState<string | null>(null);
   const [aiPrompt, setAiPrompt] = useState<string | null>(null);
+  const [openSaved, setOpenSaved] = useState<SavedItem | null>(null);
+  // A saved item opens inside the Community window.
+  const shown = active === "savedItem" ? "community" : active;
   const open = (window: Window) => { setFocusCrop(null); setActive(window); };
 
   return (
@@ -56,7 +62,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
           <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{active === "home" ? nav("appName") : nav(active)}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{shown === "home" ? nav("appName") : nav(shown)}</h1>
           {listWindows.includes(active) ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
           <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
             <BellRing aria-hidden="true" className="size-[1.35rem]" />
@@ -64,7 +70,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         </div>
       </header>
 
-      <main aria-label={nav(active)} className="mx-auto min-h-dvh max-w-lg px-4 pb-40 pt-[calc(5rem+env(safe-area-inset-top))]">
+      <main aria-label={nav(shown)} className="mx-auto min-h-dvh max-w-lg px-4 pb-40 pt-[calc(5rem+env(safe-area-inset-top))]">
         {/* AI Help on an alert opens the Krishi AI window. */}
         {active === "home" && (
           <div className="space-y-4">
@@ -80,7 +86,11 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {active === "cropTracker" && (
           <CropTrackerWindow toolbar={toolbar} focusId={focusCrop} onAsk={(prompt) => { setAiPrompt(prompt); setActive("assistant"); }} />
         )}
-        {active === "assistant" && isFarmer && <KrishiAiAssistant autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} />}
+        {active === "assistant" && isFarmer && <KrishiAiAssistant layout="window" autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} />}
+        {active === "suggestions" && isFarmer && <SuggestionsWindow />}
+        {active === "you" && isFarmer && <ProfileWindow onOpenSaved={() => setActive("saved")} />}
+        {active === "saved" && <SavedWindow onOpen={(item) => { setOpenSaved(item); setActive("savedItem"); }} />}
+        {active === "savedItem" && openSaved && <SavedItemWindow item={openSaved} onBack={() => setActive("saved")} />}
       </main>
 
       <NavigationDrawer
@@ -99,7 +109,8 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
       </Link>
 
       {/* Primary action of the screen: open Krishi AI. List windows show their own add FAB; Krishi AI itself needs none. */}
-      {!listWindows.includes(active) && active !== "assistant" && (
+      {/* Suggestions has its own refresh FAB. */}
+      {!listWindows.includes(active) && active !== "assistant" && !(active === "suggestions" && isFarmer) && (
         <button
           type="button"
           aria-label={nav("assistant")}
@@ -113,7 +124,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
       <nav aria-label={t("bottomBar")} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_oklch(0.3_0.04_140/0.3)]">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {tabs.map(({ id, icon: Icon }) => {
-            const selected = id === active;
+            const selected = id === shown;
             return (
               <li key={id}>
                 <button

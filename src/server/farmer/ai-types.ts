@@ -42,6 +42,7 @@ export type SuggestionItem = {
   suggestedTaskDueDays: number | null;
   createdAt: string;
   expiresAt: string;
+  saved: boolean;
 };
 
 export type ConversationSummary = {

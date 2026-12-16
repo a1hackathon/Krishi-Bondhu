@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { createCommunityPostAction, type CommunityActionState } from "@/app/[locale]/community-actions";
 
 export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 
-/** New question dialog: required text (1–500 characters) and an optional photo. */
+/** New question dialog: required text (1–500 characters) and an optional photo or video. */
 export function ComposeDialog({
   locale,
   onClose,
@@ -42,7 +44,8 @@ export function ComposeDialog({
       setFile(null);
       return;
     }
-    if (!ALLOWED_IMAGE_TYPES.includes(selected.type) || selected.size > MAX_IMAGE_BYTES) {
+    const isVideo = ALLOWED_VIDEO_TYPES.includes(selected.type);
+    if (!(isVideo || ALLOWED_IMAGE_TYPES.includes(selected.type)) || selected.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
       setFile(null);
       setFileError(t("photoHelp"));
       return;
@@ -104,7 +107,7 @@ export function ComposeDialog({
               <input
                 id="community-post-image"
                 type="file"
-                accept={ALLOWED_IMAGE_TYPES.join(",")}
+                accept={[...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES].join(",")}
                 onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
                 className="mt-1.5 block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:py-2 file:text-primary"
               />
@@ -113,8 +116,12 @@ export function ComposeDialog({
               {preview && (
                 <div className="mt-3 space-y-2">
                   {/* Local preview of the chosen file; next/image does not apply to blob URLs. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={preview} alt="" className="max-h-48 w-full rounded-xl border border-border object-cover" />
+                  {file?.type.startsWith("video/") ? (
+                    <video src={preview} controls playsInline className="max-h-48 w-full rounded-xl border border-border bg-black" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={preview} alt="" className="max-h-48 w-full rounded-xl border border-border object-cover" />
+                  )}
                   <Button type="button" variant="outline" size="sm" onClick={() => handleFile(null)}>{t("removePhoto")}</Button>
                 </div>
               )}

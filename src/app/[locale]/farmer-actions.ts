@@ -13,6 +13,7 @@ import {
   type PlotItem,
 } from "@/server/farmer/records";
 import { listFarmerSuggestions, refreshFarmerSuggestions, type SuggestionItem } from "@/server/farmer/suggestions";
+import { listSavedItems, removeSavedItem, setPostSaved, setSuggestionSaved, type SavedItem } from "@/server/farmer/saved";
 import { loadPostForAssistant } from "@/server/community/community";
 import { financeRanges } from "@/lib/finance-range";
 import { getFinanceInsight, type FinanceInsight } from "@/server/farmer/finance-insight";
@@ -384,6 +385,36 @@ export async function refreshSuggestionsAction(locale?: string): Promise<Section
     logger.error("Failed to refresh suggestions.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
   }
+}
+
+export async function loadSavedItemsAction(locale?: string): Promise<SectionResult<SavedItem[]>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await listSavedItems(farmer.id, locale) };
+  } catch (error) {
+    logger.error("Failed to load saved items.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+const saveInput = z.object({ id: z.string().uuid(), saved: z.boolean() });
+
+/** Bookmark a suggestion (kind "suggestion") or a community post (kind "post"). */
+export async function setSavedAction(kind: "suggestion" | "post", input: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = saveInput.safeParse(input);
+  return runMutation(locale, async (userId) => {
+    const { id, saved } = parsed.data!;
+    const found = kind === "post" ? await setPostSaved(userId, id, saved) : await setSuggestionSaved(userId, id, saved);
+    if (!found) throw new RecordNotFoundError();
+  }, parsed.success && (kind === "post" || kind === "suggestion"));
+}
+
+export async function removeSavedItemAction(savedId: unknown, locale: string): Promise<FarmActionState> {
+  const parsed = z.string().uuid().safeParse(savedId);
+  return runMutation(locale, async (userId) => {
+    if (!(await removeSavedItem(userId, parsed.data!))) throw new RecordNotFoundError();
+  }, parsed.success);
 }
 
 export async function loadConversationsAction(): Promise<SectionResult<ConversationSummary[]>> {

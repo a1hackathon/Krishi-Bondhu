@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Bot, History, Plus, Send, Sparkles, Trash2, User } from "lucide-react";
+import { ArrowLeft, Bot, History, PanelLeft, PanelRight, Plus, Send, Sparkles, SquarePen, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   deleteConversationAction,
@@ -10,7 +10,10 @@ import {
   loadConversationsAction,
   sendAssistantMessageAction,
 } from "@/app/[locale]/farmer-actions";
+import { Markdown } from "./markdown";
 import { PRE_SUGGESTED_PROMPTS, type ChatMessageItem, type ConversationSummary } from "@/server/farmer/ai-types";
+
+const subBarButton = "grid size-11 shrink-0 place-items-center rounded-full text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:bg-primary/10";
 
 function formatDateTime(iso: string, locale: string) {
   try {
@@ -30,13 +33,18 @@ export function KrishiAiAssistant({
   onContextUsed,
   autoPrompt = null,
   onAutoPromptUsed,
+  layout = "card",
 }: {
   contextPostId?: string | null;
   onContextUsed?: () => void;
   /** A prompt to fill into the input and send once, e.g. from an alert's "AI Help" button. */
   autoPrompt?: string | null;
   onAutoPromptUsed?: () => void;
+  /** "window" fills the mobile Krishi AI window: a sub top bar and a chat-list drawer instead of the card header. */
+  layout?: "card" | "window";
 } = {}) {
+  const inWindow = layout === "window";
+  const [chatsOpen, setChatsOpen] = useState(false);
   const t = useTranslations("assistant");
   const locale = useLocale();
 
@@ -75,8 +83,13 @@ export function KrishiAiAssistant({
     setView("history");
     loadHistory();
   };
+  const toggleChats = () => {
+    if (!chatsOpen) loadHistory();
+    setChatsOpen(!chatsOpen);
+  };
 
   const handleStartNewChat = () => {
+    setChatsOpen(false);
     setCurrentConvId(null);
     setCurrentConvTitle("");
     setMessages([]);
@@ -86,6 +99,7 @@ export function KrishiAiAssistant({
 
   const handleSelectConversation = (convId: string) => {
     setView("chat");
+    setChatsOpen(false);
     setErrorMessage("");
     loadConversationDetailAction(convId).then((res) => {
       if (res.ok) {
@@ -172,10 +186,53 @@ export function KrishiAiAssistant({
 
   return (
     <div
-      className="flex h-[min(82vh,46rem)] flex-col rounded-3xl border border-border bg-card shadow-sm overflow-hidden"
+      className={inWindow
+        // Fills the space between the app's top and bottom bars, on the app background.
+        ? "fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] top-[calc(4rem+1px+env(safe-area-inset-top))] mx-auto flex max-w-lg flex-col overflow-hidden bg-background"
+        : "flex h-[min(82vh,46rem)] flex-col rounded-3xl border border-border bg-card shadow-sm overflow-hidden"}
       data-testid="krishi-ai-assistant"
     >
+      {inWindow && (
+        <div className="relative flex h-12 shrink-0 items-center border-b border-border px-1">
+          <button type="button" aria-label={t(chatsOpen ? "closeChatList" : "openChatList")} aria-expanded={chatsOpen} onClick={toggleChats} className={subBarButton}>
+            {chatsOpen ? <PanelLeft aria-hidden="true" className="size-5" /> : <PanelRight aria-hidden="true" className="size-5" />}
+          </button>
+          <h2 className="min-w-0 flex-1 truncate px-2 text-center text-sm font-semibold">{currentConvTitle || t("newChatShort")}</h2>
+          <button type="button" aria-label={t("newChatShort")} onClick={handleStartNewChat} className={subBarButton}>
+            <SquarePen aria-hidden="true" className="size-5" />
+          </button>
+        </div>
+      )}
+      {inWindow && chatsOpen && (
+        <div className="absolute inset-x-0 bottom-0 top-12 z-10 flex">
+          <nav aria-label={t("previousChats")} className="flex w-[82%] max-w-xs flex-col overflow-y-auto border-r border-border bg-background shadow-xl">
+            <button type="button" onClick={handleStartNewChat} className="flex h-12 w-full shrink-0 items-center gap-3 px-4 text-sm font-semibold text-primary outline-none hover:bg-primary/10 focus-visible:bg-primary/10">
+              <SquarePen aria-hidden="true" className="size-5" />{t("newChatShort")}
+            </button>
+            <h3 className="px-4 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("previousChats")}</h3>
+            {historyLoading && <div className="space-y-2 px-4 py-2">{[0, 1, 2].map((i) => <div key={i} className="h-9 animate-pulse rounded-lg bg-muted" />)}</div>}
+            {!historyLoading && conversations.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{t("noHistory")}</p>}
+            {!historyLoading && conversations.length > 0 && (
+              <ul>
+                {conversations.map((conv) => (
+                  <li key={conv.id} className={`flex items-center ${currentConvId === conv.id ? "bg-primary/10" : ""}`}>
+                    <button type="button" onClick={() => handleSelectConversation(conv.id)} className="min-w-0 flex-1 truncate px-4 py-3 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted">
+                      {conv.title}
+                    </button>
+                    <button type="button" aria-label={t("deleteChatNamed", { title: conv.title })} onClick={(e) => handleDeleteConversation(e, conv.id)} className="grid size-11 shrink-0 place-items-center text-primary outline-none hover:bg-muted focus-visible:bg-muted">
+                      <Trash2 aria-hidden="true" className="size-4.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </nav>
+          <button type="button" aria-label={t("closeChatList")} tabIndex={-1} onClick={() => setChatsOpen(false)} className="flex-1 bg-black/30" />
+        </div>
+      )}
+
       {/* Top Header */}
+      {!inWindow && (
       <div className="flex items-center justify-between border-b border-border bg-card/80 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3 min-w-0">
           {view === "history" ? (
@@ -242,8 +299,10 @@ export function KrishiAiAssistant({
         </div>
       </div>
 
+      )}
+
       {/* Main Container */}
-      {view === "history" ? (
+      {view === "history" && !inWindow ? (
         /* History View */
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
           {historyLoading && (
@@ -300,16 +359,20 @@ export function KrishiAiAssistant({
             {/* Empty State / Pre-suggested Prompts */}
             {messages.length === 0 && (
               <div className="my-auto max-w-2xl mx-auto space-y-6 text-center py-6">
-                <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary">
-                  <Sparkles className="size-7" aria-hidden="true" />
-                </div>
+                {!inWindow && (
+                  <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary">
+                    <Sparkles className="size-7" aria-hidden="true" />
+                  </div>
+                )}
                 <div>
                   <h3 className="text-lg font-semibold text-foreground sm:text-xl">
                     {t("emptyTitle")}
                   </h3>
-                  <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-                    {t("emptySubtitle")}
-                  </p>
+                  {!inWindow && (
+                    <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+                      {t("emptySubtitle")}
+                    </p>
+                  )}
                 </div>
 
                 <div className="text-left space-y-3 pt-2">
@@ -352,13 +415,14 @@ export function KrishiAiAssistant({
 
                   <div className={`space-y-2 max-w-[85%] sm:max-w-[75%]`}>
                     <div
+                      data-message-role={message.role}
                       className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                         isUser
                           ? "bg-primary text-primary-foreground font-medium rounded-br-none"
                           : "border border-border bg-card text-foreground rounded-bl-none shadow-sm"
                       }`}
                     >
-                      <p className="whitespace-pre-line">{message.content}</p>
+                      {isUser ? <p className="whitespace-pre-line">{message.content}</p> : <Markdown text={message.content} />}
                     </div>
 
                     {/* Clarifying Interactive Option Chips */}
@@ -420,7 +484,7 @@ export function KrishiAiAssistant({
           {/* Bottom Chat Input Form */}
           <form
             onSubmit={handleSubmit}
-            className="border-t border-border bg-card/90 p-3 sm:p-4 backdrop-blur-sm"
+            className={inWindow ? "p-3" : "border-t border-border bg-card/90 p-3 sm:p-4 backdrop-blur-sm"}
           >
             <div className="relative flex items-center gap-2">
               <input
@@ -429,7 +493,10 @@ export function KrishiAiAssistant({
                 onChange={(e) => setInputPrompt(e.target.value)}
                 placeholder={t("inputPlaceholder")}
                 disabled={isSending}
-                className="h-12 flex-1 rounded-2xl border border-input bg-field pl-4 pr-12 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"
+                className={`h-12 flex-1 rounded-2xl pl-4 pr-12 text-sm outline-none transition focus:ring-4 focus:ring-primary/10 disabled:opacity-60 ${inWindow
+                  // The secondary colour, a step darker and more saturated in light mode so the field shows.
+                  ? "bg-[oklch(0.87_0.07_150)] placeholder:text-[oklch(0.4_0.05_150)] dark:bg-secondary dark:placeholder:text-muted-foreground"
+                  : "border border-input bg-field focus:border-primary"}`}
               />
               <button
                 type="submit"

@@ -39,10 +39,8 @@ test("farmer sends an alert to the AI assistant with AI Help", async ({ page }) 
   await expect(assistant.getByText(alertTitle, { exact: false }).first()).toBeVisible({ timeout: actionTimeout });
   await expect(assistant.getByText("Analyse this alert for my current location", { exact: false }).first()).toBeVisible({ timeout: actionTimeout });
   // Wait for the reply: the "Thinking…" indicator clears and an assistant bubble is added.
-  // (The user's own bubble also uses whitespace-pre-line, so it cannot signal the reply.)
   await expect(assistant.getByText("Thinking…")).toHaveCount(0, { timeout: 90_000 });
-  const bubbles = assistant.locator("p.whitespace-pre-line");
-  await expect.poll(() => bubbles.count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
+  await expect(assistant.locator('[data-message-role="assistant"]').first()).toBeVisible({ timeout: 30_000 });
 
   // The input is cleared after sending, and the prompt was sent only once.
   await expect(assistant.getByPlaceholder(/./).first()).toHaveValue("");

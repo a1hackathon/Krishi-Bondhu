@@ -161,7 +161,7 @@ function getSeedSuggestions(shadow: FarmerShadowCopy): SeedSuggestion[] {
   ];
 }
 
-function parseLocalized(raw: string, locale?: string): string {
+export function parseLocalized(raw: string, locale?: string): string {
   if (raw.startsWith("{") && raw.endsWith("}")) {
     try {
       const parsed = JSON.parse(raw);
@@ -189,9 +189,11 @@ export async function listFarmerSuggestions(
       orderBy: { createdAt: "desc" },
     });
 
-    if (rows.length === 0) {
+    // Each cadence renews on its own once its suggestions expire (a day, a week, a month).
+    const missing = (["DAILY", "WEEKLY", "MONTHLY"] as const).filter((cadence) => !rows.some((row) => row.cadence === cadence));
+    if (missing.length > 0) {
       const shadow = await getFarmerShadowCopy(userId);
-      const seeds = getSeedSuggestions(shadow);
+      const seeds = getSeedSuggestions(shadow).filter((seed) => missing.includes(seed.cadence));
 
       for (const seed of seeds) {
         const expiresAt = new Date(
@@ -225,10 +227,14 @@ export async function listFarmerSuggestions(
       });
     }
 
-    return rows;
+    const saved = await tx.savedItem.findMany({
+      where: { userId, suggestionTitle: { in: rows.map((row) => row.title) } },
+      select: { suggestionTitle: true },
+    });
+    return { rows, savedTitles: new Set(saved.map((item) => item.suggestionTitle)) };
   });
 
-  return suggestions.map((s) => ({
+  return suggestions.rows.map((s) => ({
     id: s.id,
     cadence: s.cadence as "DAILY" | "WEEKLY" | "MONTHLY",
     title: parseLocalized(s.title, locale),
@@ -240,6 +246,7 @@ export async function listFarmerSuggestions(
     suggestedTaskDueDays: s.suggestedTaskDueDays,
     createdAt: s.createdAt.toISOString(),
     expiresAt: s.expiresAt.toISOString(),
+    saved: suggestions.savedTitles.has(s.title),
   }));
 }
 

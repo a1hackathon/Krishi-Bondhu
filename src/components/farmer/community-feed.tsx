@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, Flag, MessageSquare, Plus, Sparkles, ThumbsUp, X } from "lucide-react";
+import { Bell, Bookmark, Flag, MessageSquare, Plus, Sparkles, ThumbsUp, X } from "lucide-react";
+import { AuthorAvatar } from "./author-avatar";
 import { Button } from "@/components/ui/button";
 import {
   loadCommunityFeedAction,
@@ -10,6 +11,7 @@ import {
   markNotificationsReadAction,
   setPostLikedAction,
 } from "@/app/[locale]/community-actions";
+import { setSavedAction } from "@/app/[locale]/farmer-actions";
 import type { NotificationItem, PostItem } from "@/server/community/community";
 import { AuthorContactDialog, CommentsSheet, ReportDialog } from "@/components/farmer/community-dialogs";
 import { ComposeDialog } from "@/components/farmer/community-compose";
@@ -92,6 +94,14 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
     loadCommunityFeedAction().then((res) => {
       applyFirstPage(res);
       setLoading(false);
+    });
+  };
+
+  const handleToggleSaved = (post: PostItem) => {
+    const next = !post.savedByMe;
+    updatePost(post.id, (p) => ({ ...p, savedByMe: next }));
+    void setSavedAction("post", { id: post.id, saved: next }, locale).then((outcome) => {
+      if (!outcome.ok) updatePost(post.id, (p) => ({ ...p, savedByMe: !next }));
     });
   };
 
@@ -234,9 +244,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                   aria-label={`${post.author.fullName} — ${t("contactTitle")}`}
                   className="flex min-w-0 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary" aria-hidden="true">
-                    {initials(post.author.fullName)}
-                  </span>
+                  <AuthorAvatar url={post.author.avatarUrl} fallback={initials(post.author.fullName)} className="size-10 shrink-0 rounded-full bg-primary-soft text-sm font-semibold text-primary" />
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-semibold">{post.author.fullName}</span>
@@ -250,7 +258,10 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
 
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground">{post.body}</p>
 
-                {post.imageUrl && (
+                {post.imageUrl && post.mediaType === "video" && (
+                  <video src={post.imageUrl} controls playsInline preload="metadata" aria-label={t("videoAlt")} className="mt-3 max-h-96 w-full rounded-xl border border-border bg-black" />
+                )}
+                {post.imageUrl && post.mediaType !== "video" && (
                   // Served by our authenticated route, so next/image optimization does not apply.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -278,6 +289,15 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                   >
                     <MessageSquare className="size-3.5" aria-hidden="true" />
                     {t("comments", { count: post.commentCount })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleSaved(post)}
+                    aria-pressed={post.savedByMe}
+                    aria-label={t(post.savedByMe ? "unsave" : "save")}
+                    className={`inline-flex items-center rounded-full px-2.5 py-1.5 transition ${post.savedByMe ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+                  >
+                    <Bookmark className={`size-3.5 ${post.savedByMe ? "fill-current" : ""}`} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
