@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bookmark, Lightbulb, Plus, RefreshCw } from "lucide-react";
+import { Bookmark, Clapperboard, Lightbulb, Plus, RefreshCw } from "lucide-react";
 import { loadSuggestionsAction, refreshSuggestionsAction, setSavedAction } from "@/app/[locale]/farmer-actions";
 import { AddTaskDialog } from "@/components/farmer/task-and-cashflow-cards";
 import { SectionError, useSection } from "@/components/farmer/farmer-shared";
@@ -11,6 +11,12 @@ import { tipOfTheDay } from "@/lib/daily-tips";
 import type { SuggestionItem } from "@/server/farmer/ai-types";
 import { isoDay } from "./task-order";
 import { fabClass } from "./window-toolbar";
+
+// shortcut: the same two demo videos for everyone; pick by the farmer's crops once there is a video library.
+const videoTips = [
+  { id: "paddy", src: "/videos/suggestion_paddy.mp4" },
+  { id: "tomato", src: "/videos/suggestion_tomato.mp4" },
+] as const;
 
 const cadences = ["ALL", "DAILY", "WEEKLY", "MONTHLY"] as const;
 type Cadence = (typeof cadences)[number];
@@ -76,6 +82,20 @@ export function SuggestionsWindow() {
         </h2>
         <p className="mt-2 text-sm leading-relaxed">{tipOfTheDay(isoDay(new Date()), locale)}</p>
       </section>
+
+      {filter === "ALL" && (
+        <section aria-labelledby="video-tips" className="space-y-3">
+          <h2 id="video-tips" className={`flex items-center gap-2 px-1 text-base font-bold ${tipStyle.accent}`}>
+            <Clapperboard aria-hidden="true" className="size-5" />{t("videoTips")}
+          </h2>
+          {videoTips.map((video) => (
+            <article key={video.id} className={`overflow-hidden ${tipStyle.card}`}>
+              <video src={video.src} controls playsInline preload="metadata" aria-label={t(`video_${video.id}`)} className="aspect-video w-full bg-black" />
+              <p className="p-4 text-sm leading-relaxed">{t(`video_${video.id}`)}</p>
+            </article>
+          ))}
+        </section>
+      )}
 
       {state.status === "error" && <SectionError onRetry={reload} />}
       {state.status === "loading" && [0, 1, 2].map((i) => <Skeleton key={i} className="h-32 w-full rounded-3xl" />)}

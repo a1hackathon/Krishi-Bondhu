@@ -1,0 +1,155 @@
+-- Demo community: 10 demo farmers (no password, so nobody can sign in as them), 3 local upazila groups and
+-- 3 topic groups, friendships with Farmer Demo, and Bangla posts with comments and likes, in groups and in the
+-- open feed. Video bytes are added afterwards by demo-community-media.sh.
+--
+-- Idempotent (fixed ids, upserts); post times are relative to the day it runs. Finds Farmer Demo through the
+-- seeded cost record d030 from demo-accounts.sql, so run that seed first:
+--   psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/seed/demo-community.sql
+-- Ids: users ...0000000c00xx, groups ...0000000c01xx, posts ...0000000c10xx, comments ...0000000c20xx,
+-- notifications ...0000000c30xx.
+
+CREATE TEMP TABLE demo_farmer AS
+SELECT "userId" AS id FROM "cost_records" WHERE id = '00000000-0000-4000-8000-00000000d030';
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM demo_farmer) THEN
+    RAISE EXCEPTION 'Demo farmer not found: run prisma/seed/demo-accounts.sql first';
+  END IF;
+END $$;
+
+INSERT INTO "users" ("id", "phoneNumber", "role", "fullName", "passwordHash", "status", "upazilaId", "createdAt", "updatedAt") VALUES
+  ('00000000-0000-4000-8000-0000000c0001', '01300000101', 'FARMER', 'আব্দুল করিম',    NULL, 'ACTIVE', 438, now() - interval '200 days', now()),
+  ('00000000-0000-4000-8000-0000000c0002', '01300000102', 'FARMER', 'রহিমা খাতুন',     NULL, 'ACTIVE', 438, now() - interval '180 days', now()),
+  ('00000000-0000-4000-8000-0000000c0003', '01300000103', 'FARMER', 'সেলিম মিয়া',      NULL, 'ACTIVE', 438, now() - interval '170 days', now()),
+  ('00000000-0000-4000-8000-0000000c0004', '01300000104', 'FARMER', 'নাসির উদ্দিন',    NULL, 'ACTIVE', 437, now() - interval '160 days', now()),
+  ('00000000-0000-4000-8000-0000000c0005', '01300000105', 'FARMER', 'শাহনাজ পারভীন',   NULL, 'ACTIVE', 437, now() - interval '150 days', now()),
+  ('00000000-0000-4000-8000-0000000c0006', '01300000106', 'FARMER', 'জাহিদ হাসান',     NULL, 'ACTIVE', 432, now() - interval '140 days', now()),
+  ('00000000-0000-4000-8000-0000000c0007', '01300000107', 'FARMER', 'ফরিদা ইয়াসমিন',  NULL, 'ACTIVE', 432, now() - interval '130 days', now()),
+  ('00000000-0000-4000-8000-0000000c0008', '01300000108', 'FARMER', 'আবুল কাশেম',      NULL, 'ACTIVE', 439, now() - interval '120 days', now()),
+  ('00000000-0000-4000-8000-0000000c0009', '01300000109', 'FARMER', 'মোস্তফা কামাল',   NULL, 'ACTIVE', 438, now() - interval '110 days', now()),
+  ('00000000-0000-4000-8000-0000000c0010', '01300000110', 'FARMER', 'সুমি আক্তার',     NULL, 'ACTIVE', 437, now() - interval '100 days', now())
+ON CONFLICT ("id") DO UPDATE SET "fullName" = EXCLUDED."fullName", "upazilaId" = EXCLUDED."upazilaId", "status" = 'ACTIVE', "disabledAt" = NULL;
+
+INSERT INTO "community_groups" ("id", "name", "description", "upazilaId") VALUES
+  ('00000000-0000-4000-8000-0000000c0101', 'ধামরাই উপজেলা কৃষক দল', 'ধামরাইয়ের কৃষকদের খবর, প্রশ্ন আর পরামর্শের জায়গা।', 438),
+  ('00000000-0000-4000-8000-0000000c0102', 'সাভার কৃষক সমাজ', 'সাভার উপজেলার কৃষক ভাইবোনদের দল।', 437),
+  ('00000000-0000-4000-8000-0000000c0103', 'মানিকগঞ্জ সদর কৃষি পরিবার', 'মানিকগঞ্জ সদরের চাষিদের অভিজ্ঞতা ভাগাভাগি।', 432),
+  ('00000000-0000-4000-8000-0000000c0104', 'জৈব সার ও কম্পোস্ট', 'কেঁচো সার, বায়োগ্যাস আর জৈব চাষ নিয়ে আলোচনা।', NULL),
+  ('00000000-0000-4000-8000-0000000c0105', 'মাছ-ধান ও পুকুর চাষ', 'ধানক্ষেতে মাছ, মিশ্র মাছ চাষ আর হাঁস পালন।', NULL),
+  ('00000000-0000-4000-8000-0000000c0106', 'শীতের সবজি চাষি', 'টমেটো, ফুলকপি, আলু, শিমসহ রবি মৌসুমের সবজি।', NULL)
+ON CONFLICT ("id") DO UPDATE SET "name" = EXCLUDED."name", "description" = EXCLUDED."description", "upazilaId" = EXCLUDED."upazilaId";
+
+-- Farmer Demo joins Dhamrai, compost and winter vegetables; the fish group is left for trying "join".
+INSERT INTO "community_group_members" ("groupId", "userId", "role")
+SELECT ('00000000-0000-4000-8000-0000000c01' || g)::uuid, ('00000000-0000-4000-8000-0000000c00' || u)::uuid, r
+FROM (VALUES
+  ('01','01','ADMIN'), ('01','02','MEMBER'), ('01','03','MEMBER'), ('01','09','MEMBER'),
+  ('02','04','ADMIN'), ('02','05','MEMBER'), ('02','10','MEMBER'),
+  ('03','06','ADMIN'), ('03','07','MEMBER'),
+  ('04','08','ADMIN'), ('04','02','MEMBER'), ('04','05','MEMBER'), ('04','07','MEMBER'),
+  ('05','06','ADMIN'), ('05','03','MEMBER'), ('05','09','MEMBER'), ('05','04','MEMBER'),
+  ('06','05','ADMIN'), ('06','01','MEMBER'), ('06','07','MEMBER'), ('06','10','MEMBER'), ('06','08','MEMBER')
+) AS v(g, u, r)
+ON CONFLICT ("groupId", "userId") DO UPDATE SET "role" = EXCLUDED."role";
+
+INSERT INTO "community_group_members" ("groupId", "userId", "role")
+SELECT g::uuid, d.id, 'MEMBER' FROM demo_farmer d,
+  unnest(ARRAY['00000000-0000-4000-8000-0000000c0101', '00000000-0000-4000-8000-0000000c0104', '00000000-0000-4000-8000-0000000c0106']) AS g
+ON CONFLICT ("groupId", "userId") DO NOTHING;
+
+-- Friends: Karim and Nasir are friends with Farmer Demo; Rahima has asked (pending, with a notification);
+-- Farmer Demo has asked Jahid. A few friendships among the demo farmers too.
+DELETE FROM "friendships" f USING demo_farmer d
+WHERE (f."requesterId" = d.id OR f."addresseeId" = d.id)
+  AND (f."requesterId"::text LIKE '00000000-0000-4000-8000-0000000c00%' OR f."addresseeId"::text LIKE '00000000-0000-4000-8000-0000000c00%');
+INSERT INTO "friendships" ("requesterId", "addresseeId", "status", "createdAt", "respondedAt")
+SELECT a, b, s, now() - age, CASE WHEN s = 'ACCEPTED' THEN now() - age + interval '1 hour' END
+FROM demo_farmer d, LATERAL (VALUES
+  (d.id, '00000000-0000-4000-8000-0000000c0001'::uuid, 'ACCEPTED', interval '40 days'),
+  ('00000000-0000-4000-8000-0000000c0004'::uuid, d.id, 'ACCEPTED', interval '25 days'),
+  ('00000000-0000-4000-8000-0000000c0002'::uuid, d.id, 'PENDING', interval '3 hours'),
+  (d.id, '00000000-0000-4000-8000-0000000c0006'::uuid, 'PENDING', interval '1 day'),
+  ('00000000-0000-4000-8000-0000000c0001'::uuid, '00000000-0000-4000-8000-0000000c0003'::uuid, 'ACCEPTED', interval '90 days'),
+  ('00000000-0000-4000-8000-0000000c0004'::uuid, '00000000-0000-4000-8000-0000000c0005'::uuid, 'ACCEPTED', interval '60 days'),
+  ('00000000-0000-4000-8000-0000000c0006'::uuid, '00000000-0000-4000-8000-0000000c0007'::uuid, 'ACCEPTED', interval '50 days')
+) AS v(a, b, s, age)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "notifications" ("id", "recipientId", "actorId", "postId", "kind", "readAt", "createdAt")
+SELECT '00000000-0000-4000-8000-0000000c3001', d.id, '00000000-0000-4000-8000-0000000c0002', NULL, 'FRIEND_REQUEST', NULL, now() - interval '3 hours'
+FROM demo_farmer d
+ON CONFLICT ("id") DO UPDATE SET "readAt" = NULL, "createdAt" = EXCLUDED."createdAt";
+
+-- Posts. group = NULL is the open feed. Video posts (c1001-c1003) get their bytes from demo-community-media.sh.
+INSERT INTO "community_posts" ("id", "authorId", "groupId", "body", "createdAt")
+SELECT ('00000000-0000-4000-8000-0000000c10' || p)::uuid, ('00000000-0000-4000-8000-0000000c00' || a)::uuid,
+       CASE WHEN g IS NULL THEN NULL ELSE ('00000000-0000-4000-8000-0000000c01' || g)::uuid END, b, now() - age
+FROM (VALUES
+  ('01', '08', '04', '🐄🔥 গোবর আর বর্জ্য নয়, সম্পদ! একদিকে রান্নার গ্যাস, অন্যদিকে জমির জৈব সার। 🌱♻️', interval '2 hours'),
+  ('02', '06', '05', '🐟🦆🌿 এক পুকুর, অনেক রকম মাছ! ২৫০০ বছরের পুরনো চীনা পদ্ধতিতে প্রকৃতির চক্রেই কমে খরচ, বাড়ে আয়। ♻️💰', interval '9 hours'),
+  ('03', '03', NULL, '🌾🐟 একই জমি, একই মৌসুম, দুই ফসল! কম খরচে ধানের সাথে মাছ, কৃষকের বাড়তি আয়। 💰', interval '1 day 4 hours'),
+  ('04', '01', '01', 'ধামরাইয়ের কুশুরা ইউনিয়নে এবার বোরো বীজতলা একটু দেরিতে করলাম, শীত বেশি পড়ায় চারা হলুদ হয়ে যাচ্ছিল। রাতে পলিথিন দিয়ে ঢেকে রাখছি, এখন ভালো আছে।', interval '35 minutes'),
+  ('05', '02', '01', 'কেউ কি জানেন ধামরাই বাজারে ব্রি ধান ৮৯ এর বীজ এখন কত করে বিক্রি হচ্ছে? গতবার ১২০ টাকা কেজি নিয়েছিল।', interval '5 hours'),
+  ('06', '09', '01', 'আগামী শুক্রবার বিকেলে ইউনিয়ন পরিষদে কৃষি অফিসার আসবেন, সরিষার জাব পোকা নিয়ে কথা বলবেন। সবাই আসবেন।', interval '20 hours'),
+  ('07', '03', '01', 'আমাদের এলাকায় এবার আলুর দাম কম। হিমাগারে রাখব নাকি এখনই বেচে দেব, বুঝতে পারছি না। আপনারা কী করছেন?', interval '2 days 3 hours'),
+  ('08', '04', '02', 'সাভারের আশুলিয়ায় ফুলকপিতে লেদা পোকা দেখা দিয়েছে। নিম তেল স্প্রে করে কিছুটা কমেছে। আর কেউ এমন সমস্যায় পড়েছেন?', interval '3 hours'),
+  ('09', '05', '02', 'আজ প্রথমবার নিজের হাতে বানানো কেঁচো সার বেগুন ক্ষেতে দিলাম। দুই মাস লেগেছে বানাতে, খরচ প্রায় নেই বললেই চলে।', interval '1 day 1 hour'),
+  ('10', '10', '02', 'সাভারে কেউ পাওয়ার টিলার ভাড়া দেন? দুই বিঘা জমি চাষ করাতে হবে এই সপ্তাহে।', interval '2 days 6 hours'),
+  ('11', '06', '03', 'মানিকগঞ্জে এবার সরিষার ফুল খুব ভালো এসেছে। মৌমাছির বাক্স বসিয়েছি, ফলন আর মধু দুটোই বাড়বে আশা করি।', interval '7 hours'),
+  ('12', '07', '03', 'শীতের সকালে গরুর বাছুরকে চটের বস্তা দিয়ে ঢেকে রাখুন আর ঠান্ডা পানি খাওয়াবেন না। গত বছর আমার একটা বাছুর নিউমোনিয়ায় ভুগেছিল।', interval '1 day 9 hours'),
+  ('13', '02', '04', 'বাড়ির রান্নাঘরের সবজির খোসা, চায়ের পাতা আর শুকনো পাতা মিশিয়ে গর্তে রাখলে দেড় মাসে ভালো কম্পোস্ট হয়। শুধু মাঝে মাঝে উল্টে দিতে হয়।', interval '4 hours'),
+  ('14', '05', '04', 'ট্রাইকো-কম্পোস্ট কি সাধারণ কম্পোস্টের চেয়ে ভালো? দাম তো প্রায় দ্বিগুণ। কেউ ব্যবহার করে থাকলে জানাবেন।', interval '1 day 12 hours'),
+  ('15', '09', '05', 'ধানক্ষেতে মাছ ছাড়ার আগে আইল অন্তত এক ফুট উঁচু করে নিন, নইলে বৃষ্টিতে মাছ বের হয়ে যায়। কার্প আর তেলাপিয়া ভালো হয়।', interval '6 hours'),
+  ('16', '04', '05', 'পুকুরে হাঁস রাখলে কি মাছের ক্ষতি হয়? আমার পুকুর ছোট, ৩০ শতাংশের মতো।', interval '2 days'),
+  ('17', '05', '06', 'টমেটো গাছে খুঁটি দেওয়ার সময় এখনই। দেরি করলে ফলের ভারে ডাল ভেঙে যায়।', interval '50 minutes'),
+  ('18', '10', '06', 'আমার শিম গাছে ফুল আসছে কিন্তু ঝরে যাচ্ছে। সেচ কম হচ্ছে নাকি অন্য কিছু? ছবিসহ পোস্ট দিতে চেয়েছিলাম, নেট খারাপ।', interval '8 hours'),
+  ('19', '01', '06', 'লাল শাক তিন সপ্তাহে তোলা যায়, শীতে বাজারে দামও ভালো। জমির এক কোনায় হলেও লাগিয়ে দিন।', interval '1 day 6 hours'),
+  ('20', '08', '06', 'কেরাণীগঞ্জের পাইকাররা এবার বাঁধাকপি ১৫ টাকা পিস নিচ্ছে। ঢাকার কারওয়ান বাজারে নিলে ২২-২৫ পাওয়া যায়, কিন্তু গাড়ি ভাড়া আছে।', interval '3 days'),
+  ('21', '07', NULL, 'সবাইকে শুভ সকাল। আজ কুয়াশা অনেক, সকালে সেচ না দিয়ে দুপুরের দিকে দিন।', interval '1 hour 30 minutes'),
+  ('22', '06', NULL, 'কৃষি কার্ড দিয়ে সারের ভর্তুকি তুলতে ইউনিয়ন ডিজিটাল সেন্টারে গেলাম, দশ মিনিটেই হয়ে গেল। যাদের কার্ড নেই, এখনই করে নিন।', interval '10 hours'),
+  ('23', '04', NULL, 'মাটি পরীক্ষা করিয়েছেন কেউ? উপজেলা কৃষি অফিসে নমুনা দিলে বিনামূল্যে করে দেয়, রিপোর্ট পেতে দুই সপ্তাহ লাগে।', interval '1 day 18 hours'),
+  ('24', '10', NULL, 'প্রথমবার মাশরুম চাষ শুরু করলাম ঘরের এক কোনায়। খড় সিদ্ধ করে প্যাকেট বানিয়েছি, দেখি কেমন হয়!', interval '2 days 10 hours'),
+  ('25', '09', NULL, 'বৃষ্টির আগে ইউরিয়া দেবেন না, ধুয়ে চলে যায়। আবহাওয়ার খবর দেখে তারপর সার দিন।', interval '4 days'),
+  ('26', '01', NULL, 'গতকাল জমিতে প্রথম সরিষা তোলা শুরু করলাম। এবার বিঘাপ্রতি প্রায় ৬ মণ আশা করছি।', interval '5 days')
+) AS v(p, a, g, b, age)
+ON CONFLICT ("id") DO UPDATE SET "authorId" = EXCLUDED."authorId", "groupId" = EXCLUDED."groupId", "body" = EXCLUDED."body", "createdAt" = EXCLUDED."createdAt";
+
+-- Comments (Farmer Demo is "D").
+INSERT INTO "community_comments" ("id", "postId", "authorId", "body", "createdAt")
+SELECT ('00000000-0000-4000-8000-0000000c20' || c)::uuid, ('00000000-0000-4000-8000-0000000c10' || p)::uuid,
+       CASE WHEN a = 'D' THEN d.id ELSE ('00000000-0000-4000-8000-0000000c00' || a)::uuid END, b,
+       (SELECT "createdAt" FROM community_posts WHERE id = ('00000000-0000-4000-8000-0000000c10' || p)::uuid) + after
+FROM demo_farmer d, LATERAL (VALUES
+  ('01', '01', '02', 'খুব কাজের ভিডিও! আমাদের তিনটা গরু আছে, বায়োগ্যাস প্ল্যান্ট বানাতে কত খরচ হয় জানেন?', interval '20 minutes'),
+  ('02', '01', '08', 'ছোট প্ল্যান্ট ২৫-৩০ হাজার টাকায় হয়। উপজেলা পল্লী উন্নয়ন অফিসে খোঁজ নিন, ঋণও পাওয়া যায়।', interval '45 minutes'),
+  ('03', '01', 'D', 'ভিডিওটা সেভ করে রাখলাম, পরে দেখাব বাড়ির সবাইকে।', interval '1 hour'),
+  ('04', '02', '09', 'রুই, কাতলা, মৃগেল একসাথে দিলে পুকুরের তিন স্তরেই খাবার খায়, এটাই আসল কৌশল।', interval '1 hour'),
+  ('05', '02', '04', 'হাঁসের বিষ্ঠা মাছের খাবার হয়, তাহলে আমার প্রশ্নের উত্তর এখানেই পেয়ে গেলাম 😊', interval '3 hours'),
+  ('06', '03', '01', 'ধানে কীটনাশক দিলে মাছের কী হবে? এটা নিয়ে ভয় পাই।', interval '2 hours'),
+  ('07', '03', '03', 'ধান-মাছ চাষে কীটনাশক প্রায় লাগেই না, মাছই পোকা খেয়ে ফেলে। দিলেও মাছ আগে নালায় সরিয়ে নিতে হয়।', interval '3 hours'),
+  ('08', '04', 'D', 'আমিও রাতে পলিথিন দিচ্ছি। দিনে রোদ উঠলে সরিয়ে দিতে ভুলবেন না।', interval '15 minutes'),
+  ('09', '05', '09', 'গত সপ্তাহে ১৩০ টাকা নিয়েছে, বিএডিসির ডিলারের কাছে ১১০ টাকায় পাবেন।', interval '1 hour'),
+  ('10', '07', '01', 'হিমাগারে রাখার খরচ কেজিতে প্রায় ৭-৮ টাকা। দুই মাসে দাম না বাড়লে লোকসান।', interval '2 hours'),
+  ('11', '08', '05', 'ফেরোমন ফাঁদ দিয়েও দেখতে পারেন, আমার কাজে দিয়েছে।', interval '1 hour'),
+  ('12', '09', '10', 'আপা, কেঁচো কোথা থেকে কিনেছিলেন?', interval '2 hours'),
+  ('13', '09', '05', 'সাভার উপজেলা কৃষি অফিসের পাশে একজন বিক্রি করেন, ৫০০ টাকায় এক কেজি।', interval '3 hours'),
+  ('14', '11', '07', 'মাশাআল্লাহ! মধু বিক্রি করবেন? আমার লাগবে।', interval '1 hour'),
+  ('15', '16', '06', 'ক্ষতি হয় না, বরং উপকার। তবে ৩০ শতাংশে ১৫-২০টার বেশি হাঁস রাখবেন না।', interval '2 hours'),
+  ('16', '17', 'D', 'ধন্যবাদ আপা, আজই বাঁশ কিনে আনব।', interval '30 minutes'),
+  ('17', '18', '07', 'ফুল আসার সময় হালকা সেচ দিন আর বোরন সার একটু দিয়ে দেখুন।', interval '2 hours'),
+  ('18', '22', '02', 'কোন কাগজপত্র লাগে ভাই?', interval '1 hour'),
+  ('19', '22', '06', 'জাতীয় পরিচয়পত্র আর জমির খতিয়ানের কপি।', interval '2 hours'),
+  ('20', '24', '04', 'শুভকামনা! আলো যেন কম থাকে, আর বাতাস চলাচল রাখবেন।', interval '4 hours')
+) AS v(c, p, a, b, after)
+ON CONFLICT ("id") DO UPDATE SET "body" = EXCLUDED."body", "createdAt" = EXCLUDED."createdAt";
+
+-- Likes: each post gets a different handful of demo farmers; Farmer Demo likes a few.
+INSERT INTO "community_post_likes" ("postId", "userId")
+SELECT ('00000000-0000-4000-8000-0000000c10' || lpad(p::text, 2, '0'))::uuid, ('00000000-0000-4000-8000-0000000c00' || lpad(u::text, 2, '0'))::uuid
+FROM generate_series(1, 26) AS p, generate_series(1, 10) AS u
+WHERE (p * 7 + u * 3) % 10 < 3 + (p % 4)
+ON CONFLICT DO NOTHING;
+INSERT INTO "community_post_likes" ("postId", "userId")
+SELECT ('00000000-0000-4000-8000-0000000c10' || p)::uuid, d.id FROM demo_farmer d, unnest(ARRAY['01', '03', '09', '17']) AS p
+ON CONFLICT DO NOTHING;

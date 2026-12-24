@@ -10,6 +10,10 @@ import {
   loadAuthorContact, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, markNotificationsRead, reportPost, setPostLiked,
   type AuthorContact, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
 } from "@/server/community/community";
+import {
+  getFriendStatus, listGroups, removeFriend, respondFriendRequest, sendFriendRequest, setGroupMembership,
+  type FriendStatus, type GroupItem,
+} from "@/server/community/social";
 
 export type CommunityActionState = { ok: boolean; message: string };
 export type CommunitySectionResult<T> = { ok: true; data: T } | { ok: false };
@@ -72,20 +76,22 @@ function refusal(t: ReturnType<typeof copyFor>, reason: "session" | "role"): Com
   return { ok: false, message: reason === "session" ? t.session : t.farmerOnly };
 }
 
-export async function loadCommunityFeedAction(before?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
+export async function loadCommunityFeedAction(before?: string, groupId?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return { ok: false };
   const cursor = before ? z.string().datetime().safeParse(before) : null;
   if (cursor && !cursor.success) return { ok: false };
+  const group = groupId ? uuidSchema.safeParse(groupId) : null;
+  if (group && !group.success) return { ok: false };
   try {
-    return { ok: true, data: await listCommunityPosts(farmer.id, cursor?.data) };
+    return { ok: true, data: await listCommunityPosts(farmer.id, cursor?.data, group?.data) };
   } catch (error) {
     logger.error("Failed to load community feed.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
   }
 }
 
-/** Creates a post from a multipart form: `body` text and an optional `image` file. */
+/** Creates a post from a multipart form: `body` text, an optional `image` file (photo or video) and an optional `groupId`. */
 export async function createCommunityPostAction(_previous: CommunityActionState, formData: FormData): Promise<CommunityActionState> {
   const locale = String(formData.get("locale") ?? "en");
   const t = copyFor(locale);
@@ -94,6 +100,9 @@ export async function createCommunityPostAction(_previous: CommunityActionState,
   if (!parsedBody.success) return { ok: false, message: t.invalid };
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return refusal(t, farmer);
+  const groupField = formData.get("groupId");
+  const groupId = groupField ? uuidSchema.safeParse(groupField) : null;
+  if (groupId && !groupId.success) return { ok: false, message: t.invalid };
 
   let image: ImageInput | null = null;
   const file = formData.get("image");
@@ -107,7 +116,7 @@ export async function createCommunityPostAction(_previous: CommunityActionState,
   }
 
   try {
-    await createCommunityPost(farmer.id, { body: parsedBody.data, image });
+    await createCommunityPost(farmer.id, { body: parsedBody.data, image, groupId: groupId?.data });
     return { ok: true, message: t.posted };
   } catch (error) {
     logger.error("Failed to create community post.", { error: error instanceof Error ? error.message : "unknown" });
@@ -216,6 +225,64 @@ export async function loadAuthorContactAction(authorId: unknown): Promise<Commun
     return data ? { ok: true, data } : { ok: false };
   } catch (error) {
     logger.error("Failed to load author contact.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function loadFriendStatusAction(otherId: unknown): Promise<CommunitySectionResult<FriendStatus>> {
+  const id = uuidSchema.safeParse(otherId);
+  if (!id.success) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await getFriendStatus(farmer.id, id.data) };
+  } catch (error) {
+    logger.error("Failed to load friend status.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+const friendOpSchema = z.enum(["add", "accept", "decline", "remove"]);
+
+/** Add friend, accept or decline a request, or cancel/unfriend. Returns the new status. */
+export async function friendAction(otherId: unknown, op: unknown): Promise<CommunitySectionResult<FriendStatus>> {
+  const id = uuidSchema.safeParse(otherId);
+  const kind = friendOpSchema.safeParse(op);
+  if (!id.success || !kind.success || !(await canMutate())) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string" || farmer.id === id.data) return { ok: false };
+  try {
+    let status: FriendStatus | null = "none";
+    if (kind.data === "add") status = await sendFriendRequest(farmer.id, id.data);
+    else if (kind.data === "remove") await removeFriend(farmer.id, id.data);
+    else status = await respondFriendRequest(farmer.id, id.data, kind.data === "accept");
+    return status ? { ok: true, data: status } : { ok: false };
+  } catch (error) {
+    logger.error("Failed to update friendship.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function loadGroupsAction(locale: string): Promise<CommunitySectionResult<GroupItem[]>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await listGroups(farmer.id, locale) };
+  } catch (error) {
+    logger.error("Failed to load groups.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function setGroupMembershipAction(groupId: unknown, join: boolean): Promise<CommunitySectionResult<null>> {
+  const id = uuidSchema.safeParse(groupId);
+  if (!id.success || typeof join !== "boolean" || !(await canMutate())) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return (await setGroupMembership(farmer.id, id.data, join)) ? { ok: true, data: null } : { ok: false };
+  } catch (error) {
+    logger.error("Failed to update group membership.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
   }
 }

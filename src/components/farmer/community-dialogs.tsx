@@ -2,16 +2,19 @@
 
 import { useEffect, useId, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Phone, ShieldCheck } from "lucide-react";
+import { Phone, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import {
   addCommentAction,
+  friendAction,
   loadAuthorContactAction,
+  loadFriendStatusAction,
   loadCommentsAction,
   reportPostAction,
 } from "@/app/[locale]/community-actions";
 import type { AuthorContact, CommentItem } from "@/server/community/community";
+import type { FriendStatus } from "@/server/community/social";
 
 const overlayClass = "fixed inset-0 z-50 bg-black/45 backdrop-blur-sm";
 
@@ -235,7 +238,8 @@ export function AuthorContactDialog({ authorId, onClose }: { authorId: string; o
             {failed && <p className="text-sm text-destructive">{t("unavailable")}</p>}
             {contact && (
               <div className="space-y-3">
-                <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                <div className="flex items-start gap-3">
+                <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-base font-semibold">
                   {contact.fullName}
                   {contact.isExpert && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
@@ -244,6 +248,8 @@ export function AuthorContactDialog({ authorId, onClose }: { authorId: string; o
                     </span>
                   )}
                 </p>
+                {!contact.isExpert && <FriendButton userId={contact.id} />}
+                </div>
                 <p className="text-sm text-muted-foreground">{contact.isExpert ? t("expert") : t("farmer")}</p>
                 <div className="flex items-center gap-3 rounded-2xl bg-muted p-4">
                   <Phone className="size-4 text-primary" aria-hidden="true" />
@@ -265,5 +271,81 @@ export function AuthorContactDialog({ authorId, onClose }: { authorId: string; o
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+/** "Add friend" on a farmer's profile; follows the request through sent, accept and friends. */
+export function FriendButton({ userId }: { userId: string }) {
+  const t = useTranslations("community");
+  const [status, setStatus] = useState<FriendStatus | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    let active = true;
+    loadFriendStatusAction(userId).then((res) => {
+      if (active && res.ok) setStatus(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  if (!status || status === "self") return null;
+  const run = (op: "add" | "accept" | "remove") =>
+    startTransition(async () => {
+      const res = await friendAction(userId, op);
+      setFailed(!res.ok);
+      if (res.ok) setStatus(res.data);
+    });
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      {status === "none" && (
+        <Button type="button" size="sm" disabled={pending} onClick={() => run("add")}>
+          <UserPlus aria-hidden="true" className="size-4" />
+          {t("addFriend")}
+        </Button>
+      )}
+      {status === "outgoing" && (
+        <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => run("remove")} aria-label={t("cancelRequest")}>
+          {t("requestSent")}
+        </Button>
+      )}
+      {status === "incoming" && (
+        <Button type="button" size="sm" disabled={pending} onClick={() => run("accept")}>
+          <UserCheck aria-hidden="true" className="size-4" />
+          {t("acceptFriend")}
+        </Button>
+      )}
+      {status === "friends" && (
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium text-primary">
+          <UserCheck aria-hidden="true" className="size-4" />
+          {t("friends")}
+        </span>
+      )}
+      {failed && <p role="alert" className="text-xs text-destructive">{t("friendFailed")}</p>}
+    </div>
+  );
+}
+
+/** Accept / Decline under a friend-request notification. */
+export function FriendRequestButtons({ requesterId }: { requesterId: string }) {
+  const t = useTranslations("community");
+  const [result, setResult] = useState<"accepted" | "declined" | "failed" | null>(null);
+  const [pending, startTransition] = useTransition();
+  const run = (op: "accept" | "decline") =>
+    startTransition(async () => {
+      const res = await friendAction(requesterId, op);
+      setResult(res.ok ? (op === "accept" ? "accepted" : "declined") : "failed");
+    });
+  if (result === "accepted") return <p className="mt-2 text-xs font-semibold text-primary">{t("nowFriends")}</p>;
+  if (result === "declined") return <p className="mt-2 text-xs text-muted-foreground">{t("requestDeclined")}</p>;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" disabled={pending} onClick={() => run("accept")}>{t("acceptFriend")}</Button>
+      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run("decline")}>{t("declineFriend")}</Button>
+      {result === "failed" && <p role="alert" className="text-xs text-destructive">{t("friendFailed")}</p>}
+    </div>
   );
 }

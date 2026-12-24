@@ -45,6 +45,9 @@ model User {
   aiMessages                AiMessage[]
   communityPosts            CommunityPost[]
   savedItems                SavedItem[]
+  friendRequestsSent        Friendship[]              @relation("FriendRequester")
+  friendRequestsReceived    Friendship[]              @relation("FriendAddressee")
+  groupMemberships          CommunityGroupMember[]
   communityLikes            CommunityPostLike[]
   communityComments         CommunityComment[]
   communityReports          CommunityReport[]
@@ -264,6 +267,8 @@ model CommunityPost {
   notifications AppNotification[]
   reportActions CommunityReportAction[]
   savedBy       SavedItem[]
+  groupId       String?          @db.Uuid
+  group         CommunityGroup?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@index([createdAt(sort: Desc), id])
   @@index([authorId])
@@ -501,4 +506,48 @@ model SavedItem {
   @@unique([userId, suggestionTitle])
   @@index([userId, createdAt])
   @@map("saved_items")
+}
+
+/// Friend request between two farmers; ACCEPTED means friends. One row per pair (unique index in SQL).
+model Friendship {
+  requesterId String    @db.Uuid
+  addresseeId String    @db.Uuid
+  status      String    @default("PENDING") @db.VarChar(10)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  respondedAt DateTime? @db.Timestamptz(6)
+
+  requester User @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@id([requesterId, addresseeId])
+  @@index([addresseeId])
+  @@map("friendships")
+}
+
+/// Facebook-style group: a local upazila group (upazilaId set) or a topic group.
+model CommunityGroup {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(300)
+  upazilaId   Int?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  members CommunityGroupMember[]
+  posts   CommunityPost[]
+
+  @@map("community_groups")
+}
+
+model CommunityGroupMember {
+  groupId  String   @db.Uuid
+  userId   String   @db.Uuid
+  role     String   @default("MEMBER") @db.VarChar(10)
+  joinedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  group CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+  @@map("community_group_members")
 }

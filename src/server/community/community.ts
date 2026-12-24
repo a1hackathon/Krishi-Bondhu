@@ -19,6 +19,8 @@ export type PostItem = {
   /** Photo or video URL; see mediaType. */
   imageUrl: string | null;
   mediaType: "image" | "video" | null;
+  /** The group the post was shared in; null for the open feed. */
+  group: { id: string; name: string } | null;
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
@@ -30,7 +32,9 @@ export type CommentItem = { id: string; body: string; createdAt: string; author:
 
 export type NotificationItem = {
   id: string;
-  kind: "LIKE" | "COMMENT";
+  kind: "LIKE" | "COMMENT" | "FRIEND_REQUEST" | "FRIEND_ACCEPT";
+  /** For FRIEND_REQUEST: the request is still waiting for an answer. */
+  friendRequestPending: boolean;
   createdAt: string;
   isRead: boolean;
   actor: AuthorSummary;
@@ -75,9 +79,9 @@ export async function loadAuthors(tx: Parameters<Parameters<typeof withAuthRlsCo
  * notifications SELECT policy only lets the recipient read, so the actor's insert would be rejected.
  * The INSERT policy still requires actorId = caller and recipientId <> caller.
  */
-async function insertNotification(
+export async function insertNotification(
   tx: Parameters<Parameters<typeof withAuthRlsContext>[1]>[0],
-  input: { recipientId: string; actorId: string; postId: string; kind: "LIKE" | "COMMENT" },
+  input: { recipientId: string; actorId: string; postId: string | null; kind: NotificationItem["kind"] },
 ): Promise<void> {
   await tx.$executeRaw`INSERT INTO "notifications" ("recipientId", "actorId", "postId", "kind")
     VALUES (${input.recipientId}::uuid, ${input.actorId}::uuid, ${input.postId}::uuid, ${input.kind})`;
@@ -93,10 +97,11 @@ function summarize(row: AuthorRow | undefined): AuthorSummary {
   return { id, fullName: row?.fullName ?? "Farmer", isExpert: row?.isExpert ?? false, avatarUrl: row?.hasAvatar ? `/api/v1/users/${id}/avatar` : null };
 }
 
-export async function listCommunityPosts(userId: string, before?: string): Promise<{ items: PostItem[]; nextCursor: string | null }> {
+/** Newest posts first; with groupId, only that group's posts. */
+export async function listCommunityPosts(userId: string, before?: string, groupId?: string): Promise<{ items: PostItem[]; nextCursor: string | null }> {
   return withAuthRlsContext({ userId }, async (tx) => {
     const rows = await tx.communityPost.findMany({
-      where: before ? { createdAt: { lt: new Date(before) } } : undefined,
+      where: { ...(before ? { createdAt: { lt: new Date(before) } } : {}), ...(groupId ? { groupId } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: POST_PAGE_SIZE + 1,
       select: {
@@ -109,6 +114,7 @@ export async function listCommunityPosts(userId: string, before?: string): Promi
         likes: { where: { userId }, select: { userId: true } },
         reports: { where: { reporterId: userId }, select: { id: true } },
         savedBy: { where: { userId }, select: { id: true } },
+        group: { select: { id: true, name: true } },
       },
     });
     const pageRows = rows.slice(0, POST_PAGE_SIZE);
@@ -121,6 +127,7 @@ export async function listCommunityPosts(userId: string, before?: string): Promi
       isOwn: row.authorId === userId,
       imageUrl: row.imageMime ? `/api/v1/community/posts/${row.id}/image` : null,
       mediaType: mediaTypeOf(row.imageMime),
+      group: row.group,
       likeCount: row._count.likes,
       commentCount: row._count.comments,
       likedByMe: row.likes.length > 0,
@@ -135,11 +142,13 @@ export async function listCommunityPosts(userId: string, before?: string): Promi
   });
 }
 
-export async function createCommunityPost(userId: string, input: { body: string; image: ImageInput | null }): Promise<string> {
+/** Creates a post; with groupId the author must be a member (enforced by RLS). */
+export async function createCommunityPost(userId: string, input: { body: string; image: ImageInput | null; groupId?: string | null }): Promise<string> {
   return withAuthRlsContext({ userId }, async (tx) => {
     const row = await tx.communityPost.create({
       data: {
         authorId: userId,
+        groupId: input.groupId ?? null,
         body: input.body,
         imageData: input.image ? new Uint8Array(input.image.data) : null,
         imageMime: input.image ? input.image.mime : null,
@@ -257,11 +266,15 @@ export async function listNotifications(userId: string): Promise<{ items: Notifi
       tx.appNotification.count({ where: { recipientId: userId, readAt: null } }),
     ]);
     const authors = await loadAuthors(tx, rows.map((row) => row.actorId));
+    const pending = new Set(
+      (await tx.friendship.findMany({ where: { addresseeId: userId, status: "PENDING" }, select: { requesterId: true } })).map((row) => row.requesterId),
+    );
     return {
       unreadCount,
       items: rows.map((row) => ({
         id: row.id,
         kind: row.kind as NotificationItem["kind"],
+        friendRequestPending: row.kind === "FRIEND_REQUEST" && pending.has(row.actorId),
         createdAt: row.createdAt.toISOString(),
         isRead: row.readAt !== null,
         actor: summarize(authors.get(row.actorId)),

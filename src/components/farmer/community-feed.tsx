@@ -13,7 +13,7 @@ import {
 } from "@/app/[locale]/community-actions";
 import { setSavedAction } from "@/app/[locale]/farmer-actions";
 import type { NotificationItem, PostItem } from "@/server/community/community";
-import { AuthorContactDialog, CommentsSheet, ReportDialog } from "@/components/farmer/community-dialogs";
+import { AuthorContactDialog, CommentsSheet, FriendRequestButtons, ReportDialog } from "@/components/farmer/community-dialogs";
 import { ComposeDialog } from "@/components/farmer/community-compose";
 
 function initials(fullName: string) {
@@ -148,6 +148,8 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
 
   const notificationText = (item: NotificationItem) => {
     const name = item.actor.fullName;
+    if (item.kind === "FRIEND_REQUEST") return t("sentFriendRequest", { name });
+    if (item.kind === "FRIEND_ACCEPT") return t("acceptedFriendRequest", { name });
     return item.kind === "LIKE" ? t("likedYourPost", { name }) : t("commentedOnYourPost", { name });
   };
 
@@ -198,6 +200,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                       <li key={item.id} className={`rounded-xl p-3 text-sm ${item.isRead ? "bg-muted/40" : "bg-primary-soft"}`}>
                         <p className="font-medium">{notificationText(item)}</p>
                         {item.postPreview && <p className="mt-1 truncate text-xs text-muted-foreground">{item.postPreview}</p>}
+                        {item.friendRequestPending && <FriendRequestButtons requesterId={item.actor.id} />}
                       </li>
                     ))}
                   </ul>
@@ -252,7 +255,10 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                         <span className="rounded-full bg-success-soft px-2 py-0.5 text-[0.65rem] font-semibold text-success">{t("expert")}</span>
                       )}
                     </span>
-                    <span className="block text-xs text-muted-foreground">{timeAgo(post.createdAt, now, locale, t("justNow"))}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {timeAgo(post.createdAt, now, locale, t("justNow"))}
+                      {post.group && <> · {t("inGroup", { group: post.group.name })}</>}
+                    </span>
                   </span>
                 </button>
 
