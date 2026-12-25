@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Search, SendHorizontal } from "lucide-react";
+import { MessageCircle, Search, SendHorizontal, UserRoundX } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   dismissFriendSuggestionAction, friendAction, loadConversationsAction, loadFriendSuggestionsAction, loadFriendsAction,
   openThreadAction, sendDirectMessageAction,
@@ -141,6 +142,57 @@ export function YourFriendsView({ onBack, onOpenUser }: { onBack: () => void; on
   );
 }
 
+/** The Friends window (from Me): every friend, with Chat and Unfriend (after a confirmation) on each row. */
+export function FriendsWindow({ onOpenUser, onMessage }: { onOpenUser: (id: string) => void; onMessage: (id: string) => void }) {
+  const t = useTranslations("communityMobile");
+  const loaded = useLoad(loadFriendsAction);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState<AuthorSummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const friends = loaded && loaded !== "failed" ? loaded.friends.filter((p) => !removed.includes(p.id)) : [];
+  const unfriend = (person: AuthorSummary) => startTransition(async () => {
+    const res = await friendAction(person.id, "remove");
+    setFailed(!res.ok);
+    if (res.ok) { setRemoved((list) => [...list, person.id]); setConfirm(null); }
+  });
+  const iconButton = "grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <div data-testid="mobile-friends" className="-mx-4 -mt-4">
+      {loaded === null ? <ListSkeleton /> : loaded === "failed" ? <Failed /> : friends.length === 0 ? (
+        <p className="px-4 py-6 text-sm text-muted-foreground">{t("noFriends")}</p>
+      ) : (
+        <ul>
+          {friends.map((p) => (
+            <PersonRow key={p.id} person={p} onOpen={() => onOpenUser(p.id)}>
+              <button type="button" aria-label={t("chatWith", { name: p.fullName })} onClick={() => onMessage(p.id)} className={`${iconButton} text-primary`}>
+                <MessageCircle aria-hidden="true" className="size-5" />
+              </button>
+              <button type="button" aria-label={t("unfriendName", { name: p.fullName })} onClick={() => { setFailed(false); setConfirm(p); }} className={`${iconButton} text-destructive`}>
+                <UserRoundX aria-hidden="true" className="size-5" />
+              </button>
+            </PersonRow>
+          ))}
+        </ul>
+      )}
+      <DialogPrimitive.Root open={confirm !== null} onOpenChange={(open) => { if (!open) setConfirm(null); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(90vw,24rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-card p-6 shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95">
+            <DialogPrimitive.Title className="text-lg font-bold">{t("unfriendTitle", { name: confirm?.fullName ?? "" })}</DialogPrimitive.Title>
+            <DialogPrimitive.Description className="mt-2 text-sm text-muted-foreground">{t("unfriendBody")}</DialogPrimitive.Description>
+            {failed && <p role="alert" className="mt-3 text-sm text-destructive">{t("loadFailed")}</p>}
+            <div className="mt-6 flex justify-end gap-2">
+              <DialogPrimitive.Close asChild><Button type="button" variant="outline">{t("cancel")}</Button></DialogPrimitive.Close>
+              <Button type="button" variant="destructive" disabled={pending} onClick={() => confirm && unfriend(confirm)}>{t("unfriend")}</Button>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    </div>
+  );
+}
+
 /** Messages tab: one item per conversation, newest first. */
 export function MessagesSection({ onOpen }: { onOpen: (userId: string) => void }) {
   const t = useTranslations("communityMobile");
@@ -236,7 +288,7 @@ export function ThreadView({ userId, onBack, onOpenUser }: { userId: string; onB
         </ol>
       )}
       <div ref={endRef} />
-      <form onSubmit={send} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex items-center gap-2 border-t border-border bg-background px-3 py-2">
+      <form onSubmit={send} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-0 flex items-center gap-2 border-t border-border bg-background px-3 py-2">
         <label htmlFor="dm-draft" className="sr-only">{t("messagePlaceholder")}</label>
         <input
           id="dm-draft"

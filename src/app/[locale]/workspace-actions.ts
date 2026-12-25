@@ -4,8 +4,10 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isSameOriginAction } from "@/server/auth/csrf";
 import { getLocationData } from "@/server/location/queries";
-import { getCurrentUser } from "@/server/auth/service";
-import { updateAccountLocation, updateAccountName } from "@/server/profile";
+import { getCurrentUser, signOut } from "@/server/auth/service";
+import { deleteOwnFarmerAccount, setOwnAvatar, updateAccountLocation, updateAccountName } from "@/server/profile";
+import { detectMediaMime } from "@/server/community/community";
+import { redirect } from "next/navigation";
 import { getOfficerDocument, listPendingOfficers, verifyOfficer, type PendingOfficer } from "@/server/officer-verification";
 import {
   listReports,
@@ -405,4 +407,41 @@ export async function updateProfileLocationAction(
     logger.error("Profile location update failed.", { errorCode: error instanceof Error ? error.name : "unknown" });
     return { ok: false, message: t.unavailable };
   }
+}
+
+const MAX_AVATAR_BYTES = 1024 * 1024;
+
+/** Saves the signed-in farmer's profile picture (the client sends the centre square, at most 1 MB). */
+export async function uploadAvatarAction(formData: FormData): Promise<{ ok: true; url: string } | { ok: false; reason: "size" | "type" | "failed" }> {
+  if (!(await isSameOriginAction(await headers()))) return { ok: false, reason: "failed" };
+  const user = await getCurrentUser();
+  if (!user || user.role !== "FARMER") return { ok: false, reason: "failed" };
+  const file = formData.get("avatar");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, reason: "type" };
+  if (file.size > MAX_AVATAR_BYTES) return { ok: false, reason: "size" };
+  const data = Buffer.from(await file.arrayBuffer());
+  const mime = detectMediaMime(data);
+  if (mime !== "image/jpeg" && mime !== "image/png" && mime !== "image/webp") return { ok: false, reason: "type" };
+  try {
+    await setOwnAvatar(user.id, mime, data);
+  } catch (error) {
+    logger.error("Failed to save profile picture.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, reason: "failed" };
+  }
+  return { ok: true, url: `/api/v1/users/${user.id}/avatar?v=${Date.now()}` };
+}
+
+/** Deletes (anonymises) the signed-in farmer's account, then returns to sign-in. */
+export async function deleteAccountAction(locale: string): Promise<{ ok: false }> {
+  if (!(await isSameOriginAction(await headers()))) return { ok: false };
+  const user = await getCurrentUser();
+  if (!user || user.role !== "FARMER") return { ok: false };
+  try {
+    await deleteOwnFarmerAccount(user.id);
+  } catch (error) {
+    logger.error("Failed to delete account.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+  await signOut();
+  redirect(locale === "bn" ? "/bn" : "/en");
 }

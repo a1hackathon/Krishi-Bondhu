@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, CheckCircle2, CircleHelp, ClipboardList, House, Leaf, LogOut, MapPin, MessageCircle, MessagesSquare, Pencil, ShieldCheck, Sparkles, Sprout, Users, X } from "lucide-react";
+import { CalendarDays, CheckCircle2, CircleHelp, ClipboardList, House, Leaf, LogOut, MapPin, MessageCircle, MessagesSquare, Pencil, ShieldCheck, Sprout, Users, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { FarmerHome } from "@/components/farmer/farmer-home";
 import { FarmerSuggestions } from "@/components/farmer/farmer-suggestions";
@@ -15,8 +15,7 @@ import { AccountDirectory, AdminHome, AlertDirectory, ReportDirectory } from "@/
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LocationPicker, type LocationSelection } from "@/components/location-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/[locale]/auth-actions";
 import { approveOfficerAction, loadLocationOptionsAction, loadOfficerDocumentAction, loadOpenReportCountAction, loadPendingOfficersAction, updateProfileLocationAction, updateProfileNameAction, type ProfileActionState } from "@/app/[locale]/workspace-actions";
 import type { LocationData } from "@/server/location/types";
@@ -96,7 +95,8 @@ function NavItem({ section, active, compact, badge, onClick }: { section: Sectio
   );
 }
 
-function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose: () => void }) {
+/** Name, phone and location editing; a dialog in the workspace, or the farmer app's Account Info window when `inline`. */
+export function ProfileDialog({ profile, onClose, inline = false }: { profile: AccountProfile; onClose: () => void; inline?: boolean }) {
   const t = useTranslations("workspace");
   const locale = useLocale();
   const router = useRouter();
@@ -154,29 +154,15 @@ function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose:
       ].filter(Boolean).join(", ")
     : t("notSet");
 
-  return (
-    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[min(90vh,52rem)] w-[min(94vw,40rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl focus:outline-none">
-          <div className="flex items-start justify-between border-b border-border px-5 py-4 sm:px-7">
-            <div>
-              {view === "location" && <button type="button" onClick={() => setView("profile")} className="mb-1 text-xs font-medium text-primary hover:underline">← {t("back")}</button>}
-              <DialogPrimitive.Title className="text-lg font-semibold">{view === "profile" ? t("profile") : t("editLocation")}</DialogPrimitive.Title>
-              <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">{view === "profile" ? profile.fullName : t("locationHelp")}</DialogPrimitive.Description>
-            </div>
-            <DialogPrimitive.Close asChild>
-              <Button variant="ghost" size="icon" aria-label={t("close")}><X aria-hidden="true" /></Button>
-            </DialogPrimitive.Close>
-          </div>
-
+  const body = (
+    <>
           {view === "profile" ? (
             <div className="space-y-4 overflow-y-auto p-5 sm:p-7">
-              <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
+              {!inline && <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
                 <span className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-xl font-semibold text-primary-foreground" aria-label={`${t("profileInitials")}: ${initials(profile.fullName)}`}>{initials(profile.fullName)}</span>
                 <div className="min-w-0 flex-1"><p className="font-semibold">{profile.fullName}</p><p className="mt-1 text-sm text-muted-foreground">{t(profile.role === "FARMER" ? "roleFarmer" : profile.role === "OFFICER" ? "roleOfficer" : "roleAdmin")}</p></div>
                 <Button type="button" variant="outline" size="icon" aria-label={t("photo")} onClick={() => setPhotoNotice(true)}><Pencil aria-hidden="true" /></Button>
-              </div>
+              </div>}
               {photoNotice && <p role="status" className="rounded-xl border border-warning bg-warning-soft px-4 py-3 text-sm">{t("photoUnavailable")}</p>}
 
               <section className="rounded-2xl border border-border p-4">
@@ -203,13 +189,16 @@ function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose:
                 <p className="text-sm text-muted-foreground">{locationLabel}</p>
               </section>
 
-              <form action={signOutAction}>
-                <input type="hidden" name="locale" value={locale} />
-                <Button type="submit" variant="destructive" className="w-full"><LogOut aria-hidden="true" />{t("logout")}</Button>
-              </form>
+              {!inline && (
+                <form action={signOutAction}>
+                  <input type="hidden" name="locale" value={locale} />
+                  <Button type="submit" variant="destructive" className="w-full"><LogOut aria-hidden="true" />{t("logout")}</Button>
+                </form>
+              )}
             </div>
           ) : (
             <div className="space-y-5 overflow-y-auto p-5 sm:p-7">
+              {inline && <h2 className="text-lg font-semibold">{t("editLocation")}</h2>}
               {loadingLocation && <div aria-live="polite" className="animate-pulse space-y-3"><div className="h-11 rounded-xl bg-muted" /><div className="h-11 rounded-xl bg-muted" /><div className="h-11 rounded-xl bg-muted" /></div>}
               {locationError && <p role="alert" className="text-sm text-destructive">{locationError}</p>}
               {locationData && <LocationPicker {...locationData} selection={selection} onChange={(next) => { setSelection(next); setLocationState(initialActionState); }} />}
@@ -217,6 +206,27 @@ function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose:
               <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setView("profile")}>{t("cancel")}</Button><Button type="button" disabled={!locationReady || loadingLocation} onClick={saveLocation}>{t("saveLocation")}</Button></div>
             </div>
           )}
+    </>
+  );
+  if (inline) return <div className="-mx-5 -mt-5 sm:-mx-7 sm:-mt-7">{body}</div>;
+
+  return (
+    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
+        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[min(90vh,52rem)] w-[min(94vw,40rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl focus:outline-none">
+          <div className="flex items-start justify-between border-b border-border px-5 py-4 sm:px-7">
+            <div>
+              {view === "location" && <button type="button" onClick={() => setView("profile")} className="mb-1 text-xs font-medium text-primary hover:underline">← {t("back")}</button>}
+              <DialogPrimitive.Title className="text-lg font-semibold">{view === "profile" ? t("profile") : t("editLocation")}</DialogPrimitive.Title>
+              <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">{view === "profile" ? profile.fullName : t("locationHelp")}</DialogPrimitive.Description>
+            </div>
+            <DialogPrimitive.Close asChild>
+              <Button variant="ghost" size="icon" aria-label={t("close")}><X aria-hidden="true" /></Button>
+            </DialogPrimitive.Close>
+          </div>
+
+          {body}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -372,8 +382,6 @@ export function WorkspaceShell({ profile }: { profile: AccountProfile }) {
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">{homeDescription}</p>
                 <div className="mt-6 flex flex-wrap gap-3">
                   {!profile.location && <Button type="button" variant="outline" onClick={() => setProfileOpen(true)}><MapPin aria-hidden="true" />{t("setLocation")}</Button>}
-                  {/* Entry to the mobile Home redesign canvas (src/app/[locale]/new-home). */}
-                  <Link href="/new-home" className={buttonVariants()}><Sparkles aria-hidden="true" />{t("tryNewDesign")}</Link>
                 </div>
               </section>
             ) : null}

@@ -188,7 +188,7 @@ export function KrishiAiAssistant({
     <div
       className={inWindow
         // Fills the space between the app's top and bottom bars, on the app background.
-        ? "fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] top-[calc(4rem+1px+env(safe-area-inset-top))] mx-auto flex max-w-lg flex-col overflow-hidden bg-background"
+        ? "fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] top-[calc(4rem+1px+env(safe-area-inset-top))] lg:bottom-0 lg:left-72 lg:max-w-3xl mx-auto flex max-w-lg flex-col overflow-hidden bg-background"
         : "flex h-[min(82vh,46rem)] flex-col rounded-3xl border border-border bg-card shadow-sm overflow-hidden"}
       data-testid="krishi-ai-assistant"
     >

@@ -99,6 +99,7 @@ export function CropTrackerWindow({ toolbar, focusId, onAsk }: { toolbar: HTMLEl
                 return (
                   <li key={plan.id} id={`crop-${plan.id}`} className="scroll-mt-24">
                     <SelectableRow
+                      as="div"
                       selection={{ selecting, selected: selected.has(plan.id), onToggle: () => toggle(plan.id) }}
                       trailing={
                         <span className="flex shrink-0 items-center gap-1">

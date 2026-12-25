@@ -2,28 +2,13 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Bookmark, BookmarkOff, ChevronRight, Play, Sparkles } from "lucide-react";
+import { ArrowLeft, BookmarkOff, Play, Sparkles } from "lucide-react";
 import { loadSavedItemsAction, removeSavedItemAction } from "@/app/[locale]/farmer-actions";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import { SectionError, useSection } from "@/components/farmer/farmer-shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SavedItem } from "@/server/farmer/saved";
 
-/** The "Me" tab: the farmer's own options as a list; Saved is the first. */
-export function ProfileWindow({ onOpenSaved }: { onOpenSaved: () => void }) {
-  const t = useTranslations("profileMobile");
-  return (
-    <ul data-testid="mobile-profile" className="overflow-hidden rounded-3xl bg-card shadow-sm">
-      <li>
-        <button type="button" onClick={onOpenSaved} className="flex min-h-14 w-full items-center gap-3 px-5 text-left text-base font-medium outline-none transition-colors hover:bg-muted focus-visible:bg-muted">
-          <Bookmark aria-hidden="true" className="size-5 text-primary" />
-          <span className="flex-1">{t("saved")}</span>
-          <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
-        </button>
-      </li>
-    </ul>
-  );
-}
 
 const kinds = ["all", "post", "suggestion"] as const;
 type Kind = (typeof kinds)[number];

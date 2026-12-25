@@ -24,6 +24,7 @@ export type AccountProfile = {
   fullName: string;
   role: UserRole;
   location: AccountLocation | null;
+  avatarUrl: string | null;
 };
 
 type ProfileRow = {
@@ -31,6 +32,7 @@ type ProfileRow = {
   phoneNumber: string;
   fullName: string;
   role: UserRole;
+  hasAvatar: boolean;
   divisionId: number | null;
   divisionName: string | null;
   divisionBnName: string | null;
@@ -52,6 +54,7 @@ export async function getAccountProfile(userId: string): Promise<AccountProfile 
       u."phoneNumber",
       u."fullName",
       u.role,
+      u."avatarMime" IS NOT NULL AS "hasAvatar",
       d.division_id AS "divisionId",
       dv.name AS "divisionName",
       dv.bn_name AS "divisionBnName",
@@ -92,7 +95,8 @@ export async function getAccountProfile(userId: string): Promise<AccountProfile 
       }
     : null;
 
-  return { id: row.id, phoneNumber: row.phoneNumber, fullName: row.fullName, role: row.role, location };
+  const avatarUrl = row.hasAvatar ? `/api/v1/users/${row.id}/avatar` : null;
+  return { id: row.id, phoneNumber: row.phoneNumber, fullName: row.fullName, role: row.role, location, avatarUrl };
 }
 
 export async function updateAccountName(userId: string, firstName: string, lastName: string): Promise<boolean> {
@@ -140,4 +144,14 @@ export async function updateAccountLocation(
     });
     return result.count === 1;
   });
+}
+
+/** Replaces the signed-in user's profile picture; the caller has checked the type and size. */
+export async function setOwnAvatar(userId: string, mime: "image/jpeg" | "image/png" | "image/webp", data: Buffer): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.user.updateMany({ where: { id: userId }, data: { avatarMime: mime, avatarData: new Uint8Array(data) } }));
+}
+
+/** Anonymises the signed-in farmer's account and ends its sessions (see delete_own_farmer_account()). */
+export async function deleteOwnFarmerAccount(userId: string): Promise<void> {
+  await withAuthRlsContext({ userId }, (tx) => tx.$executeRaw`SELECT delete_own_farmer_account()`);
 }

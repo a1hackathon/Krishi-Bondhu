@@ -40,15 +40,20 @@ function getServerSnapshot(): Theme {
   return "light";
 }
 
-export function ThemeToggle() {
+/** The current theme, and a setter that remembers the choice on this device. */
+export function useTheme(): [Theme, (next: Theme) => void] {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const t = useTranslations("theme");
-
-  const toggle = () => {
-    const next: Theme = theme === "dark" ? "light" : "dark";
+  const set = (next: Theme) => {
     localStorage.setItem(STORAGE_KEY, next);
     applyTheme(next);
   };
+  return [theme, set];
+}
+
+export function ThemeToggle() {
+  const [theme, setTheme] = useTheme();
+  const t = useTranslations("theme");
+  const toggle = () => setTheme(theme === "dark" ? "light" : "dark");
 
   const Icon = theme === "dark" ? Sun : Moon;
 

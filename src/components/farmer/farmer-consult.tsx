@@ -227,7 +227,7 @@ function EmptyCard({ text }: { text: string }) {
   return <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">{text}</p>;
 }
 
-function CancelButton({ consultation, nowMs, onDone, setNotice }: { consultation: ConsultationItem; nowMs: number; onDone: () => void; setNotice: (text: string) => void }) {
+export function CancelButton({ consultation, nowMs, onDone, setNotice }: { consultation: ConsultationItem; nowMs: number; onDone: () => void; setNotice: (text: string) => void }) {
   const t = useTranslations("consult");
   const locale = useLocale();
   const [pending, startTransition] = useTransition();

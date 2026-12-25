@@ -223,7 +223,7 @@ function AddFab({ onPick }: { onPick: (kind: Kind) => void }) {
     <>
       {open && <button type="button" aria-hidden="true" tabIndex={-1} className="fixed inset-0 z-30 cursor-default bg-black/25 animate-in fade-in-0" onClick={() => setOpen(false)} />}
       {open && (
-        <ul id="finance-add-actions" className="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-6 z-30 flex flex-col items-end gap-3">
+        <ul id="finance-add-actions" className="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-6 lg:bottom-28 lg:right-10 z-30 flex flex-col items-end gap-3">
           {actions.map(({ kind, label, icon: Icon, tone }, index) => (
             <li key={kind} className="animate-in fade-in-0 slide-in-from-bottom-2" style={{ animationDelay: `${(actions.length - 1 - index) * 40}ms`, animationFillMode: "backwards" }}>
               <button type="button" onClick={() => { setOpen(false); onPick(kind); }} className="group flex items-center gap-3 outline-none">

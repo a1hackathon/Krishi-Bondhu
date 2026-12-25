@@ -6,7 +6,7 @@ import { Heart, MapPin, MessageCircle, Phone, Stethoscope } from "lucide-react";
 import { loadConsultAction, openThreadAction, setExpertFavoriteAction } from "@/app/[locale]/consult-actions";
 import type { ConsultationItem, ExpertCard, Specialty } from "@/server/consult/consult";
 import { ChatSheet, formatDhakaDay, formatDhakaTime } from "@/components/consult/consult-shared";
-import { BookingDialog } from "@/components/farmer/farmer-consult";
+import { BookingDialog, CancelButton } from "@/components/farmer/farmer-consult";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { appointmentDue, splitAppointments } from "./appointments";
@@ -15,6 +15,8 @@ import { shortTimeParts } from "./short-time";
 type Data = { experts: ExpertCard[]; consultations: ConsultationItem[] };
 type Filter = "all" | "active" | Specialty | "online" | "physical" | "favorites";
 const filters: Filter[] = ["all", "active", "CROP_DOCTOR", "SOIL_FERTILIZER", "LIVESTOCK", "MARKET_ADVICE", "online", "physical", "favorites"];
+
+type Cancel = { onDone: () => void; setNotice: (text: string) => void };
 
 function useConsultData() {
   const [data, setData] = useState<Data | null>(null);
@@ -40,7 +42,8 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 /** One appointment: when, the doctor, phone, place for a visit, the reason, and an Online/Physical badge. */
-function AppointmentCard({ item, nowMs, when }: { item: ConsultationItem; nowMs: number; when: "countdown" | "due" }) {
+/** `cancel` (Appointments window only) adds Cancel booking to booked appointments that have not started. */
+function AppointmentCard({ item, nowMs, when, cancel }: { item: ConsultationItem; nowMs: number; when: "countdown" | "due"; cancel?: Cancel }) {
   const t = useTranslations("consultMobile");
   const consult = useTranslations("consult");
   const locale = useLocale();
@@ -78,11 +81,12 @@ function AppointmentCard({ item, nowMs, when }: { item: ConsultationItem; nowMs:
           <p className="mt-0.5 text-sm leading-relaxed">{item.reason}</p>
         </blockquote>
       )}
+      {cancel && <CancelButton consultation={item} nowMs={nowMs} onDone={cancel.onDone} setNotice={cancel.setNotice} />}
     </li>
   );
 }
 
-function TodaySection({ data, nowMs }: { data: Data | null; nowMs: number }) {
+function TodaySection({ data, nowMs, cancel }: { data: Data | null; nowMs: number; cancel?: Cancel }) {
   const t = useTranslations("consultMobile");
   const today = data ? splitAppointments(data.consultations, nowMs).today : [];
   return (
@@ -91,7 +95,7 @@ function TodaySection({ data, nowMs }: { data: Data | null; nowMs: number }) {
       {!data ? <Skeleton className="mt-3 h-36 w-full rounded-3xl" /> : today.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("noToday")}</p>
       ) : (
-        <ul className="mt-3 space-y-3">{today.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="countdown" />)}</ul>
+        <ul className="mt-3 space-y-3">{today.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="countdown" cancel={cancel} />)}</ul>
       )}
     </section>
   );
@@ -232,17 +236,20 @@ export function ConsultWindow({ onSeeAppointments }: { onSeeAppointments: () => 
 export function AppointmentsWindow() {
   const t = useTranslations("consultMobile");
   const { data, failed, nowMs, reload } = useConsultData();
+  const [notice, setNotice] = useState<string | null>(null);
   const other = data ? splitAppointments(data.consultations, nowMs).other : [];
   if (failed && !data) return <LoadError onRetry={reload} />;
+  const cancel: Cancel = { onDone: reload, setNotice };
   return (
     <div data-testid="mobile-appointments" className="space-y-6">
-      <TodaySection data={data} nowMs={nowMs} />
+      {notice && <p role="status" className="rounded-2xl bg-primary-soft px-4 py-3 text-sm font-medium">{notice}</p>}
+      <TodaySection data={data} nowMs={nowMs} cancel={cancel} />
       <section aria-labelledby="other-appointments">
         <h2 id="other-appointments" className="text-lg font-bold">{t("other")}</h2>
         {!data ? <Skeleton className="mt-3 h-36 w-full rounded-3xl" /> : other.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{t("noOther")}</p>
         ) : (
-          <ul className="mt-3 space-y-3">{other.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="due" />)}</ul>
+          <ul className="mt-3 space-y-3">{other.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="due" cancel={cancel} />)}</ul>
         )}
       </section>
     </div>

@@ -51,17 +51,19 @@ function useShortTime() {
 }
 
 /** The Community window: a sub top bar with Feed, Friends, Messages, Profile and Saved. */
-export function CommunityWindow({ initialSection = "feed", savedPost, onCloseSaved, onAskAi, onOpenSaved }: {
+export function CommunityWindow({ initialSection = "feed", savedPost, startWith, onCloseSaved, onAskAi, onOpenSaved }: {
   initialSection?: Section;
   /** Opens straight on a saved post; Back from it calls onCloseSaved. */
   savedPost?: { savedId: string; postId: string };
+  /** Opens a person's profile or the chat with them on top of `initialSection` (from the Friends window). */
+  startWith?: { kind: "user" | "thread"; id: string };
   onCloseSaved?: () => void;
   onAskAi: (postId: string) => void;
   onOpenSaved: (item: SavedItem) => void;
 }) {
   const t = useTranslations("communityMobile");
   const [section, setSection] = useState<Section>(initialSection);
-  const [stack, setStack] = useState<Opened[]>(savedPost ? [{ kind: "saved", ...savedPost }] : []);
+  const [stack, setStack] = useState<Opened[]>(savedPost ? [{ kind: "saved", ...savedPost }] : startWith ? [startWith] : []);
   const opened = stack.at(-1);
   const [me, setMe] = useState<AuthorSummary | null>(null);
 
@@ -182,7 +184,7 @@ function useToast(): [ReactNode, (message: string) => void] {
     return () => window.clearTimeout(timer);
   }, [message]);
   const node = message && (
-    <p role="status" className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg">
+    <p role="status" className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 lg:bottom-8 lg:left-[calc(50%+9rem)] z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg">
       {message}
     </p>
   );
@@ -214,10 +216,15 @@ function PostList({ links, groupId, authorId, postId, header }: { links: Links; 
 
   const update = (id: string, change: (post: PostItem) => PostItem) => setPosts((list) => list && list.map((p) => (p.id === id ? change(p) : p)));
 
+  // Taps on one post can overlap; only the latest tap's reply may set the state.
+  const likeTaps = useRef(new Map<string, number>());
   const toggleLike = async (post: PostItem) => {
     const next = !post.likedByMe;
+    const tap = (likeTaps.current.get(post.id) ?? 0) + 1;
+    likeTaps.current.set(post.id, tap);
     update(post.id, (p) => ({ ...p, likedByMe: next, likeCount: p.likeCount + (next ? 1 : -1) }));
     const res = await setPostLikedAction(post.id, next, locale);
+    if (likeTaps.current.get(post.id) !== tap) return;
     update(post.id, (p) => (res.ok ? { ...p, ...res.data } : { ...p, likedByMe: post.likedByMe, likeCount: post.likeCount }));
   };
 

@@ -17,9 +17,9 @@ test("farmer sends an alert to the AI assistant with AI Help", async ({ page }) 
   await page.getByLabel("Phone number").fill(phone);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expect(page.getByRole("main", { name: "Home" })).toBeVisible({ timeout: actionTimeout });
 
-  const alertCard = page.getByTestId("farmer-alerts");
+  const alertCard = page.getByRole("region", { name: "Alerts" });
   await expect(alertCard).toBeVisible({ timeout: actionTimeout });
 
   // The card shows no location or deadline line; only the title, body and AI Help button.
@@ -28,7 +28,7 @@ test("farmer sends an alert to the AI assistant with AI Help", async ({ page }) 
   await expect(helpButton).toBeVisible();
 
   // Read the alert title so the sent message can be checked against it.
-  const alertTitle = (await alertCard.locator("li p.font-semibold").first().textContent())?.trim() ?? "";
+  const alertTitle = (await alertCard.locator("article h3").first().textContent())?.trim() ?? "";
   expect(alertTitle.length).toBeGreaterThan(0);
 
   await helpButton.click();

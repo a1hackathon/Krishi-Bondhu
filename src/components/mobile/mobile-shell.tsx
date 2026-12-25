@@ -1,10 +1,9 @@
 "use client";
 
-import { createElement, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { BellRing, CalendarClock, ChevronLeft, House, ListChecks, Menu, Wallet, Wheat, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { CalendarClock, House, Map as MapIcon, ListChecks, Menu, Wallet, Wheat, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
 import { AllAlerts } from "./all-alerts";
@@ -15,13 +14,19 @@ import { CropTrackerWindow } from "./crop-tracker-window";
 import { SuggestionsWindow } from "./suggestions-window";
 import { AppointmentsWindow, ConsultWindow } from "./consult-window";
 import { CommunityWindow, type Section as CommunitySection } from "./community-window";
-import { ProfileWindow, SavedItemWindow, SavedWindow } from "./saved-window";
+import { SavedItemWindow, SavedWindow } from "./saved-window";
+import { MeWindow } from "./me-window";
+import { FriendsWindow } from "./community-social";
+import { ProfileDialog } from "@/components/workspace/workspace-shell";
+import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import type { SavedItem } from "@/server/farmer/saved";
 import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
 import { TaskWidget } from "./task-widget";
 import { TasksWindow } from "./tasks-window";
 import { fabClass } from "./window-toolbar";
-import { Link } from "@/i18n/navigation";
+import type { AccountProfile } from "@/server/profile";
+import { NotificationsButton } from "./notifications-button";
+import { LandCard } from "@/components/farmer/land-and-crop-cards";
 
 type Tab = { id: "home" | "suggestions" | "community" | "consult" | "you"; icon: LucideIcon };
 
@@ -35,18 +40,25 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cropTracker" | "saved" | "savedItem" | "appointments";
+type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cropTracker" | "saved" | "savedItem" | "appointments" | "land" | "accountInfo" | "friends";
 
 // List windows put their own actions (search, selection) in the top bar and their own add FAB.
 const listWindows: Window[] = ["tasks", "finance", "cropTracker"];
-const noFab: Window[] = ["assistant", "community", "savedItem", "consult", "appointments"];
+const noFab: Window[] = ["assistant", "community", "savedItem", "consult", "appointments", "you", "saved", "accountInfo", "friends"];
+// Windows opened from Me; Back on Me skips them and returns to where Me was opened from.
+const meChildren: Window[] = ["you", "accountInfo", "friends", "saved", "savedItem"];
 
-/** Mobile-first shell under redesign: app bars, navigation drawer and the Krishi AI FAB. */
-export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPlace: string | null; appVersion: string; isFarmer: boolean }) {
+/**
+ * The farmer app. Phones: top bar, navigation drawer, bottom bar and the Krishi AI FAB.
+ * Desktop (lg and up): drawer and bottom bar become one fixed sidebar with a Krishi AI button, and content widens.
+ */
+export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = false }: { profile: AccountProfile; weatherPlace: string | null; appVersion: string; startOnMe?: boolean }) {
   const t = useTranslations("workspace");
   const nav = useTranslations("mobileNav");
   // Krishi AI opens from the FAB; Alerts, Tasks and Finance from the drawer; none is a bottom bar tab.
-  const [active, setActive] = useState<Window>("home");
+  const [active, setActive] = useState<Window>(startOnMe ? "you" : "home");
+  // Drop ?w=you once used, so a later reload starts on Home.
+  useEffect(() => { if (startOnMe) window.history.replaceState(null, "", window.location.pathname); }, [startOnMe]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   // The Tasks and Finance windows put their search and selection actions here, in place of the weather.
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
@@ -58,94 +70,123 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
   const [aiPostId, setAiPostId] = useState<string | null>(null);
   // Back from a post opened in Community's Saved tab returns to that tab; other ways in start at the feed.
   const [communityStart, setCommunityStart] = useState<CommunitySection>("feed");
+  // A friend's profile or chat opened from the Friends window.
+  const [communityTarget, setCommunityTarget] = useState<{ kind: "user" | "thread"; id: string } | null>(null);
+  const beforeMe = useRef<Window>("home");
+  useEffect(() => () => { if (!meChildren.includes(active)) beforeMe.current = active; }, [active]);
   // A saved item opens inside the Community window.
   const shown = active === "savedItem" ? "community" : active;
-  const open = (window: Window) => { setFocusCrop(null); setCommunityStart("feed"); setActive(window); };
+  // Windows opened from Me keep Me selected in the bottom bar.
+  const tabShown: Window = ["accountInfo", "friends", "saved"].includes(active) ? "you" : shown;
+  const askAi = (prompt: string) => { setAiPrompt(prompt); setActive("assistant"); };
+  const open = (window: Window) => { setFocusCrop(null); setCommunityStart("feed"); setCommunityTarget(null); setActive(window); };
+  const openCommunity = (section: CommunitySection, target: { kind: "user" | "thread"; id: string } | null = null) => {
+    setCommunityStart(section); setCommunityTarget(target); setActive("community");
+  };
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_-14px_oklch(0.3_0.04_140/0.35)]">
-        <div className="mx-auto flex h-16 max-w-lg items-center gap-1 px-2">
-          <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
+      {/* Me has its own back and more buttons in place of the top bar on phones. */}
+      <header className={`${active === "you" ? "hidden lg:block" : ""} fixed inset-x-0 top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_-14px_oklch(0.3_0.04_140/0.35)]`}>
+        <div className="mx-auto flex h-16 max-w-lg items-center gap-1 px-2 lg:max-w-none lg:px-4">
+          <div className="hidden w-68 shrink-0 items-center gap-3 lg:flex">
+            <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Sprout className="size-5" /></span>
+            <span className="text-lg font-bold tracking-tight">{nav("appName")}</span>
+          </div>
+          <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted lg:hidden">
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{shown === "home" ? nav("appName") : nav(shown)}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-xl">{shown === "home" ? nav("appName") : nav(shown)}</h1>
           {listWindows.includes(active) ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
-          <button type="button" aria-label={nav("notifications")} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted">
-            <BellRing aria-hidden="true" className="size-[1.35rem]" />
+          <NotificationsButton />
+          <button type="button" aria-label={nav("you")} onClick={() => open("you")} className="ml-1 hidden shrink-0 rounded-full outline-none ring-offset-2 ring-offset-card transition hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-ring lg:block">
+            <AuthorAvatar url={profile.avatarUrl} fallback={profile.fullName.trim().charAt(0).toUpperCase()} className="size-10 rounded-full bg-primary font-semibold text-primary-foreground" />
           </button>
         </div>
       </header>
 
-      <main aria-label={nav(shown)} className="mx-auto min-h-dvh max-w-lg px-4 pb-40 pt-[calc(5rem+env(safe-area-inset-top))]">
+      <DesktopSidebar appVersion={appVersion} active={tabShown} onSelect={open} />
+
+      <main aria-label={nav(shown)} className="min-h-dvh lg:pl-72">
+        {/* Every window, Home included, is one centred column; desktop only widens it a little. */}
+        <div className={`mx-auto max-w-lg px-4 pb-40 lg:max-w-2xl lg:px-8 lg:pb-12 lg:pt-24 ${active === "you" ? "pt-[calc(0.5rem+env(safe-area-inset-top))]" : "pt-[calc(5rem+env(safe-area-inset-top))]"}`}>
         {/* AI Help on an alert opens the Krishi AI window. */}
         {active === "home" && (
           <div className="space-y-4">
-            <AlertList onAiHelp={() => setActive("assistant")} />
-            {isFarmer && <CropDeck onOpen={(id) => { setFocusCrop(id); setActive("cropTracker"); }} />}
-            {isFarmer && <TaskWidget onSeeAll={() => setActive("tasks")} />}
-            {isFarmer && <CashflowWidget onSeeMore={() => setActive("finance")} />}
+            <AlertList onAiHelp={askAi} />
+            <CropDeck onOpen={(id) => { setFocusCrop(id); setActive("cropTracker"); }} />
+            <TaskWidget onSeeAll={() => setActive("tasks")} />
+            <CashflowWidget onSeeMore={() => setActive("finance")} />
           </div>
         )}
-        {active === "allAlerts" && <AllAlerts onAiHelp={() => setActive("assistant")} />}
+        {active === "allAlerts" && <AllAlerts onAiHelp={askAi} />}
         {active === "tasks" && <TasksWindow toolbar={toolbar} />}
         {active === "finance" && <FinanceWindow toolbar={toolbar} />}
         {active === "cropTracker" && (
-          <CropTrackerWindow toolbar={toolbar} focusId={focusCrop} onAsk={(prompt) => { setAiPrompt(prompt); setActive("assistant"); }} />
+          <CropTrackerWindow toolbar={toolbar} focusId={focusCrop} onAsk={askAi} />
         )}
-        {active === "assistant" && isFarmer && (
+        {active === "assistant" && (
           <KrishiAiAssistant layout="window" autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} contextPostId={aiPostId} onContextUsed={() => setAiPostId(null)} />
         )}
-        {(active === "community" || (active === "savedItem" && openSaved?.item.kind === "post" && openSaved.item.postId)) && isFarmer && (
+        {(active === "community" || (active === "savedItem" && openSaved?.item.kind === "post" && openSaved.item.postId)) && (
           <CommunityWindow
             key={active}
             initialSection={communityStart}
+            startWith={active === "community" ? communityTarget ?? undefined : undefined}
             savedPost={active === "savedItem" && openSaved?.item.postId ? { savedId: openSaved.item.id, postId: openSaved.item.postId } : undefined}
             onCloseSaved={() => { if (!openSaved) return; setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }}
             onAskAi={(postId) => { setAiPostId(postId); setAiPrompt(nav("askAiAboutPost")); setActive("assistant"); }}
             onOpenSaved={(item) => { setOpenSaved({ item, from: "community" }); setActive("savedItem"); }}
           />
         )}
-        {active === "suggestions" && isFarmer && <SuggestionsWindow />}
-        {active === "consult" && isFarmer && <ConsultWindow onSeeAppointments={() => setActive("appointments")} />}
-        {active === "appointments" && isFarmer && <AppointmentsWindow />}
-        {active === "you" && isFarmer && <ProfileWindow onOpenSaved={() => setActive("saved")} />}
+        {active === "suggestions" && <SuggestionsWindow />}
+        {active === "consult" && <ConsultWindow onSeeAppointments={() => setActive("appointments")} />}
+        {active === "appointments" && <AppointmentsWindow />}
+        {active === "land" && <LandCard />}
+        {active === "you" && (
+          <MeWindow
+            profile={profile}
+            links={{
+              onBack: () => setActive(beforeMe.current),
+              onOpenProfile: () => openCommunity("profile"),
+              onOpenAccount: () => setActive("accountInfo"),
+              onOpenFriends: () => setActive("friends"),
+              onOpenSaved: () => setActive("saved"),
+            }}
+          />
+        )}
+        {active === "accountInfo" && <ProfileDialog profile={profile} inline onClose={() => setActive("you")} />}
+        {active === "friends" && <FriendsWindow onOpenUser={(id) => openCommunity("feed", { kind: "user", id })} onMessage={(id) => openCommunity("messages", { kind: "thread", id })} />}
         {active === "saved" && <SavedWindow onOpen={(item) => { setOpenSaved({ item, from: "saved" }); setActive("savedItem"); }} />}
         {active === "savedItem" && openSaved?.item.kind === "suggestion" && <SavedItemWindow item={openSaved.item} onBack={() => { setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }} />}
+        </div>
       </main>
 
       <NavigationDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         appVersion={appVersion}
-        isFarmer={isFarmer}
         active={active}
         onSelect={(window) => { open(window); setDrawerOpen(false); }}
       />
 
-      {/* Temporary way back to the current Home while the redesign is in progress. */}
-      <Link href="/" className={buttonVariants({ variant: "outline", className: "fixed left-1/2 top-1/2 h-11 -translate-x-1/2 -translate-y-1/2 gap-1 pl-2 pr-4" })}>
-        <ChevronLeft aria-hidden="true" className="size-5" />
-        {t("back")}
-      </Link>
-
       {/* Primary action of the screen: open Krishi AI. List windows show their own add FAB; Krishi AI itself needs none. */}
       {/* Suggestions has its own refresh FAB; Community, Consult and Appointments have none. */}
-      {!listWindows.includes(active) && !noFab.includes(active) && !(active === "suggestions" && isFarmer) && (
+      {!listWindows.includes(active) && !noFab.includes(active) && active !== "suggestions" && (
         <button
           type="button"
           aria-label={nav("assistant")}
           onClick={() => setActive("assistant")}
-          className={fabClass}
+          className={`${fabClass} lg:hidden`}
         >
           <Sparkles aria-hidden="true" className="size-6" />
         </button>
       )}
 
-      <nav aria-label={t("bottomBar")} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_oklch(0.3_0.04_140/0.3)]">
+      <nav aria-label={t("bottomBar")} className="fixed inset-x-0 bottom-0 z-30 lg:hidden border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_oklch(0.3_0.04_140/0.3)]">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {tabs.map(({ id, icon: Icon }) => {
-            const selected = id === shown;
+            const selected = id === tabShown;
             return (
               <li key={id}>
                 <button
@@ -187,21 +228,61 @@ function WeatherLabel({ place }: { place: string }) {
   );
 }
 
+/** Windows reached from the drawer (phones) or the lower part of the sidebar (desktop). */
+const drawerItems: { id: Window; icon: LucideIcon }[] = [
+  { id: "allAlerts", icon: Siren },
+  { id: "tasks", icon: ListChecks },
+  { id: "finance", icon: Wallet },
+  { id: "cropTracker", icon: Wheat },
+  { id: "land", icon: MapIcon },
+  { id: "appointments", icon: CalendarClock },
+];
+
+/** Desktop sidebar: Krishi AI first, the bottom bar's tabs, then the drawer's windows; the version at the foot. */
+function DesktopSidebar({ appVersion, active, onSelect }: { appVersion: string; active: Window; onSelect: (window: Window) => void }) {
+  const nav = useTranslations("mobileNav");
+  const item = (id: Window, Icon: LucideIcon) => (
+    <li key={id}>
+      <button
+        type="button"
+        aria-current={active === id ? "page" : undefined}
+        onClick={() => onSelect(id)}
+        className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active === id ? "bg-primary-soft font-semibold text-primary" : "text-foreground/85 hover:bg-muted hover:text-foreground"}`}
+      >
+        <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={active === id ? 2.4 : 2} />
+        {nav(id)}
+      </button>
+    </li>
+  );
+  return (
+    <nav aria-label={nav("menu")} className="fixed bottom-0 left-0 top-[calc(4rem+1px)] z-20 hidden w-72 flex-col overflow-y-auto border-r border-border bg-card px-4 py-5 lg:flex">
+      <button
+        type="button"
+        onClick={() => onSelect("assistant")}
+        aria-current={active === "assistant" ? "page" : undefined}
+        className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-[0_6px_16px_-6px_oklch(0.3_0.08_150/0.5)] outline-none transition hover:bg-primary/90 focus-visible:ring-4 focus-visible:ring-ring/40"
+      >
+        <Sparkles aria-hidden="true" className="size-5" />
+        {nav("assistant")}
+      </button>
+      <ul className="mt-5 space-y-1">{tabs.map(({ id, icon }) => item(id, icon))}</ul>
+      <div className="my-4 border-t border-border" />
+      <ul className="space-y-1">{drawerItems.map(({ id, icon }) => item(id, icon))}</ul>
+      <p className="mt-auto px-3 pt-6 text-xs text-muted-foreground">{nav("appName")} · {nav("version", { version: appVersion })}</p>
+    </nav>
+  );
+}
+
 /** Left-side navigation drawer: brand banner (a mini version of the desktop sign-in panel), then destinations. */
-function NavigationDrawer({ open, onOpenChange, appVersion, active, isFarmer, onSelect }: {
+function NavigationDrawer({ open, onOpenChange, appVersion, active, onSelect }: {
   open: boolean;
-  isFarmer: boolean;
   onOpenChange: (open: boolean) => void;
   appVersion: string;
   active: Window;
   onSelect: (window: Window) => void;
 }) {
   const nav = useTranslations("mobileNav");
-  // Tasks and Finance belong to farmers; officers and admins have neither.
-  const items: { id: Window; icon: LucideIcon }[] = [
-    { id: "allAlerts", icon: Siren },
-    ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }, { id: "finance" as const, icon: Wallet }, { id: "cropTracker" as const, icon: Wheat }, { id: "appointments" as const, icon: CalendarClock }] : []),
-  ];
+  const items = drawerItems;
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>

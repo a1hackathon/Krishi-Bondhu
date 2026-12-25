@@ -8,7 +8,7 @@ import { CheckCheck, Pencil, Search, Trash2, X } from "lucide-react";
 const toolbarButton = "grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted disabled:opacity-40";
 
 /** The screen's floating action button: above the bottom app bar, clear of the home indicator. */
-export const fabClass = "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[0_6px_16px_-4px_oklch(0.3_0.08_150/0.45)] outline-none transition-transform duration-150 hover:bg-primary/90 focus-visible:ring-4 focus-visible:ring-ring/40 active:scale-95";
+export const fabClass = "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 lg:bottom-8 lg:right-8 z-30 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[0_6px_16px_-4px_oklch(0.3_0.08_150/0.45)] outline-none transition-transform duration-150 hover:bg-primary/90 focus-visible:ring-4 focus-visible:ring-ring/40 active:scale-95";
 
 /**
  * Top-bar actions of a list window, portaled into the shell's `toolbar` slot beside notifications:

@@ -33,6 +33,13 @@ const nextConfig: NextConfig = {
     // Officer signup accepts documents up to 5 MB; the default action body limit is 1 MB.
     serverActions: { bodySizeLimit: "6mb" },
   },
+  // The redesign moved from its /new-home canvas to the home page; keep old links working.
+  async redirects() {
+    return [
+      { source: "/:locale(en|bn)/new-home", destination: "/:locale", permanent: false },
+      { source: "/new-home", destination: "/", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

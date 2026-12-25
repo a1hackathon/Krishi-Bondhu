@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openWindow, signUpFarmer } from "./farmer-app";
 
 // M7 acceptance: farmer Consult (live database).
 // Covers: seeded experts are listed, filters narrow the list, a chat message is sent,
@@ -8,31 +9,12 @@ test.setTimeout(600_000);
 
 // Each server action round-trips to Neon, so allow for slow round trips.
 const actionTimeout = 60_000;
-const password = "demo-password-123";
 
 const expertNames = ["Dr. Rahima Khatun", "Md. Karim Hossain", "Nasrin Akter"];
 
-function testPhone() {
-  return `01${String(Math.floor(Math.random() * 1_000_000_000)).padStart(9, "0")}`;
-}
-
-async function signUpFarmer(page: Page, firstName: string, phone: string) {
-  await page.goto("/en");
-  await page.getByRole("button", { name: "Create an account" }).click();
-  await page.getByLabel("First name").fill(firstName);
-  await page.getByLabel("Last name").fill("Farmer");
-  await page.getByLabel("Phone number").fill(phone);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByLabel("Confirm password").fill(password);
-  await page.getByRole("button", { name: "Create your account" }).click();
-  await expect(page.getByRole("heading", { name: new RegExp(`Welcome to your workspace, ${firstName}`) })).toBeVisible({
-    timeout: actionTimeout,
-  });
-}
-
 async function openConsult(page: Page) {
-  await page.getByRole("button", { name: "Consult", exact: true }).first().click();
-  await expect(page.getByTestId("farmer-consult")).toBeVisible({ timeout: actionTimeout });
+  await openWindow(page, "Consult");
+  await expect(page.getByRole("heading", { name: "Available Experts" })).toBeVisible({ timeout: actionTimeout });
 }
 
 test("M7: farmer browses experts, chats, books a call, and cancels", async ({ page }, testInfo) => {
@@ -40,10 +22,10 @@ test("M7: farmer browses experts, chats, books a call, and cancels", async ({ pa
   const reason = `M7 probe ${suffix}: my paddy leaves have brown spots`;
   const message = `M7 chat ${suffix}`;
 
-  await signUpFarmer(page, "Consulter", testPhone());
+  await signUpFarmer(page, "Consulter");
   await openConsult(page);
 
-  // Seeded verified experts are listed; no phone numbers appear on the cards.
+  // Seeded verified experts are listed.
   for (const name of expertNames) {
     await expect(page.getByRole("heading", { name })).toBeVisible({ timeout: actionTimeout });
   }
@@ -52,11 +34,22 @@ test("M7: farmer browses experts, chats, books a call, and cancels", async ({ pa
   await page.getByRole("button", { name: "Livestock", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Md. Karim Hossain" })).toBeVisible({ timeout: actionTimeout });
   await expect(page.getByRole("heading", { name: "Dr. Rahima Khatun" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Online", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Nasrin Akter" })).toBeVisible({ timeout: actionTimeout });
+  await expect(page.getByRole("heading", { name: "Md. Karim Hossain" })).toHaveCount(0);
   await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dr. Rahima Khatun" })).toBeVisible({ timeout: actionTimeout });
 
-  // Chat with the crop doctor: the message appears in the thread.
+  // Favourites: the heart adds the expert, and the Favorites chip shows only favourites.
   const rahimaCard = page.locator("li").filter({ has: page.getByRole("heading", { name: "Dr. Rahima Khatun" }) });
+  await rahimaCard.getByRole("button", { name: "Add to favorites" }).click();
+  await expect(rahimaCard.getByRole("button", { name: "Remove from favorites" })).toBeVisible({ timeout: actionTimeout });
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dr. Rahima Khatun" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nasrin Akter" })).toHaveCount(0);
+  await page.getByRole("button", { name: "All", exact: true }).click();
+
+  // Chat with the crop doctor: the message appears in the thread.
   await rahimaCard.getByRole("button", { name: "Chat", exact: true }).click();
   const chat = page.getByRole("dialog");
   await chat.getByLabel("Your message").fill(message);
@@ -67,7 +60,7 @@ test("M7: farmer browses experts, chats, books a call, and cancels", async ({ pa
   // Book a free phone call with the crop doctor. Parallel projects (desktop and mobile) share the
   // same expert, so each starts at a spread-out offset in the slot list. If another run takes the
   // slot first, the server answers "just taken" and the next option is tried, across every option.
-  await rahimaCard.getByRole("button", { name: "Book", exact: true }).click();
+  await rahimaCard.getByRole("button", { name: "Book now", exact: true }).click();
   const booking = page.getByRole("dialog");
   await expect(booking.getByText("Book with Dr. Rahima Khatun")).toBeVisible();
   await booking.getByLabel("What do you need help with?").fill(reason);
@@ -88,15 +81,12 @@ test("M7: farmer browses experts, chats, books a call, and cancels", async ({ pa
   }
   expect(booked, "a free slot was booked from the available options").toBe(true);
 
-  // The booking shows in the reminder card and in the consultation history.
-  await page.getByRole("button", { name: "Consultation history" }).click();
-  const history = page.getByRole("dialog");
-  const bookedItem = history.locator("li").filter({ hasText: reason });
+  // The booking shows in the Appointments window, where the farmer cancels it; it then leaves the list.
+  await openWindow(page, "Appointments");
+  const bookedItem = page.getByTestId("mobile-appointments").locator("li").filter({ hasText: reason });
   await expect(bookedItem).toBeVisible({ timeout: actionTimeout });
-  await expect(bookedItem.getByText("Booked", { exact: true })).toBeVisible();
-
-  // The farmer cancels the booking; the item is marked Cancelled and the slot is freed.
+  await expect(bookedItem.getByText("Dr. Rahima Khatun")).toBeVisible();
   page.once("dialog", (dialog) => void dialog.accept());
   await bookedItem.getByRole("button", { name: "Cancel booking", exact: true }).click();
-  await expect(bookedItem.getByText("Cancelled", { exact: true })).toBeVisible({ timeout: actionTimeout });
+  await expect(bookedItem).toHaveCount(0, { timeout: actionTimeout });
 });

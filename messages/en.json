@@ -103,7 +103,7 @@
     "loadFailed": "Could not load this section",
     "retry": "Retry"
   },
-  "mobileNav": { "appointments": "Appointments", "askAiAboutPost": "Please explain this community post and advise me on it.", "saved": "Saved items", "cropTracker": "Crop tracker", "finance": "Finance",
+  "mobileNav": { "accountInfo": "Account Info", "friends": "Friends",  "land": "Cultivated land", "appointments": "Appointments", "askAiAboutPost": "Please explain this community post and advise me on it.", "saved": "Saved items", "cropTracker": "Crop tracker", "finance": "Finance",
     "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "allAlerts": "Alerts", "activeNow": "Active Now", "hasFinished": "Has finished", "noActiveAlerts": "No active alerts right now.", "noFinishedAlerts": "No finished alerts yet.", "alertsLoadFailed": "Could not load alerts.", "appName": "Krishi Bondhu", "version": "Version {version}", "closeMenu": "Close menu", "tasks": "Tasks", "you": "Me", "loading": "Loading"
   },
   "workspace": {
@@ -111,7 +111,7 @@
     "farmers": "Farmers", "officers": "Officers", "alerts": "Alerts", "reports": "Reports", "schedule": "Schedule", "messages": "Messages",
     "openProfile": "Open profile", "profile": "Profile", "close": "Close", "edit": "Edit", "save": "Save", "cancel": "Cancel", "bottomBar": "Bottom navigation", "back": "Back",
     "photo": "Edit profile picture", "photoUnavailable": "Uploading a profile picture is not available in this demo.", "fullName": "Full name", "firstName": "First name", "lastName": "Last name", "phoneNumber": "Phone number", "location": "Location", "setLocation": "Set your location", "notSet": "Not set yet", "editName": "Edit name", "editLocation": "Edit location", "saveLocation": "Save location", "locationHelp": "Choose Division, District, Upazila and an Area when one is available.",
-    "tryNewDesign": "Try the new design", "welcome": "Welcome to your workspace", "farmerHome": "Your farm support, tasks and seasonal guidance will appear here.", "officerHome": "Your appointments and farmer support tools will appear here.", "adminHome": "Your platform overview and review queues will appear here.", "comingSoon": "This section is being prepared for a later milestone.", "roleFarmer": "Farmer", "roleOfficer": "Officer", "roleAdmin": "Admin", "logout": "Log out", "profileInitials": "Profile initials", "workspaceNavigation": "Workspace navigation", "pendingOfficers": "Officers waiting for verification", "noPendingOfficers": "No officers are waiting for verification.", "approve": "Verify officer", "refresh": "Refresh", "viewDocument": "View document", "documentUnavailable": "The document could not be opened. Try again.", "loading": "Loading…", "verificationLoadFailed": "Verification requests could not be loaded. Refresh and try again.",
+    "welcome": "Welcome to your workspace", "farmerHome": "Your farm support, tasks and seasonal guidance will appear here.", "officerHome": "Your appointments and farmer support tools will appear here.", "adminHome": "Your platform overview and review queues will appear here.", "comingSoon": "This section is being prepared for a later milestone.", "roleFarmer": "Farmer", "roleOfficer": "Officer", "roleAdmin": "Admin", "logout": "Log out", "profileInitials": "Profile initials", "workspaceNavigation": "Workspace navigation", "pendingOfficers": "Officers waiting for verification", "noPendingOfficers": "No officers are waiting for verification.", "approve": "Verify officer", "refresh": "Refresh", "viewDocument": "View document", "documentUnavailable": "The document could not be opened. Try again.", "loading": "Loading…", "verificationLoadFailed": "Verification requests could not be loaded. Refresh and try again.",
     "metricFarmers": "Farmers", "metricVerifiedOfficers": "Verified officers", "metricPendingOfficers": "Officers pending", "metricOpenReports": "Open reports", "adminHomeLoadFailed": "The overview could not be loaded. Refresh and try again.",
     "recentActivity": "Recent activity", "noActivity": "No recent activity.", "activityAccountCreated": "New account", "activityReportOpened": "Report opened",
     "accountsFilterDistrict": "District", "accountsFilterUpazila": "Upazila", "allDistricts": "All districts", "allUpazilas": "All upazilas",
@@ -250,16 +250,16 @@
     "emptySubtitle": "Select a suggested topic below or type your own question.",
     "backToChat": "Back to chat"
   },
-  "profileMobile": {
+  "profileMobile": { "profile": "Profile", "accountInfo": "Account info", "friends": "Friends", "themeLight": "Light", "themeDark": "Dark", "changePhoto": "Change profile picture", "uploadPhoto": "Upload profile picture", "photoTooLarge": "Choose an image of 1 MB or less.", "photoInvalid": "Choose a JPG, PNG or WebP image.", "photoFailed": "Could not save the picture. Please try again.", "moreOptions": "More options", "deleteAccount": "Delete account", "logOut": "Log out", "deleteTitle": "Delete your account?", "deleteBody": "Your name, picture, posts and friends will be removed and you will be signed out. This cannot be undone.", "deleteConfirm": "Delete", "deleteFailed": "Could not delete the account. Please try again.", "cancel": "Cancel", 
     "saved": "Saved",
     "savedItems": "Saved items",
     "kind_all": "All",
     "kind_post": "Post",
     "kind_suggestion": "Suggestion",
     "savedEmpty": "Nothing saved yet. Tap the bookmark on a post or a tip to save it.",
-    "krishiAi": "Krishi AI", "savedPost": "Saved post", "postBy": "{name}'s post", "tipBy": "Krishi AI's tip", "back": "Back", "unsave": "Remove from saved", "video": "Video"
+    "krishiAi": "Krishi AI", "savedPost": "Saved post", "language": "Language", "theme": "App theme", "postBy": "{name}'s post", "tipBy": "Krishi AI's tip", "back": "Back", "unsave": "Remove from saved", "video": "Video"
   },
-  "communityMobile": {
+  "communityMobile": { "chatWith": "Chat with {name}", "unfriendName": "Unfriend {name}", "unfriendTitle": "Unfriend {name}?", "unfriendBody": "You will no longer be friends. You can send a friend request again later.", "unfriend": "Unfriend", "cancel": "Cancel", 
     "sections": "Community sections",
     "feed": "Feed",
     "friends": "Friends",
