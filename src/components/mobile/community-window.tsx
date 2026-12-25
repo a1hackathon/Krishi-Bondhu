@@ -1,0 +1,590 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import {
+  ArrowLeft, Bookmark, BookmarkOff, CircleUser, Ellipsis, Heart, House, Image as ImageIcon, MessageCircle,
+  MessageSquareExclamationPoint, MessagesCircle, Phone, Sparkle, Users, type LucideIcon,
+} from "lucide-react";
+import {
+  loadCommunityFeedAction, loadFriendsAction, loadAuthorAction, loadGroupsAction, reportPostAction,
+  setGroupMembershipAction, setPostLikedAction,
+} from "@/app/[locale]/community-actions";
+import { setSavedAction } from "@/app/[locale]/farmer-actions";
+import type { AuthorSummary, PostItem } from "@/server/community/community";
+import type { GroupItem } from "@/server/community/social";
+import type { SavedItem } from "@/server/farmer/saved";
+import { AuthorAvatar } from "@/components/farmer/author-avatar";
+import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, ComposeDialog } from "@/components/farmer/community-compose";
+import { AuthorContactDialog, CommentsSheet, FriendButton, FriendRequestButtons } from "@/components/farmer/community-dialogs";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SavedWindow } from "./saved-window";
+import { shortTimeParts } from "./short-time";
+
+export type Section = "feed" | "friends" | "messages" | "profile" | "saved";
+const sections: { id: Section; icon: LucideIcon }[] = [
+  { id: "feed", icon: House },
+  { id: "friends", icon: Users },
+  { id: "messages", icon: MessagesCircle },
+  { id: "profile", icon: CircleUser },
+  { id: "saved", icon: Bookmark },
+];
+/** A farmer's profile or a group, opened from a post on top of the current section. */
+type Opened = { kind: "user"; id: string } | { kind: "group"; id: string } | null;
+
+const firstLetter = (name: string) => name.trim().charAt(0).toUpperCase() || "?";
+const iconButton = "grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
+/** "1s", "5min", "2hr", "3d", "1m", "2y" — no "ago". */
+function useShortTime() {
+  const t = useTranslations("communityMobile");
+  const locale = useLocale();
+  const [now] = useState(() => Date.now());
+  const number = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en");
+  return (iso: string) => {
+    const [n, unit] = shortTimeParts(now - new Date(iso).getTime());
+    return t(`time_${unit}`, { n: number.format(n) });
+  };
+}
+
+/** The Community window: a sub top bar with Feed, Friends, Messages, Profile and Saved. */
+export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved }: {
+  initialSection?: Section;
+  onAskAi: (postId: string) => void;
+  onOpenSaved: (item: SavedItem) => void;
+}) {
+  const t = useTranslations("communityMobile");
+  const [section, setSection] = useState<Section>(initialSection);
+  const [opened, setOpened] = useState<Opened>(null);
+  const [me, setMe] = useState<AuthorSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadAuthorAction().then((res) => { if (active && res.ok) setMe(res.data); });
+    return () => { active = false; };
+  }, []);
+
+  const go = (next: Section) => { setOpened(null); setSection(next); window.scrollTo({ top: 0 }); };
+  const open = (next: Opened) => { setOpened(next); window.scrollTo({ top: 0 }); };
+  const openUser = (id: string) => (me && id === me.id ? go("profile") : open({ kind: "user", id }));
+  const links = { onAskAi, onOpenUser: openUser, onOpenGroup: (id: string) => open({ kind: "group", id }) };
+
+  return (
+    <div data-testid="mobile-community" className="-mx-4 -mt-4">
+      <nav aria-label={t("sections")} className="sticky top-[calc(4rem+1px+env(safe-area-inset-top))] z-20 grid grid-cols-5 border-b border-border bg-card">
+        {sections.map(({ id, icon: Icon }) => {
+          const selected = !opened && section === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-label={t(id)}
+              aria-current={selected ? "page" : undefined}
+              onClick={() => go(id)}
+              className={`relative grid h-12 place-items-center outline-none transition-colors focus-visible:bg-muted ${selected ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <Icon aria-hidden="true" className="size-[1.35rem]" strokeWidth={selected ? 2.4 : 2} />
+              {selected && <span aria-hidden="true" className="absolute inset-x-4 bottom-0 h-[3px] rounded-t-full bg-primary" />}
+            </button>
+          );
+        })}
+      </nav>
+
+      {opened?.kind === "user" && <UserView key={opened.id} userId={opened.id} onBack={() => setOpened(null)} links={links} />}
+      {opened?.kind === "group" && <GroupView key={opened.id} groupId={opened.id} onBack={() => setOpened(null)} links={links} />}
+      {!opened && section === "feed" && (
+        <PostList links={links} header={(reload) => <FeedComposer me={me} onOpenProfile={() => go("profile")} onPosted={reload} />} />
+      )}
+      {!opened && section === "friends" && <FriendsSection onOpenUser={openUser} />}
+      {!opened && section === "messages" && <p className="px-6 py-16 text-center text-sm text-muted-foreground">{t("messagesSoon")}</p>}
+      {!opened && section === "profile" && me && <UserView key={me.id} userId={me.id} links={links} />}
+      {!opened && section === "saved" && <div className="px-4 pt-4"><SavedWindow onOpen={onOpenSaved} /></div>}
+    </div>
+  );
+}
+
+type Links = { onAskAi: (postId: string) => void; onOpenUser: (id: string) => void; onOpenGroup: (id: string) => void };
+
+function FeedComposer({ me, onOpenProfile, onPosted }: { me: AuthorSummary | null; onOpenProfile: () => void; onPosted: () => void }) {
+  const t = useTranslations("communityMobile");
+  const locale = useLocale();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [compose, setCompose] = useState<{ file: File | null } | null>(null);
+  const [toast, setToast] = useToast();
+
+  return (
+    <div className="flex items-center gap-2 px-4 py-3">
+      <button type="button" aria-label={t("profile")} onClick={onOpenProfile} className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <AuthorAvatar url={me?.avatarUrl ?? null} fallback={me ? firstLetter(me.fullName) : ""} className="size-10 rounded-full bg-primary text-base font-bold text-primary-foreground" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setCompose({ file: null })}
+        className="h-10 min-w-0 flex-1 truncate rounded-full border border-border bg-muted/50 px-4 text-left text-sm text-muted-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t("whatsOnYourMind")}
+      </button>
+      <button type="button" aria-label={t("addMedia")} onClick={() => fileRef.current?.click()} className={`${iconButton} text-primary`}>
+        <ImageIcon aria-hidden="true" className="size-6" />
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        hidden
+        accept={[...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES].join(",")}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) setCompose({ file });
+        }}
+      />
+      {compose && (
+        <ComposeDialog
+          locale={locale}
+          initialFile={compose.file}
+          onClose={() => setCompose(null)}
+          onPosted={(message) => { setCompose(null); setToast(message); onPosted(); }}
+        />
+      )}
+      {toast}
+    </div>
+  );
+}
+
+function useToast(): [ReactNode, (message: string) => void] {
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+  const node = message && (
+    <p role="status" className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg">
+      {message}
+    </p>
+  );
+  return [node, setMessage];
+}
+
+/** Posts newest first (all, one group's or one farmer's), with load more, comments and the more sheet. */
+function PostList({ links, groupId, authorId, header }: { links: Links; groupId?: string; authorId?: string; header?: (reload: () => void) => ReactNode }) {
+  const t = useTranslations("communityMobile");
+  const community = useTranslations("community");
+  const locale = useLocale();
+  const [posts, setPosts] = useState<PostItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingMore, startMore] = useTransition();
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  const [moreFor, setMoreFor] = useState<PostItem | null>(null);
+  const [toast, setToast] = useToast();
+
+  const fetchFirst = useCallback(() => loadCommunityFeedAction(undefined, groupId, authorId).then((res) => {
+    setFailed(!res.ok);
+    if (!res.ok) return;
+    setPosts(res.data.items);
+    setCursor(res.data.nextCursor);
+  }), [groupId, authorId]);
+  const load = () => { void fetchFirst(); };
+  useEffect(() => { void fetchFirst(); }, [fetchFirst]);
+
+  const update = (id: string, change: (post: PostItem) => PostItem) => setPosts((list) => list && list.map((p) => (p.id === id ? change(p) : p)));
+
+  const toggleLike = async (post: PostItem) => {
+    const next = !post.likedByMe;
+    update(post.id, (p) => ({ ...p, likedByMe: next, likeCount: p.likeCount + (next ? 1 : -1) }));
+    const res = await setPostLikedAction(post.id, next, locale);
+    update(post.id, (p) => (res.ok ? { ...p, ...res.data } : { ...p, likedByMe: post.likedByMe, likeCount: post.likeCount }));
+  };
+
+  const toggleSaved = async (post: PostItem) => {
+    setMoreFor(null);
+    const next = !post.savedByMe;
+    const res = await setSavedAction("post", { id: post.id, saved: next }, locale);
+    if (!res.ok) return setToast(res.message);
+    update(post.id, (p) => ({ ...p, savedByMe: next }));
+    setToast(t(next ? "savedToast" : "unsavedToast"));
+  };
+
+  const report = async (post: PostItem) => {
+    setMoreFor(null);
+    const res = await reportPostAction(post.id, null, locale);
+    if (!res.ok) return setToast(res.message);
+    update(post.id, (p) => ({ ...p, reportedByMe: true }));
+    setToast(t("reportedToast"));
+  };
+
+  return (
+    <div>
+      {header?.(load)}
+      {failed && (
+        <div className="px-4 py-10 text-center">
+          <p className="text-sm text-destructive">{community("unavailable")}</p>
+          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={load}>{community("retry")}</Button>
+        </div>
+      )}
+      {!posts && !failed && <PostSkeleton />}
+      {posts && posts.length === 0 && <p className="px-6 py-12 text-center text-sm text-muted-foreground">{t("noPosts")}</p>}
+      {posts && posts.length > 0 && (
+        <ul className="divide-y divide-border border-t border-border">
+          {posts.map((post) => (
+            <li key={post.id}>
+              <PostCard post={post} links={links} onLike={() => toggleLike(post)} onComments={() => setCommentsFor(post.id)} onMore={() => setMoreFor(post)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {cursor && (
+        <div className="flex justify-center border-t border-border py-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={loadingMore}
+            onClick={() => startMore(async () => {
+              const res = await loadCommunityFeedAction(cursor, groupId, authorId);
+              if (!res.ok) return setToast(community("unavailable"));
+              setPosts((list) => [...(list ?? []), ...res.data.items]);
+              setCursor(res.data.nextCursor);
+            })}
+          >
+            {community("loadMore")}
+          </Button>
+        </div>
+      )}
+
+      {commentsFor && (
+        <CommentsSheet
+          postId={commentsFor}
+          locale={locale}
+          onClose={() => setCommentsFor(null)}
+          onCommentAdded={() => update(commentsFor, (p) => ({ ...p, commentCount: p.commentCount + 1 }))}
+        />
+      )}
+      <MoreSheet post={moreFor} onClose={() => setMoreFor(null)} onSave={toggleSaved} onReport={report} />
+      {toast}
+    </div>
+  );
+}
+
+function PostSkeleton() {
+  return (
+    <div className="space-y-6 border-t border-border px-4 py-4" aria-hidden="true">
+      {[0, 1].map((i) => (
+        <div key={i} className="space-y-3">
+          <div className="flex items-center gap-3"><Skeleton className="size-10 rounded-full" /><Skeleton className="h-4 w-40" /></div>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="aspect-[4/3] w-full rounded-none" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem; links: Links; onLike: () => void; onComments: () => void; onMore: () => void }) {
+  const t = useTranslations("communityMobile");
+  const community = useTranslations("community");
+  const shortTime = useShortTime();
+  const author = post.author;
+  const openAuthor = () => links.onOpenUser(author.id);
+  const avatar = (className: string) => (
+    <AuthorAvatar url={author.avatarUrl} fallback={firstLetter(author.fullName)} className={`rounded-full bg-primary font-bold text-primary-foreground ${className}`} />
+  );
+  const expert = author.isExpert && <span className="ml-1.5 rounded-full bg-success-soft px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold text-success">{community("expert")}</span>;
+  const textButton = "max-w-full truncate rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
+
+  return (
+    <article aria-label={t("postBy", { name: author.fullName })} className="bg-background pt-3">
+      <header className="flex items-center gap-3 px-4">
+        {post.group ? (
+          <span className="relative shrink-0">
+            <button type="button" aria-label={post.group.name} onClick={() => links.onOpenGroup(post.group!.id)} className="block size-11 overflow-hidden rounded-xl bg-primary-soft outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {/* Static cover photo; the center part shows. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {post.group.coverUrl && <img src={post.group.coverUrl} alt="" className="size-full object-cover object-center" />}
+            </button>
+            <button type="button" aria-label={author.fullName} onClick={openAuthor} className="absolute -bottom-1.5 -right-1.5 rounded-full border-2 border-background outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {avatar("size-6 text-[0.65rem]")}
+            </button>
+          </span>
+        ) : (
+          <button type="button" aria-label={author.fullName} onClick={openAuthor} className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {avatar("size-11 text-base")}
+          </button>
+        )}
+        <div className="min-w-0 flex-1 leading-tight">
+          {post.group ? (
+            <>
+              <button type="button" onClick={() => links.onOpenGroup(post.group!.id)} className={`${textButton} block text-[0.95rem] font-bold`}>{post.group.name}</button>
+              <p className="mt-0.5 flex min-w-0 items-center text-xs text-muted-foreground">
+                <button type="button" onClick={openAuthor} className={`${textButton} min-w-0`}>{author.fullName}</button>
+                <span aria-hidden="true" className="px-1.5">·</span>
+                <time dateTime={post.createdAt} className="shrink-0">{shortTime(post.createdAt)}</time>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="flex min-w-0 items-center">
+                <button type="button" onClick={openAuthor} className={`${textButton} text-[0.95rem] font-bold`}>{author.fullName}</button>
+                {expert}
+              </p>
+              <time dateTime={post.createdAt} className="mt-0.5 block text-xs text-muted-foreground">{shortTime(post.createdAt)}</time>
+            </>
+          )}
+        </div>
+        <button type="button" aria-label={t("moreOptions")} aria-haspopup="dialog" onClick={onMore} className={iconButton}>
+          <Ellipsis aria-hidden="true" className="size-5" />
+        </button>
+      </header>
+
+      {post.body && <p className="mt-3 whitespace-pre-wrap px-4 text-[0.95rem] leading-6">{post.body}</p>}
+      {post.media.length > 0 && <MediaSlides media={post.media} />}
+
+      <div className="flex items-center justify-between px-4 pt-3 text-sm text-muted-foreground">
+        <span>{t("likes", { count: post.likeCount })}</span>
+        <button type="button" onClick={onComments} className="rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+          {community("comments", { count: post.commentCount })}
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-1 px-2 pb-1 pt-1">
+        <ActionButton icon={Heart} label={t("like")} pressed={post.likedByMe} onClick={onLike} />
+        <ActionButton icon={MessageCircle} label={t("comment")} onClick={onComments} />
+        <ActionButton icon={Sparkle} label={t("askAi")} onClick={() => links.onAskAi(post.id)} />
+      </div>
+    </article>
+  );
+}
+
+function ActionButton({ icon: Icon, label, pressed, onClick }: { icon: LucideIcon; label: string; pressed?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={`flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:bg-muted ${pressed ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}
+    >
+      <Icon aria-hidden="true" className={`size-5 ${pressed ? "fill-current" : ""}`} />
+      {label}
+    </button>
+  );
+}
+
+/** One photo or video, or a swipeable slideshow with one dot per item. */
+function MediaSlides({ media }: { media: PostItem["media"] }) {
+  const t = useTranslations("communityMobile");
+  const community = useTranslations("community");
+  const [index, setIndex] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
+  const many = media.length > 1;
+  const item = (m: PostItem["media"][number], i: number) =>
+    m.type === "video" ? (
+      <video src={m.url} controls playsInline preload="metadata" aria-label={community("videoAlt")} className={`w-full bg-black ${many ? "size-full object-contain" : "max-h-[32rem]"}`} />
+    ) : (
+      // Served by our authenticated route, so next/image optimization does not apply.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={m.url} alt={many ? t("mediaOf", { index: i + 1, count: media.length }) : community("imageAlt")} loading="lazy" className={`w-full bg-muted object-cover ${many ? "size-full" : "max-h-[32rem]"}`} />
+    );
+
+  if (!many) return <div className="mt-3">{item(media[0], 0)}</div>;
+  return (
+    <div className="mt-3">
+      <div
+        ref={track}
+        role="group"
+        aria-roledescription="carousel"
+        aria-label={t("mediaOf", { index: index + 1, count: media.length })}
+        onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+        className="flex aspect-[4/3] snap-x snap-mandatory overflow-x-auto bg-black [scrollbar-width:none]"
+      >
+        {media.map((m, i) => <div key={m.url} className="h-full w-full shrink-0 snap-center">{item(m, i)}</div>)}
+      </div>
+      <div className="flex justify-center gap-1.5 pt-2.5">
+        {media.map((m, i) => (
+          <button
+            key={m.url}
+            type="button"
+            aria-label={t("mediaOf", { index: i + 1, count: media.length })}
+            aria-current={i === index}
+            onClick={() => track.current?.scrollTo({ left: i * track.current.clientWidth, behavior: "smooth" })}
+            className={`h-2 rounded-full outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${i === index ? "w-5 bg-primary" : "w-2 bg-muted-foreground/35"}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MoreSheet({ post, onClose, onSave, onReport }: { post: PostItem | null; onClose: () => void; onSave: (post: PostItem) => void; onReport: (post: PostItem) => void }) {
+  const t = useTranslations("communityMobile");
+  const row = "flex min-h-14 w-full items-center gap-4 rounded-xl px-3 text-left text-base font-medium outline-none transition-colors hover:bg-muted focus-visible:bg-muted disabled:opacity-50";
+  return (
+    <DialogPrimitive.Root open={!!post} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-lg rounded-t-3xl bg-card px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom">
+          <div aria-hidden="true" className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-foreground/30" />
+          <DialogPrimitive.Title className="sr-only">{t("moreOptions")}</DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">{post?.body.slice(0, 80)}</DialogPrimitive.Description>
+          {post && (
+            <>
+              <button type="button" className={row} onClick={() => onSave(post)}>
+                {post.savedByMe ? <BookmarkOff aria-hidden="true" className="size-6" /> : <Bookmark aria-hidden="true" className="size-6" />}
+                {t(post.savedByMe ? "unsavePost" : "savePost")}
+              </button>
+              {!post.isOwn && (
+                <button type="button" className={row} disabled={post.reportedByMe} onClick={() => onReport(post)}>
+                  <MessageSquareExclamationPoint aria-hidden="true" className="size-6" />
+                  {t(post.reportedByMe ? "reported" : "reportPost")}
+                </button>
+              )}
+            </>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+function BackBar({ title, onBack }: { title: string; onBack: () => void }) {
+  const t = useTranslations("communityMobile");
+  return (
+    <div className="flex h-12 items-center gap-1 px-1">
+      <button type="button" aria-label={t("back")} onClick={onBack} className={iconButton}>
+        <ArrowLeft aria-hidden="true" className="size-5" />
+      </button>
+      <p className="min-w-0 truncate font-semibold">{title}</p>
+    </div>
+  );
+}
+
+/** A farmer's profile: picture, name, friend and contact buttons, then their posts. Without onBack it is the caller's own. */
+function UserView({ userId, onBack, links }: { userId: string; onBack?: () => void; links: Links }) {
+  const t = useTranslations("communityMobile");
+  const [author, setAuthor] = useState<AuthorSummary | null>(null);
+  const [contact, setContact] = useState(false);
+  const own = !onBack;
+
+  useEffect(() => {
+    let active = true;
+    loadAuthorAction(own ? undefined : userId).then((res) => { if (active && res.ok) setAuthor(res.data); });
+    return () => { active = false; };
+  }, [userId, own]);
+
+  return (
+    <div>
+      {onBack && <BackBar title={author?.fullName ?? ""} onBack={onBack} />}
+      <PostList
+        links={links}
+        authorId={userId}
+        header={() => (
+          <div className="px-4 pb-4 pt-5">
+            <div className="flex flex-col items-center text-center">
+              {author ? (
+                <AuthorAvatar url={author.avatarUrl} fallback={firstLetter(author.fullName)} className="size-24 rounded-full bg-primary text-4xl font-bold text-primary-foreground" />
+              ) : <Skeleton className="size-24 rounded-full" />}
+              <h2 className="mt-3 min-h-7 text-xl font-bold">{author?.fullName}</h2>
+              {!own && (
+                <div className="mt-3 flex items-center gap-2">
+                  <FriendButton userId={userId} />
+                  <Button type="button" size="sm" variant="outline" onClick={() => setContact(true)}>
+                    <Phone aria-hidden="true" className="size-4" />
+                    {t("contact")}
+                  </Button>
+                </div>
+              )}
+            </div>
+            <h3 className="mt-6 text-sm font-semibold text-muted-foreground">{t("posts")}</h3>
+          </div>
+        )}
+      />
+      {contact && <AuthorContactDialog authorId={userId} onClose={() => setContact(false)} />}
+    </div>
+  );
+}
+
+/** A group: cover, name, members, join or leave, then the group's posts. */
+function GroupView({ groupId, onBack, links }: { groupId: string; onBack: () => void; links: Links }) {
+  const t = useTranslations("communityMobile");
+  const locale = useLocale();
+  const [group, setGroup] = useState<GroupItem | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    let active = true;
+    loadGroupsAction(locale).then((res) => { if (active && res.ok) setGroup(res.data.find((g) => g.id === groupId) ?? null); });
+    return () => { active = false; };
+  }, [groupId, locale]);
+
+  const toggle = () => group && startTransition(async () => {
+    const res = await setGroupMembershipAction(group.id, !group.isMember);
+    if (res.ok) setGroup({ ...group, isMember: !group.isMember, memberCount: group.memberCount + (group.isMember ? -1 : 1) });
+  });
+
+  return (
+    <div>
+      <BackBar title={group?.name ?? ""} onBack={onBack} />
+      <PostList
+        links={links}
+        groupId={groupId}
+        header={() => (
+          <div className="pb-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {group?.coverUrl ? <img src={group.coverUrl} alt="" className="aspect-[16/7] w-full object-cover" /> : <div className="aspect-[16/7] w-full bg-primary-soft" />}
+            <div className="px-4 pt-3">
+              <h2 className="text-xl font-bold">{group?.name}</h2>
+              {group && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {group.upazila && <>{group.upazila} · </>}
+                  {t("members", { count: group.memberCount })}
+                </p>
+              )}
+              {group?.description && <p className="mt-2 text-sm leading-6">{group.description}</p>}
+              {group && (
+                <Button type="button" size="sm" variant={group.isMember ? "outline" : "default"} className="mt-3" disabled={pending} onClick={toggle}>
+                  {t(group.isMember ? "leave" : "join")}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      />
+    </div>
+  );
+}
+
+function FriendsSection({ onOpenUser }: { onOpenUser: (id: string) => void }) {
+  const t = useTranslations("communityMobile");
+  const [data, setData] = useState<{ friends: AuthorSummary[]; incoming: AuthorSummary[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    loadFriendsAction().then((res) => { if (!active) return; if (res.ok) setData(res.data); else setFailed(true); });
+    return () => { active = false; };
+  }, []);
+
+  const row = (person: AuthorSummary, extra?: ReactNode) => (
+    <li key={person.id} className="flex items-center gap-3 px-4 py-2.5">
+      <button type="button" onClick={() => onOpenUser(person.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <AuthorAvatar url={person.avatarUrl} fallback={firstLetter(person.fullName)} className="size-12 shrink-0 rounded-full bg-primary text-lg font-bold text-primary-foreground" />
+        <span className="truncate font-semibold">{person.fullName}</span>
+      </button>
+      {extra}
+    </li>
+  );
+
+  if (failed) return <p className="px-6 py-12 text-center text-sm text-destructive">{t("loadFailed")}</p>;
+  if (!data) return <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}</div>;
+  return (
+    <div className="py-3">
+      {data.incoming.length > 0 && (
+        <>
+          <h2 className="px-4 pb-1 pt-2 text-sm font-semibold text-muted-foreground">{t("friendRequests")}</h2>
+          <ul>{data.incoming.map((p) => row(p, <FriendRequestButtons requesterId={p.id} />))}</ul>
+        </>
+      )}
+      <h2 className="px-4 pb-1 pt-3 text-sm font-semibold text-muted-foreground">{t("yourFriends", { count: data.friends.length })}</h2>
+      {data.friends.length === 0 ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("noFriends")}</p> : <ul>{data.friends.map((p) => row(p))}</ul>}
+    </div>
+  );
+}

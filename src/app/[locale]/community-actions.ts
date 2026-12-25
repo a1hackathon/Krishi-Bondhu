@@ -6,12 +6,12 @@ import { isSameOriginAction } from "@/server/auth/csrf";
 import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
 import {
-  addComment, createCommunityPost, detectMediaMime, listComments, listCommunityPosts, listNotifications,
+  addComment, createCommunityPost, detectMediaMime, listComments, listCommunityPosts, loadAuthorSummary, listNotifications,
   loadAuthorContact, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, markNotificationsRead, reportPost, setPostLiked,
-  type AuthorContact, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
+  type AuthorContact, type AuthorSummary, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
 } from "@/server/community/community";
 import {
-  getFriendStatus, listGroups, removeFriend, respondFriendRequest, sendFriendRequest, setGroupMembership,
+  getFriendStatus, listFriends, listGroups, removeFriend, respondFriendRequest, sendFriendRequest, setGroupMembership,
   type FriendStatus, type GroupItem,
 } from "@/server/community/social";
 
@@ -55,7 +55,8 @@ function copyFor(locale: string) {
   return locale === "bn" ? messages.bn : messages.en;
 }
 
-const postBodySchema = z.string().trim().min(1).max(500);
+// A post may be only a photo or video; text-only posts need at least one character (checked after the file).
+const postBodySchema = z.string().trim().max(500);
 const commentBodySchema = z.string().trim().min(1).max(300);
 const reasonSchema = z.string().trim().max(300).transform((value) => value || null);
 const uuidSchema = z.string().uuid();
@@ -76,15 +77,17 @@ function refusal(t: ReturnType<typeof copyFor>, reason: "session" | "role"): Com
   return { ok: false, message: reason === "session" ? t.session : t.farmerOnly };
 }
 
-export async function loadCommunityFeedAction(before?: string, groupId?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
+export async function loadCommunityFeedAction(before?: string, groupId?: string, authorId?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return { ok: false };
   const cursor = before ? z.string().datetime().safeParse(before) : null;
   if (cursor && !cursor.success) return { ok: false };
   const group = groupId ? uuidSchema.safeParse(groupId) : null;
   if (group && !group.success) return { ok: false };
+  const author = authorId ? uuidSchema.safeParse(authorId) : null;
+  if (author && !author.success) return { ok: false };
   try {
-    return { ok: true, data: await listCommunityPosts(farmer.id, cursor?.data, group?.data) };
+    return { ok: true, data: await listCommunityPosts(farmer.id, cursor?.data, group?.data, author?.data) };
   } catch (error) {
     logger.error("Failed to load community feed.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
@@ -114,6 +117,7 @@ export async function createCommunityPostAction(_previous: CommunityActionState,
     if (!mime.startsWith("video/") && file.size > MAX_IMAGE_BYTES) return { ok: false, message: t.imageSize };
     image = { mime, data };
   }
+  if (!parsedBody.data && !image) return { ok: false, message: t.invalid };
 
   try {
     await createCommunityPost(farmer.id, { body: parsedBody.data, image, groupId: groupId?.data });
@@ -283,6 +287,31 @@ export async function setGroupMembershipAction(groupId: unknown, join: boolean):
     return (await setGroupMembership(farmer.id, id.data, join)) ? { ok: true, data: null } : { ok: false };
   } catch (error) {
     logger.error("Failed to update group membership.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function loadFriendsAction(): Promise<CommunitySectionResult<{ friends: AuthorSummary[]; incoming: AuthorSummary[] }>> {
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await listFriends(farmer.id) };
+  } catch (error) {
+    logger.error("Failed to load friends.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+/** A farmer's (or officer's) name and picture; without an id, the signed-in farmer's own. */
+export async function loadAuthorAction(authorId?: unknown): Promise<CommunitySectionResult<AuthorSummary>> {
+  const id = authorId === undefined ? null : uuidSchema.safeParse(authorId);
+  if (id && !id.success) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await loadAuthorSummary(farmer.id, id?.data ?? farmer.id) };
+  } catch (error) {
+    logger.error("Failed to load own profile.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
   }
 }

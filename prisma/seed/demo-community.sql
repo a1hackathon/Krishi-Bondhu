@@ -40,6 +40,11 @@ INSERT INTO "community_groups" ("id", "name", "description", "upazilaId") VALUES
   ('00000000-0000-4000-8000-0000000c0106', 'শীতের সবজি চাষি', 'টমেটো, ফুলকপি, আলু, শিমসহ রবি মৌসুমের সবজি।', NULL)
 ON CONFLICT ("id") DO UPDATE SET "name" = EXCLUDED."name", "description" = EXCLUDED."description", "upazilaId" = EXCLUDED."upazilaId";
 
+-- Cover photos (static files, credits in public/community/groups/CREDITS.md).
+UPDATE "community_groups" g SET "coverPath" = '/community/groups/' || v.file || '.webp'
+FROM (VALUES ('01', 'dhamrai'), ('02', 'savar'), ('03', 'manikganj'), ('04', 'compost'), ('05', 'fish-rice'), ('06', 'winter-vegetables')) AS v(n, file)
+WHERE g.id = ('00000000-0000-4000-8000-0000000c01' || v.n)::uuid;
+
 -- Farmer Demo joins Dhamrai, compost and winter vegetables; the fish group is left for trying "join".
 INSERT INTO "community_group_members" ("groupId", "userId", "role")
 SELECT ('00000000-0000-4000-8000-0000000c01' || g)::uuid, ('00000000-0000-4000-8000-0000000c00' || u)::uuid, r

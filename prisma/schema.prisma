@@ -161,12 +161,12 @@ model IncomeRecord {
 }
 
 model CultivatedPlot {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  label     String   @db.VarChar(120)
-  amount    Decimal  @db.Decimal(10, 2)
-  unit      String   @db.VarChar(8)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  label     String     @db.VarChar(120)
+  amount    Decimal    @db.Decimal(10, 2)
+  unit      String     @db.VarChar(8)
+  createdAt DateTime   @default(now()) @db.Timestamptz(6)
   cropPlans CropPlan[]
 
   @@index([userId])
@@ -174,19 +174,19 @@ model CultivatedPlot {
 }
 
 model CropPlan {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  cropName  String   @db.VarChar(80)
-  startDate DateTime @db.Date
-  totalDays Int
+  id                String          @id @default(uuid()) @db.Uuid
+  userId            String          @db.Uuid
+  cropName          String          @db.VarChar(80)
+  startDate         DateTime        @db.Date
+  totalDays         Int
   /// Kind of the crop, e.g. a rice variety such as BRRI dhan28.
-  variety   String?  @db.VarChar(60)
+  variety           String?         @db.VarChar(60)
   /// Where it is planted; cleared if the plot goes away.
-  plotId    String?  @db.Uuid
-  plot      CultivatedPlot? @relation(fields: [plotId], references: [id], onDelete: SetNull)
+  plotId            String?         @db.Uuid
+  plot              CultivatedPlot? @relation(fields: [plotId], references: [id], onDelete: SetNull)
   /// Index of the last crop milestone that already got its automatic task (0 sowing .. 4 harvested).
   notifiedMilestone Int?
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  createdAt         DateTime        @default(now()) @db.Timestamptz(6)
 
   @@index([userId, startDate])
   @@index([plotId])
@@ -260,19 +260,31 @@ model CommunityPost {
   imageMime String?  @db.VarChar(20)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
-  author        User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author        User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
   likes         CommunityPostLike[]
   comments      CommunityComment[]
   reports       CommunityReport[]
   notifications AppNotification[]
   reportActions CommunityReportAction[]
   savedBy       SavedItem[]
-  groupId       String?          @db.Uuid
-  group         CommunityGroup?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  media         CommunityPostMedia[]
+  groupId       String?                 @db.Uuid
+  group         CommunityGroup?         @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@index([createdAt(sort: Desc), id])
   @@index([authorId])
   @@map("community_posts")
+}
+
+model CommunityPostMedia {
+  postId   String        @db.Uuid
+  position Int           @db.SmallInt
+  mime     String        @db.VarChar(20)
+  data     Bytes         @db.ByteA
+  post     CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, position])
+  @@map("community_post_media")
 }
 
 model CommunityPostLike {
@@ -530,6 +542,7 @@ model CommunityGroup {
   name        String   @db.VarChar(80)
   description String?  @db.VarChar(300)
   upazilaId   Int?
+  coverPath   String?  @db.VarChar(100)
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
 
   members CommunityGroupMember[]

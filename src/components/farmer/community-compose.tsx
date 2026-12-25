@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
@@ -11,30 +11,35 @@ export const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 
-/** New question dialog: required text (1–500 characters) and an optional photo or video. */
+/** New post dialog: text (up to 500 characters), a photo or video, or both. */
 export function ComposeDialog({
   locale,
+  initialFile = null,
   onClose,
   onPosted,
 }: {
   locale: string;
+  /** A photo or video picked before the dialog opened; the text then becomes an optional caption. */
+  initialFile?: File | null;
   onClose: () => void;
   onPosted: (message: string) => void;
 }) {
   const t = useTranslations("community");
   const common = useTranslations("farmer");
   const [body, setBody] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  // The chosen file and its preview URL; the URL is made on choice (not in render) so StrictMode cannot revoke it early.
+  const [chosen, setChosen] = useState<{ file: File; url: string } | null>(() => initialFile && { file: initialFile, url: URL.createObjectURL(initialFile) });
+  const file = chosen?.file ?? null;
+  const preview = chosen?.url ?? null;
+  const setFile = (next: File | null) => {
+    if (chosen) URL.revokeObjectURL(chosen.url);
+    setChosen(next && { file: next, url: URL.createObjectURL(next) });
+  };
   const [fileError, setFileError] = useState<string | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [sending, startSend] = useTransition();
 
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
+  // shortcut: the last preview URL is not revoked when the dialog closes; the browser frees it with the page.
 
   const trimmed = body.trim();
 
@@ -55,7 +60,7 @@ export function ComposeDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!trimmed) return;
+    if (!trimmed && !file) return;
     const form = new FormData();
     form.set("body", trimmed);
     form.set("locale", locale);
@@ -106,6 +111,7 @@ export function ComposeDialog({
               <label htmlFor="community-post-image" className="block text-xs font-medium">{t("photo")}</label>
               <input
                 id="community-post-image"
+                hidden={!!preview}
                 type="file"
                 accept={[...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES].join(",")}
                 onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
@@ -117,10 +123,10 @@ export function ComposeDialog({
                 <div className="mt-3 space-y-2">
                   {/* Local preview of the chosen file; next/image does not apply to blob URLs. */}
                   {file?.type.startsWith("video/") ? (
-                    <video src={preview} controls playsInline className="max-h-48 w-full rounded-xl border border-border bg-black" />
+                    <video src={preview} controls playsInline className="max-h-72 w-full rounded-xl border border-border bg-black" />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={preview} alt="" className="max-h-48 w-full rounded-xl border border-border object-cover" />
+                    <img src={preview} alt="" className="max-h-72 w-full rounded-xl border border-border object-cover" />
                   )}
                   <Button type="button" variant="outline" size="sm" onClick={() => handleFile(null)}>{t("removePhoto")}</Button>
                 </div>
@@ -135,7 +141,7 @@ export function ComposeDialog({
               <DialogPrimitive.Close asChild>
                 <Button type="button" variant="outline" disabled={sending}>{common("cancel")}</Button>
               </DialogPrimitive.Close>
-              <Button type="submit" disabled={sending || !trimmed}>
+              <Button type="submit" disabled={sending || (!trimmed && !file)}>
                 {sending ? common("saving") : t("publish")}
               </Button>
             </div>

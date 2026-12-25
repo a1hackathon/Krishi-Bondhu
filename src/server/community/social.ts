@@ -1,7 +1,7 @@
 import "server-only";
 
 import { withAuthRlsContext } from "@/server/auth/rls";
-import { insertNotification } from "./community";
+import { insertNotification, loadAuthors, summarize, type AuthorSummary } from "./community";
 
 export type FriendStatus = "self" | "none" | "outgoing" | "incoming" | "friends";
 export type GroupItem = {
@@ -12,6 +12,7 @@ export type GroupItem = {
   upazila: string | null;
   memberCount: number;
   isMember: boolean;
+  coverUrl: string | null;
 };
 
 type Tx = Parameters<Parameters<typeof withAuthRlsContext>[1]>[0];
@@ -81,11 +82,29 @@ export async function removeFriend(userId: string, otherId: string): Promise<voi
   );
 }
 
+/** The caller's friends and requests they have not answered yet, newest first. */
+export async function listFriends(userId: string): Promise<{ friends: AuthorSummary[]; incoming: AuthorSummary[] }> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const rows = await tx.friendship.findMany({
+      where: { OR: [{ requesterId: userId }, { addresseeId: userId, status: "ACCEPTED" }, { addresseeId: userId, status: "PENDING" }] },
+      orderBy: { createdAt: "desc" },
+    });
+    const visible = rows.filter((r) => r.status === "ACCEPTED" || r.addresseeId === userId);
+    const otherOf = (r: (typeof rows)[number]) => (r.requesterId === userId ? r.addresseeId : r.requesterId);
+    const authors = await loadAuthors(tx, visible.map(otherOf));
+    const summary = (id: string) => summarize(authors.get(id));
+    return {
+      friends: visible.filter((r) => r.status === "ACCEPTED").map((r) => summary(otherOf(r))),
+      incoming: visible.filter((r) => r.status === "PENDING").map((r) => summary(r.requesterId)),
+    };
+  });
+}
+
 /** All groups, the caller's own first, then by size. */
 export async function listGroups(userId: string, locale?: string): Promise<GroupItem[]> {
   return withAuthRlsContext({ userId }, async (tx) => {
-    const rows = await tx.$queryRaw<{ id: string; name: string; description: string | null; upazila: string | null; upazila_bn: string | null; members: bigint; is_member: boolean }[]>`
-      SELECT g.id::text, g.name, g.description, u.name AS upazila, u.bn_name AS upazila_bn,
+    const rows = await tx.$queryRaw<{ id: string; name: string; description: string | null; upazila: string | null; upazila_bn: string | null; cover: string | null; members: bigint; is_member: boolean }[]>`
+      SELECT g.id::text, g.name, g.description, g."coverPath" AS cover, u.name AS upazila, u.bn_name AS upazila_bn,
              (SELECT count(*) FROM community_group_members m WHERE m."groupId" = g.id) AS members,
              EXISTS (SELECT 1 FROM community_group_members m WHERE m."groupId" = g.id AND m."userId" = ${userId}::uuid) AS is_member
       FROM community_groups g LEFT JOIN upazilas u ON u.id = g."upazilaId"
@@ -97,6 +116,7 @@ export async function listGroups(userId: string, locale?: string): Promise<Group
       upazila: locale === "bn" ? row.upazila_bn : row.upazila,
       memberCount: Number(row.members),
       isMember: row.is_member,
+      coverUrl: row.cover,
     }));
   });
 }

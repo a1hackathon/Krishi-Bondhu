@@ -11,13 +11,14 @@ export async function GET(request: Request, context: { params: Promise<{ postId:
   const { postId } = await context.params;
   const id = z.string().uuid().safeParse(postId);
   const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
-  if (!id.success) return new Response("Not found", { status: 404, headers });
+  const index = z.coerce.number().int().min(0).max(9).safeParse(new URL(request.url).searchParams.get("i") ?? 0);
+  if (!id.success || !index.success) return new Response("Not found", { status: 404, headers });
 
   const user = await getCurrentUser();
   if (!user || user.role !== "FARMER") return new Response("Not found", { status: 404, headers });
 
   try {
-    const image = await loadPostImage(user.id, id.data);
+    const image = await loadPostImage(user.id, id.data, index.data);
     if (!image) return new Response("Not found", { status: 404, headers });
     return mediaResponse(request, image.mime, image.data, headers);
   } catch (error) {

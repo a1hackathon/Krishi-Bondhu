@@ -13,6 +13,7 @@ import { CropDeck } from "./crop-deck";
 import { FinanceWindow } from "./finance-window";
 import { CropTrackerWindow } from "./crop-tracker-window";
 import { SuggestionsWindow } from "./suggestions-window";
+import { CommunityWindow, type Section as CommunitySection } from "./community-window";
 import { ProfileWindow, SavedItemWindow, SavedWindow } from "./saved-window";
 import type { SavedItem } from "@/server/farmer/saved";
 import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
@@ -50,10 +51,14 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
   // A crop tapped on the Home deck, opened in the Crop tracker; a question sent once to Krishi AI.
   const [focusCrop, setFocusCrop] = useState<string | null>(null);
   const [aiPrompt, setAiPrompt] = useState<string | null>(null);
-  const [openSaved, setOpenSaved] = useState<SavedItem | null>(null);
+  const [openSaved, setOpenSaved] = useState<{ item: SavedItem; from: Window } | null>(null);
+  // A community post sent to Krishi AI as read-only context with Ask AI.
+  const [aiPostId, setAiPostId] = useState<string | null>(null);
+  // Back from a post opened in Community's Saved tab returns to that tab; other ways in start at the feed.
+  const [communityStart, setCommunityStart] = useState<CommunitySection>("feed");
   // A saved item opens inside the Community window.
   const shown = active === "savedItem" ? "community" : active;
-  const open = (window: Window) => { setFocusCrop(null); setActive(window); };
+  const open = (window: Window) => { setFocusCrop(null); setCommunityStart("feed"); setActive(window); };
 
   return (
     <div className="min-h-dvh bg-background">
@@ -86,11 +91,20 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {active === "cropTracker" && (
           <CropTrackerWindow toolbar={toolbar} focusId={focusCrop} onAsk={(prompt) => { setAiPrompt(prompt); setActive("assistant"); }} />
         )}
-        {active === "assistant" && isFarmer && <KrishiAiAssistant layout="window" autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} />}
+        {active === "assistant" && isFarmer && (
+          <KrishiAiAssistant layout="window" autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} contextPostId={aiPostId} onContextUsed={() => setAiPostId(null)} />
+        )}
+        {active === "community" && isFarmer && (
+          <CommunityWindow
+            initialSection={communityStart}
+            onAskAi={(postId) => { setAiPostId(postId); setAiPrompt(nav("askAiAboutPost")); setActive("assistant"); }}
+            onOpenSaved={(item) => { setOpenSaved({ item, from: "community" }); setActive("savedItem"); }}
+          />
+        )}
         {active === "suggestions" && isFarmer && <SuggestionsWindow />}
         {active === "you" && isFarmer && <ProfileWindow onOpenSaved={() => setActive("saved")} />}
-        {active === "saved" && <SavedWindow onOpen={(item) => { setOpenSaved(item); setActive("savedItem"); }} />}
-        {active === "savedItem" && openSaved && <SavedItemWindow item={openSaved} onBack={() => setActive("saved")} />}
+        {active === "saved" && <SavedWindow onOpen={(item) => { setOpenSaved({ item, from: "saved" }); setActive("savedItem"); }} />}
+        {active === "savedItem" && openSaved && <SavedItemWindow item={openSaved.item} onBack={() => { setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }} />}
       </main>
 
       <NavigationDrawer
@@ -130,7 +144,7 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
                 <button
                   type="button"
                   aria-current={selected ? "page" : undefined}
-                  onClick={() => setActive(id)}
+                  onClick={() => open(id)}
                   className={`flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 pb-2 pt-2.5 text-[0.7rem] leading-tight outline-none transition-colors focus-visible:bg-muted ${selected ? "font-semibold text-primary" : "font-medium text-muted-foreground hover:text-foreground"}`}
                 >
                   <span aria-hidden="true" className={`grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${selected ? "bg-primary-soft" : ""}`}>

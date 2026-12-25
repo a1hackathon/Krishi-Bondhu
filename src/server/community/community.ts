@@ -19,8 +19,10 @@ export type PostItem = {
   /** Photo or video URL; see mediaType. */
   imageUrl: string | null;
   mediaType: "image" | "video" | null;
+  /** Every photo and video of the post in order, the first being imageUrl. */
+  media: { url: string; type: "image" | "video" }[];
   /** The group the post was shared in; null for the open feed. */
-  group: { id: string; name: string } | null;
+  group: { id: string; name: string; coverUrl: string | null } | null;
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
@@ -92,16 +94,16 @@ async function loadAuthorContactRow(tx: Parameters<Parameters<typeof withAuthRls
   return rows[0];
 }
 
-function summarize(row: AuthorRow | undefined): AuthorSummary {
+export function summarize(row: AuthorRow | undefined): AuthorSummary {
   const id = row?.id ?? "";
   return { id, fullName: row?.fullName ?? "Farmer", isExpert: row?.isExpert ?? false, avatarUrl: row?.hasAvatar ? `/api/v1/users/${id}/avatar` : null };
 }
 
-/** Newest posts first; with groupId, only that group's posts. */
-export async function listCommunityPosts(userId: string, before?: string, groupId?: string): Promise<{ items: PostItem[]; nextCursor: string | null }> {
+/** Newest posts first; with groupId, only that group's posts; with authorId, only that farmer's posts. */
+export async function listCommunityPosts(userId: string, before?: string, groupId?: string, authorId?: string): Promise<{ items: PostItem[]; nextCursor: string | null }> {
   return withAuthRlsContext({ userId }, async (tx) => {
     const rows = await tx.communityPost.findMany({
-      where: { ...(before ? { createdAt: { lt: new Date(before) } } : {}), ...(groupId ? { groupId } : {}) },
+      where: { ...(before ? { createdAt: { lt: new Date(before) } } : {}), ...(groupId ? { groupId } : {}), ...(authorId ? { authorId } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: POST_PAGE_SIZE + 1,
       select: {
@@ -114,7 +116,8 @@ export async function listCommunityPosts(userId: string, before?: string, groupI
         likes: { where: { userId }, select: { userId: true } },
         reports: { where: { reporterId: userId }, select: { id: true } },
         savedBy: { where: { userId }, select: { id: true } },
-        group: { select: { id: true, name: true } },
+        group: { select: { id: true, name: true, coverPath: true } },
+        media: { select: { position: true, mime: true }, orderBy: { position: "asc" } },
       },
     });
     const pageRows = rows.slice(0, POST_PAGE_SIZE);
@@ -127,7 +130,11 @@ export async function listCommunityPosts(userId: string, before?: string, groupI
       isOwn: row.authorId === userId,
       imageUrl: row.imageMime ? `/api/v1/community/posts/${row.id}/image` : null,
       mediaType: mediaTypeOf(row.imageMime),
-      group: row.group,
+      media: [
+        ...(row.imageMime ? [{ url: `/api/v1/community/posts/${row.id}/image`, type: mediaTypeOf(row.imageMime)! }] : []),
+        ...row.media.map((m) => ({ url: `/api/v1/community/posts/${row.id}/image?i=${m.position}`, type: mediaTypeOf(m.mime)! })),
+      ],
+      group: row.group && { id: row.group.id, name: row.group.name, coverUrl: row.group.coverPath },
       likeCount: row._count.likes,
       commentCount: row._count.comments,
       likedByMe: row.likes.length > 0,
@@ -159,9 +166,13 @@ export async function createCommunityPost(userId: string, input: { body: string;
   });
 }
 
-/** Returns the post image bytes if the caller can read the post; null otherwise. */
-export async function loadPostImage(userId: string, postId: string): Promise<ImageInput | null> {
+/** Returns the post's photo or video bytes (index 0 is the first) if the caller can read the post; null otherwise. */
+export async function loadPostImage(userId: string, postId: string, index = 0): Promise<ImageInput | null> {
   return withAuthRlsContext({ userId }, async (tx) => {
+    if (index > 0) {
+      const media = await tx.communityPostMedia.findUnique({ where: { postId_position: { postId, position: index } }, select: { mime: true, data: true } });
+      return media && { mime: media.mime as ImageInput["mime"], data: Buffer.from(media.data) };
+    }
     const row = await tx.communityPost.findFirst({
       where: { id: postId, imageMime: { not: null } },
       select: { imageData: true, imageMime: true },
@@ -169,6 +180,11 @@ export async function loadPostImage(userId: string, postId: string): Promise<Ima
     if (!row || !row.imageData || !row.imageMime) return null;
     return { mime: row.imageMime as ImageInput["mime"], data: Buffer.from(row.imageData) };
   });
+}
+
+/** Name and picture of one farmer or officer the caller may see (used for the caller's own profile button). */
+export async function loadAuthorSummary(userId: string, authorId: string): Promise<AuthorSummary> {
+  return withAuthRlsContext({ userId }, async (tx) => summarize((await loadAuthors(tx, [authorId])).get(authorId)));
 }
 
 /** Returns the author's profile picture if the caller may see the author; null otherwise. */
