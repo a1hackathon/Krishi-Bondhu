@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bookmark, Clapperboard, Lightbulb, Plus, RefreshCw } from "lucide-react";
+import { Bookmark, Lightbulb, Plus, RefreshCw } from "lucide-react";
 import { loadSuggestionsAction, refreshSuggestionsAction, setSavedAction } from "@/app/[locale]/farmer-actions";
 import { AddTaskDialog } from "@/components/farmer/task-and-cashflow-cards";
 import { SectionError, useSection } from "@/components/farmer/farmer-shared";
@@ -12,22 +12,16 @@ import type { SuggestionItem } from "@/server/farmer/ai-types";
 import { isoDay } from "./task-order";
 import { fabClass } from "./window-toolbar";
 
-// shortcut: the same two demo videos for everyone; pick by the farmer's crops once there is a video library.
-const videoTips = [
-  { id: "paddy", src: "/videos/suggestion_paddy.mp4" },
-  { id: "tomato", src: "/videos/suggestion_tomato.mp4" },
-] as const;
-
 const cadences = ["ALL", "DAILY", "WEEKLY", "MONTHLY"] as const;
 type Cadence = (typeof cadences)[number];
 const chipLabel = { ALL: "all", DAILY: "daily", WEEKLY: "weekly", MONTHLY: "monthly" } as const;
 
-/** Suggestions' own hue (amber), shaded like the other feature cards. */
+/** Suggestions use the app's primary colour, shaded like the other cards. */
 const tipStyle = {
-  card: "rounded-3xl bg-[oklch(0.95_0.06_85)] dark:bg-[oklch(0.27_0.05_75)] shadow-[0_8px_24px_-16px_oklch(0.4_0.08_75/0.45)]",
-  accent: "text-[oklch(0.46_0.12_65)] dark:text-[oklch(0.86_0.13_80)]",
-  today: "rounded-3xl border border-[oklch(0.72_0.15_75)] bg-[oklch(0.9_0.1_85)] dark:border-[oklch(0.7_0.14_75)] dark:bg-[oklch(0.33_0.08_70)]",
-  secondary: "bg-[oklch(0.88_0.1_80)] text-[oklch(0.38_0.1_65)] hover:bg-[oklch(0.84_0.12_80)] dark:bg-[oklch(0.38_0.09_72)] dark:text-[oklch(0.9_0.11_82)] dark:hover:bg-[oklch(0.42_0.1_72)]",
+  card: "rounded-3xl bg-primary-soft shadow-[0_8px_24px_-16px_oklch(0.3_0.08_150/0.45)]",
+  accent: "text-primary",
+  today: "rounded-3xl border border-primary/50 bg-primary/15",
+  secondary: "bg-primary/15 text-primary hover:bg-primary/25",
 };
 
 /** Mobile Suggestions window: cadence chips, the tip of the day, and suggestions to save or turn into tasks. */
@@ -83,20 +77,6 @@ export function SuggestionsWindow() {
         <p className="mt-2 text-sm leading-relaxed">{tipOfTheDay(isoDay(new Date()), locale)}</p>
       </section>
 
-      {filter === "ALL" && (
-        <section aria-labelledby="video-tips" className="space-y-3">
-          <h2 id="video-tips" className={`flex items-center gap-2 px-1 text-base font-bold ${tipStyle.accent}`}>
-            <Clapperboard aria-hidden="true" className="size-5" />{t("videoTips")}
-          </h2>
-          {videoTips.map((video) => (
-            <article key={video.id} className={`overflow-hidden ${tipStyle.card}`}>
-              <video src={video.src} controls playsInline preload="metadata" aria-label={t(`video_${video.id}`)} className="aspect-video w-full bg-black" />
-              <p className="p-4 text-sm leading-relaxed">{t(`video_${video.id}`)}</p>
-            </article>
-          ))}
-        </section>
-      )}
-
       {state.status === "error" && <SectionError onRetry={reload} />}
       {state.status === "loading" && [0, 1, 2].map((i) => <Skeleton key={i} className="h-32 w-full rounded-3xl" />)}
       {state.status === "ready" && items.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">{t("empty")}</p>}
@@ -104,8 +84,8 @@ export function SuggestionsWindow() {
       {items.map((item) => {
         const saved = savedIds.get(item.id) ?? item.saved;
         return (
-          <article key={item.id} className={`p-5 ${tipStyle.card}`}>
-            <div className="flex items-start gap-3">
+          <article key={item.id} className={`overflow-hidden ${item.videoUrl ? "pt-5" : "p-5"} ${tipStyle.card}`}>
+            <div className={`flex items-start gap-3 ${item.videoUrl ? "px-5 pb-4" : ""}`}>
               <div className="min-w-0 flex-1">
                 <h3 className={`text-base font-bold leading-snug ${tipStyle.accent}`}>{item.title}</h3>
                 {item.description && <p className="mt-1.5 text-sm leading-relaxed">{item.description}</p>}
@@ -120,6 +100,9 @@ export function SuggestionsWindow() {
                 <Bookmark aria-hidden="true" className={`size-5 ${saved ? "fill-current" : ""}`} />
               </button>
             </div>
+            {item.videoUrl && (
+              <video src={item.videoUrl} controls playsInline preload="metadata" aria-label={item.title} className="aspect-video w-full bg-black" />
+            )}
             {item.isActionable && (
               <button
                 type="button"

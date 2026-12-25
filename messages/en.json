@@ -146,7 +146,7 @@
     "sectionError": "Could not load this section", "retry": "Retry", "loading": "Loading…", "saving": "Saving…", "save": "Save", "cancel": "Cancel", "close": "Close"
   },
   "suggestions": {
-    "videoTips": "Video tips for you", "video_paddy": "Plant rice seedlings at the right time and the right way. Care for the crop to raise the chance of a good yield. 🌾", "video_tomato": "Watch out as soon as you see brown spots on tomato leaves! Spot the disease early and save your crop with the right care. 🍅", "tipOfTheDay": "Tip of the day",
+    "tipOfTheDay": "Tip of the day",
     "save": "Save",
     "unsave": "Remove from saved",
     "addTaskShort": "Add to task",

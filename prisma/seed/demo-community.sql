@@ -28,7 +28,13 @@ INSERT INTO "users" ("id", "phoneNumber", "role", "fullName", "passwordHash", "s
   ('00000000-0000-4000-8000-0000000c0007', '01300000107', 'FARMER', 'ফরিদা ইয়াসমিন',  NULL, 'ACTIVE', 432, now() - interval '130 days', now()),
   ('00000000-0000-4000-8000-0000000c0008', '01300000108', 'FARMER', 'আবুল কাশেম',      NULL, 'ACTIVE', 439, now() - interval '120 days', now()),
   ('00000000-0000-4000-8000-0000000c0009', '01300000109', 'FARMER', 'মোস্তফা কামাল',   NULL, 'ACTIVE', 438, now() - interval '110 days', now()),
-  ('00000000-0000-4000-8000-0000000c0010', '01300000110', 'FARMER', 'সুমি আক্তার',     NULL, 'ACTIVE', 437, now() - interval '100 days', now())
+  ('00000000-0000-4000-8000-0000000c0010', '01300000110', 'FARMER', 'সুমি আক্তার',     NULL, 'ACTIVE', 437, now() - interval '100 days', now()),
+  -- Friends of Farmer Demo only (they keep "People you may know" unchanged).
+  ('00000000-0000-4000-8000-0000000c0011', '01300000111', 'FARMER', 'হাবিবুর রহমান',   NULL, 'ACTIVE', 438, now() - interval '95 days', now()),
+  ('00000000-0000-4000-8000-0000000c0012', '01300000112', 'FARMER', 'নাজমা বেগম',      NULL, 'ACTIVE', 437, now() - interval '90 days', now()),
+  ('00000000-0000-4000-8000-0000000c0013', '01300000113', 'FARMER', 'রফিক মোল্লা',      NULL, 'ACTIVE', 432, now() - interval '85 days', now()),
+  ('00000000-0000-4000-8000-0000000c0014', '01300000114', 'FARMER', 'তানিয়া সুলতানা',  NULL, 'ACTIVE', 439, now() - interval '80 days', now()),
+  ('00000000-0000-4000-8000-0000000c0015', '01300000115', 'FARMER', 'আলমগীর হোসেন',    NULL, 'ACTIVE', 437, now() - interval '75 days', now())
 ON CONFLICT ("id") DO UPDATE SET "fullName" = EXCLUDED."fullName", "upazilaId" = EXCLUDED."upazilaId", "status" = 'ACTIVE', "disabledAt" = NULL;
 
 INSERT INTO "community_groups" ("id", "name", "description", "upazilaId") VALUES
@@ -76,6 +82,11 @@ FROM demo_farmer d, LATERAL (VALUES
   (d.id, '00000000-0000-4000-8000-0000000c0001'::uuid, 'ACCEPTED', interval '40 days'),
   ('00000000-0000-4000-8000-0000000c0004'::uuid, d.id, 'ACCEPTED', interval '25 days'),
   ('00000000-0000-4000-8000-0000000c0002'::uuid, d.id, 'PENDING', interval '3 hours'),
+  (d.id, '00000000-0000-4000-8000-0000000c0011'::uuid, 'ACCEPTED', interval '20 days'),
+  ('00000000-0000-4000-8000-0000000c0012'::uuid, d.id, 'ACCEPTED', interval '15 days'),
+  (d.id, '00000000-0000-4000-8000-0000000c0013'::uuid, 'ACCEPTED', interval '10 days'),
+  ('00000000-0000-4000-8000-0000000c0014'::uuid, d.id, 'ACCEPTED', interval '6 days'),
+  (d.id, '00000000-0000-4000-8000-0000000c0015'::uuid, 'ACCEPTED', interval '2 days'),
   (d.id, '00000000-0000-4000-8000-0000000c0006'::uuid, 'PENDING', interval '1 day'),
   ('00000000-0000-4000-8000-0000000c0001'::uuid, '00000000-0000-4000-8000-0000000c0003'::uuid, 'ACCEPTED', interval '90 days'),
   ('00000000-0000-4000-8000-0000000c0004'::uuid, '00000000-0000-4000-8000-0000000c0005'::uuid, 'ACCEPTED', interval '60 days'),
@@ -184,3 +195,29 @@ ON CONFLICT ("id") DO UPDATE SET "senderId" = EXCLUDED."senderId", "recipientId"
 
 -- Show every friend suggestion again for the demo.
 DELETE FROM "friend_suggestion_dismissals" d USING demo_farmer f WHERE d."userId" = f.id;
+
+-- Saved posts (photos, a video and text) and saved suggestions, one of them a video tip.
+-- A video tip's title must match JSON.stringify(title) in src/server/farmer/video-tips.ts.
+INSERT INTO "saved_items" ("userId", "postId", "createdAt")
+SELECT d.id, ('00000000-0000-4000-8000-0000000c10' || p)::uuid, now() - age
+FROM demo_farmer d, (VALUES ('26', interval '1 hour'), ('02', interval '5 hours'), ('09', interval '1 day'),
+  ('04', interval '2 days'), ('17', interval '3 days'), ('12', interval '5 days'), ('01', interval '8 days')) AS v(p, age)
+ON CONFLICT ("userId", "postId") DO UPDATE SET "createdAt" = EXCLUDED."createdAt";
+
+INSERT INTO "saved_items" ("userId", "suggestionTitle", "suggestionDescription", "createdAt")
+SELECT d.id, title, description, now() - age
+FROM demo_farmer d, (VALUES
+  ('{"bn":"সঠিক নিয়মে ধানের চারা রোপণ","en":"Planting rice seedlings the right way"}',
+   '{"bn":"সঠিক সময়ে, সঠিক নিয়মে ধানের চারা রোপণ করুন। যত্ন নিন ফসলের, বাড়ান ভালো ফলনের সম্ভাবনা। 🌾","en":"Plant rice seedlings at the right time and the right way. Care for the crop to raise the chance of a good yield. 🌾"}',
+   interval '2 hours'),
+  ('{"bn":"বোরো বীজতলা ঠান্ডা থেকে বাঁচান","en":"Protect boro seedbeds from the cold"}',
+   '{"bn":"রাতে বীজতলা স্বচ্ছ পলিথিন দিয়ে ঢেকে দিন আর সকালে সরিয়ে দিন। চারা হলুদ হলে বিঘাপ্রতি ২ কেজি ইউরিয়া ছিটান।","en":"Cover seedbeds with clear polythene at night and remove it in the morning. If seedlings yellow, spread 2 kg urea per bigha."}',
+   interval '1 day 2 hours'),
+  ('{"bn":"আলুর নাবি ধসা রোগে সতর্ক থাকুন","en":"Watch for late blight on potatoes"}',
+   '{"bn":"কুয়াশা আর ঠান্ডা আবহাওয়ায় আলুর পাতায় কালচে দাগ দেখা দিলে দ্রুত ম্যানকোজেব জাতীয় ছত্রাকনাশক স্প্রে করুন।","en":"In fog and cold weather, spray a mancozeb fungicide quickly if dark patches appear on potato leaves."}',
+   interval '4 days'),
+  ('{"bn":"সরিষা তোলার সঠিক সময়","en":"The right time to harvest mustard"}',
+   '{"bn":"শুঁটির ৮০ ভাগ খড়ের রঙ হলে সকালে কাটুন, তাতে দানা কম ঝরে।","en":"Cut in the morning once 80% of the pods turn straw-coloured, so fewer seeds shatter."}',
+   interval '9 days')
+) AS v(title, description, age)
+ON CONFLICT ("userId", "suggestionTitle") DO UPDATE SET "suggestionDescription" = EXCLUDED."suggestionDescription", "createdAt" = EXCLUDED."createdAt";

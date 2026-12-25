@@ -4,6 +4,7 @@ import { withAuthRlsContext } from "@/server/auth/rls";
 import { getFarmerShadowCopy, type FarmerShadowCopy } from "./shadow-copy";
 import type { SuggestionCadence } from "@/generated/prisma/client";
 import type { SuggestionItem } from "./ai-types";
+import { VIDEO_TIPS, videoTipCaption, videoTipTitle } from "./video-tips";
 
 export type { SuggestionItem };
 
@@ -228,13 +229,13 @@ export async function listFarmerSuggestions(
     }
 
     const saved = await tx.savedItem.findMany({
-      where: { userId, suggestionTitle: { in: rows.map((row) => row.title) } },
+      where: { userId, suggestionTitle: { in: [...rows.map((row) => row.title), ...VIDEO_TIPS.map(videoTipTitle)] } },
       select: { suggestionTitle: true },
     });
     return { rows, savedTitles: new Set(saved.map((item) => item.suggestionTitle)) };
   });
 
-  return suggestions.rows.map((s) => ({
+  const items: SuggestionItem[] = suggestions.rows.map((s) => ({
     id: s.id,
     cadence: s.cadence as "DAILY" | "WEEKLY" | "MONTHLY",
     title: parseLocalized(s.title, locale),
@@ -247,7 +248,25 @@ export async function listFarmerSuggestions(
     createdAt: s.createdAt.toISOString(),
     expiresAt: s.expiresAt.toISOString(),
     saved: suggestions.savedTitles.has(s.title),
+    videoUrl: null,
   }));
+  // Videos sit among the text suggestions (second and fifth place), not in a section of their own.
+  VIDEO_TIPS.forEach((tip, i) => {
+    items.splice(Math.min(1 + i * 3, items.length), 0, {
+      id: tip.id,
+      cadence: tip.cadence,
+      title: parseLocalized(videoTipTitle(tip), locale),
+      description: parseLocalized(videoTipCaption(tip), locale),
+      isActionable: false,
+      suggestedTaskTitle: null,
+      suggestedTaskDueDays: null,
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 7 * ONE_DAY_MS).toISOString(),
+      saved: suggestions.savedTitles.has(videoTipTitle(tip)),
+      videoUrl: tip.src,
+    });
+  });
+  return items;
 }
 
 export async function refreshFarmerSuggestions(

@@ -28,18 +28,19 @@ export function ProfileWindow({ onOpenSaved }: { onOpenSaved: () => void }) {
 const kinds = ["all", "post", "suggestion"] as const;
 type Kind = (typeof kinds)[number];
 
-/** Saved posts and suggestions in two columns, filtered by chips. */
-export function SavedWindow({ onOpen }: { onOpen: (item: SavedItem) => void }) {
+/** Saved posts and suggestions in two columns, filtered by chips; with postsOnly, just the saved posts and no chips. */
+export function SavedWindow({ onOpen, postsOnly = false }: { onOpen: (item: SavedItem) => void; postsOnly?: boolean }) {
   const t = useTranslations("profileMobile");
   const locale = useLocale();
   const loader = useCallback(() => loadSavedItemsAction(locale), [locale]);
   const { state, reload } = useSection<SavedItem[]>(loader);
-  const [kind, setKind] = useState<Kind>("all");
+  const [chosen, setKind] = useState<Kind>("all");
+  const kind: Kind = postsOnly ? "post" : chosen;
   const items = state.status === "ready" ? state.data.filter((item) => kind === "all" || item.kind === kind) : [];
 
   return (
     <div data-testid="mobile-saved" className="space-y-4">
-      <div role="group" aria-label={t("savedItems")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      <div role="group" aria-label={t("savedItems")} hidden={postsOnly} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {kinds.map((value) => (
           <button
             key={value}

@@ -43,6 +43,8 @@ export type SuggestionItem = {
   createdAt: string;
   expiresAt: string;
   saved: boolean;
+  /** Set for a video suggestion: the video plays under the description. */
+  videoUrl: string | null;
 };
 
 export type ConversationSummary = {

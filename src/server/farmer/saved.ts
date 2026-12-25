@@ -3,6 +3,7 @@ import "server-only";
 import { withAuthRlsContext } from "@/server/auth/rls";
 import { loadAuthors, mediaTypeOf } from "@/server/community/community";
 import { parseLocalized } from "./suggestions";
+import { VIDEO_TIPS, videoTipCaption, videoTipTitle } from "./video-tips";
 
 export type SavedItem = {
   id: string;
@@ -37,11 +38,12 @@ export async function listSavedItems(userId: string, locale?: string): Promise<S
           mediaType: mediaTypeOf(row.post.imageMime),
         };
       }
+      const video = VIDEO_TIPS.find((tip) => videoTipTitle(tip) === row.suggestionTitle);
       const title = parseLocalized(row.suggestionTitle ?? "", locale);
       const description = row.suggestionDescription ? parseLocalized(row.suggestionDescription, locale) : "";
       return {
         id: row.id, kind: "suggestion", createdAt: row.createdAt.toISOString(), authorName: null, authorAvatarUrl: null,
-        text: description ? `${title}\n${description}` : title, imageUrl: null, mediaType: null,
+        text: description ? `${title}\n${description}` : title, imageUrl: video?.src ?? null, mediaType: video ? "video" : null,
       };
     });
   });
@@ -50,7 +52,10 @@ export async function listSavedItems(userId: string, locale?: string): Promise<S
 /** Saves or unsaves a suggestion by copying its stored title and description; false if it is not the farmer's. */
 export async function setSuggestionSaved(userId: string, suggestionId: string, saved: boolean): Promise<boolean> {
   return withAuthRlsContext({ userId }, async (tx) => {
-    const suggestion = await tx.aiSuggestion.findFirst({ where: { id: suggestionId, userId }, select: { title: true, description: true } });
+    const tip = VIDEO_TIPS.find((v) => v.id === suggestionId);
+    const suggestion = tip
+      ? { title: videoTipTitle(tip), description: videoTipCaption(tip) }
+      : await tx.aiSuggestion.findFirst({ where: { id: suggestionId, userId }, select: { title: true, description: true } });
     if (!suggestion) return false;
     if (saved) {
       await tx.savedItem.createMany({

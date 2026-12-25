@@ -106,7 +106,7 @@ export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved 
       {!opened && section === "friends" && <FriendsSection onOpenUser={openUser} onOpenFriends={() => open({ kind: "friends" })} />}
       {!opened && section === "messages" && <MessagesSection onOpen={openThread} />}
       {!opened && section === "profile" && me && <UserView key={me.id} userId={me.id} links={links} />}
-      {!opened && section === "saved" && <div className="px-4 pt-4"><SavedWindow onOpen={onOpenSaved} /></div>}
+      {!opened && section === "saved" && <div className="px-4 pt-4"><SavedWindow postsOnly onOpen={onOpenSaved} /></div>}
     </div>
   );
 }
