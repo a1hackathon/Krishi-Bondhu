@@ -9,6 +9,8 @@ import type { FarmActionState, SectionResult } from "@/app/[locale]/farmer-actio
 
 export const idle: FarmActionState = { ok: false, message: "" };
 export const inputClass = "h-11 w-full rounded-xl border border-input bg-field px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10";
+// Native date fields have an intrinsic width (iOS Safari, Android Chrome) that can push them past a phone dialog.
+export const dateInputClass = `${inputClass} min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left`;
 
 export function todayIso() {
   const now = new Date();
@@ -25,6 +27,16 @@ export function formatTaka(value: number, locale: string) {
 
 export function formatDate(iso: string, locale: string) {
   return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString(locale === "bn" ? "bn-BD" : "en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Calendar date to show under a list item, e.g. "12 September 2025" / "১২ সেপ্টেম্বর ২০২৫". A plain YYYY-MM-DD
+ * is read as that day; a timestamp is shown in Bangladesh time. `withYear: false` gives "12 September". */
+export function formatLongDate(iso: string, locale: string, withYear = true) {
+  const dateOnly = iso.length === 10;
+  const format = new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { timeZone: dateOnly ? "UTC" : "Asia/Dhaka", day: "numeric", month: "long", year: "numeric" });
+  const parts = format.formatToParts(new Date(dateOnly ? `${iso}T00:00:00.000Z` : iso));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return withYear ? `${part("day")} ${part("month")} ${part("year")}` : `${part("day")} ${part("month")}`;
 }
 
 /** Loads one dashboard section; a failure stays inside that card and offers Retry. */

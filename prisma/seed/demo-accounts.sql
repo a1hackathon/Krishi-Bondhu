@@ -60,11 +60,33 @@ INSERT INTO "crop_plans" ("id", "userId", "cropName", "startDate", "totalDays") 
   ('00000000-0000-4000-8000-00000000d011', (SELECT farmer FROM demo_ids), 'Potato', current_date + 20, 90)
 ON CONFLICT ("id") DO UPDATE SET "cropName" = EXCLUDED."cropName", "startDate" = EXCLUDED."startDate", "totalDays" = EXCLUDED."totalDays";
 
+-- The demo farmer's tasks are reset to this set (tasks added by hand during a rehearsal are removed), so every
+-- section of the Tasks window has something and no title repeats. Dates are relative to the day the seed runs.
+DELETE FROM "farm_tasks"
+WHERE "userId" = (SELECT farmer FROM demo_ids)
+  AND "id" NOT IN (
+    '00000000-0000-4000-8000-00000000d020', '00000000-0000-4000-8000-00000000d021', '00000000-0000-4000-8000-00000000d022',
+    '00000000-0000-4000-8000-00000000d023', '00000000-0000-4000-8000-00000000d024', '00000000-0000-4000-8000-00000000d025',
+    '00000000-0000-4000-8000-00000000d026', '00000000-0000-4000-8000-00000000d027', '00000000-0000-4000-8000-00000000d028',
+    '00000000-0000-4000-8000-00000000d029', '00000000-0000-4000-8000-00000000d02a'
+  );
+
 INSERT INTO "farm_tasks" ("id", "userId", "title", "dueDate", "isCompleted", "completedAt") VALUES
+  -- Time remaining
   ('00000000-0000-4000-8000-00000000d020', (SELECT farmer FROM demo_ids), 'উত্তরের জমিতে ইউরিয়া উপরি-প্রয়োগ করা', current_date, false, NULL),
   ('00000000-0000-4000-8000-00000000d021', (SELECT farmer FROM demo_ids), 'ধানক্ষেতে মাজরা পোকা আছে কিনা দেখা', current_date + 1, false, NULL),
+  ('00000000-0000-4000-8000-00000000d023', (SELECT farmer FROM demo_ids), 'বৃষ্টির আগে সেচের নালা পরিষ্কার করা', current_date + 3, false, NULL),
+  ('00000000-0000-4000-8000-00000000d024', (SELECT farmer FROM demo_ids), 'আলুর জমিতে চাষ দিয়ে মাটি ঝুরঝুরে করা', current_date + 6, false, NULL),
+  -- Timed out but unfinished
+  ('00000000-0000-4000-8000-00000000d025', (SELECT farmer FROM demo_ids), 'টমেটো গাছে খুঁটি দেওয়া', current_date - 2, false, NULL),
+  ('00000000-0000-4000-8000-00000000d026', (SELECT farmer FROM demo_ids), 'কৃষি অফিসে মাটি পরীক্ষার নমুনা জমা দেওয়া', current_date - 4, false, NULL),
+  -- No due date
+  ('00000000-0000-4000-8000-00000000d027', (SELECT farmer FROM demo_ids), 'পাওয়ার টিলারের ভাড়া পরিশোধ করা', NULL, false, NULL),
+  -- Completed
+  ('00000000-0000-4000-8000-00000000d02a', (SELECT farmer FROM demo_ids), 'সবজি ক্ষেতে নিড়ানি দেওয়া', current_date, true, now() - interval '2 hours'),
   ('00000000-0000-4000-8000-00000000d022', (SELECT farmer FROM demo_ids), 'প্রত্যয়িত আলুর বীজ কেনা', current_date - 2, true, now() - interval '2 days'),
-  ('00000000-0000-4000-8000-00000000d023', (SELECT farmer FROM demo_ids), 'বৃষ্টির আগে সেচের নালা পরিষ্কার করা', current_date + 3, false, NULL)
+  ('00000000-0000-4000-8000-00000000d029', (SELECT farmer FROM demo_ids), 'বীজতলায় সেচ দেওয়া', current_date - 5, true, now() - interval '5 days'),
+  ('00000000-0000-4000-8000-00000000d028', (SELECT farmer FROM demo_ids), 'টমেটোর চারা রোপণ করা', current_date - 8, true, now() - interval '9 days')
 ON CONFLICT ("id") DO UPDATE SET
   "title" = EXCLUDED."title", "dueDate" = EXCLUDED."dueDate",
   "isCompleted" = EXCLUDED."isCompleted", "completedAt" = EXCLUDED."completedAt";

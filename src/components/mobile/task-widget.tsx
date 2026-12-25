@@ -9,7 +9,7 @@ import { Feedback, SectionError, formatNumber, idle, useSection } from "@/compon
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmTaskItem } from "@/server/farmer/records";
-import { isoDay, remainingTasks, thisWeek } from "./task-order";
+import { isoDay, remainingTasks, weekTasks } from "./task-order";
 import { TaskRow, taskCard, taskSecondary } from "./task-row";
 
 const HOME_LIMIT = 3;
@@ -30,11 +30,10 @@ export function TaskWidget({ onSeeAll }: { onSeeAll: () => void }) {
   if (state.status === "error") return <SectionError onRetry={reload} />;
 
   const now = new Date();
-  const week = thisWeek(now);
-  const tasks = state.data.map((task) => (doneIds.has(task.id) ? { ...task, isCompleted: true } : task));
-  const weekTasks = tasks.filter((task) => task.dueDate && task.dueDate >= week.start && task.dueDate <= week.end);
-  const weekDone = weekTasks.filter((task) => task.isCompleted).length;
-  const ratio = weekTasks.length === 0 ? 0 : weekDone / weekTasks.length;
+  const tasks = state.data.map((task) => (doneIds.has(task.id) ? { ...task, isCompleted: true, completedAt: now.toISOString() } : task));
+  const counted = weekTasks(tasks, now);
+  const weekDone = counted.filter((task) => task.isCompleted).length;
+  const ratio = counted.length === 0 ? 0 : weekDone / counted.length;
   const percent = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en-US", { style: "percent" }).format(ratio);
   const left = remainingTasks(tasks);
 
@@ -71,7 +70,7 @@ export function TaskWidget({ onSeeAll }: { onSeeAll: () => void }) {
       <div className="flex items-center gap-4">
         <h2 id="mobile-tasks-heading" className="min-w-0 flex-1 text-task">
           <span className="block text-base font-medium">{t("weekDoneLead")}</span>
-          <span className="block text-4xl font-bold tabular-nums leading-tight">{formatNumber(weekDone, locale)}/{formatNumber(weekTasks.length, locale)}</span>
+          <span className="block text-4xl font-bold tabular-nums leading-tight">{formatNumber(weekDone, locale)}/{formatNumber(counted.length, locale)}</span>
           <span className="block text-base font-medium">{t("weekDoneTail")}</span>
         </h2>
         <ProgressRing ratio={ratio} label={percent} description={t("weekProgress", { percent })} />

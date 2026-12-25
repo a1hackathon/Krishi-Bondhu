@@ -16,6 +16,19 @@ export function thisWeek(now: Date) {
   return { start: isoDay(start), end: isoDay(end) };
 }
 
+/**
+ * Tasks counted in the Home widget's "done this week" ratio: those due this week, plus older ones whose deadline
+ * passed unfinished. An overdue one finished this week stays counted, so marking it done raises the ratio.
+ */
+export function weekTasks(tasks: FarmTaskItem[], now: Date) {
+  const week = thisWeek(now);
+  return tasks.filter((task) => {
+    if (!task.dueDate || task.dueDate > week.end) return false;
+    if (task.dueDate >= week.start) return true;
+    return !task.isCompleted || (task.completedAt !== null && isoDay(new Date(task.completedAt)) >= week.start);
+  });
+}
+
 /** Whole days from today to a due date (negative when overdue), counted on calendar dates. */
 export function daysUntil(dueDate: string, now: Date) {
   const [y, m, d] = dueDate.split("-").map(Number);

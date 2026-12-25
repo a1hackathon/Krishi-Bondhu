@@ -23,7 +23,7 @@ test("farmer creates and edits records, and Home reflects them", async ({ page }
   await expect(page.getByTestId("tasks-completed").getByText("Irrigate the north plot")).toBeVisible({ timeout: actionTimeout });
 
   // Finance: add a cost from the Add menu; it is listed and counted in Home's cost total.
-  await openWindow(page, "Finance");
+  await openWindow(page, "Krishi Khata");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Cost", exact: true }).click();
   await page.getByLabel("Title").fill("সারের বস্তা");

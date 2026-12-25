@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { HandCoins, Plus, Receipt, Sparkles } from "lucide-react";
 import { deleteCashRecordsAction, loadCashflowAction, loadFinanceInsightAction, type FarmActionState } from "@/app/[locale]/farmer-actions";
 import { AddCashDialog } from "@/components/farmer/task-and-cashflow-cards";
-import { Feedback, FormDialog, SectionError, formatTaka, idle, useSection } from "@/components/farmer/farmer-shared";
+import { Feedback, FormDialog, SectionError, formatLongDate, formatTaka, idle, useSection } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { financeRanges, inRange, type FinanceRange } from "@/lib/finance-range";
@@ -119,6 +119,7 @@ export function FinanceWindow({ toolbar }: { toolbar: HTMLElement | null }) {
               }
             >
               <span className="block truncate text-base">{record.title}</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">{formatLongDate(record.recordDate, locale)}</span>
             </SelectableRow>
           ))}
         </ul>

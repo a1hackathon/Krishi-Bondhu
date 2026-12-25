@@ -79,7 +79,10 @@ export function CropTrackerWindow({ toolbar, focusId, onAsk }: { toolbar: HTMLEl
       <Feedback result={result} />
 
       <div className={`flex items-center gap-3 rounded-2xl border p-4 shadow-sm ${insightStyle.card}`}>
-        <p className={`flex-1 text-base font-semibold leading-snug ${insightStyle.accent}`}>{t("landHealthQuestion")}</p>
+        <div className="flex-1">
+          <p className={`text-sm font-medium ${insightStyle.accent} opacity-80`}>{t("askKrishiAi")}</p>
+          <p className={`text-base font-semibold leading-snug ${insightStyle.accent}`}>{t("landHealthQuestion")}</p>
+        </div>
         <Button type="button" size="icon" aria-label={t("askKrishiAi")} className={`shrink-0 rounded-full ${insightStyle.button}`} onClick={() => onAsk(t("landHealthPrompt"))}>
           <ArrowRight aria-hidden="true" />
         </Button>

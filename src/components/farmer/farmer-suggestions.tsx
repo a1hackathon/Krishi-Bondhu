@@ -330,7 +330,7 @@ export function FarmerSuggestions() {
                       type="date"
                       value={taskDueDate}
                       onChange={(e) => setTaskDueDate(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-input bg-field px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                      className="h-11 w-full min-w-0 appearance-none rounded-xl border border-input bg-field px-3 text-left text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 [&::-webkit-date-and-time-value]:text-left"
                     />
                     <Calendar className="pointer-events-none absolute right-3 top-3 size-5 text-muted-foreground" aria-hidden="true" />
                   </div>

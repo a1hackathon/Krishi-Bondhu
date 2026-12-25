@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatLongDate } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
 import type { FarmTaskItem } from "@/server/farmer/records";
 import { SelectableRow, type Selection } from "./selectable-row";
@@ -34,6 +35,7 @@ const outlines = { task: taskOutline, brand: brandOutline };
  */
 export function TaskRow({ task, now, onMarkDone, marking, selection, tone = "task" }: { task: FarmTaskItem; now: Date; onMarkDone?: () => void; marking?: boolean; selection?: Selection; tone?: keyof typeof outlines }) {
   const t = useTranslations("farmer");
+  const locale = useLocale();
   const dueText = useDueText();
   return (
     <SelectableRow
@@ -47,6 +49,7 @@ export function TaskRow({ task, now, onMarkDone, marking, selection, tone = "tas
     >
       <p className="font-bold leading-snug text-foreground">{task.title}</p>
       {task.dueDate && !task.isCompleted && <p className="mt-0.5 text-sm text-muted-foreground">{dueText(task.dueDate, now)}</p>}
+      {task.isCompleted && task.completedAt && <p className="mt-0.5 text-sm text-muted-foreground">{t("completedOn", { date: formatLongDate(task.completedAt, locale) })}</p>}
     </SelectableRow>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { OctagonAlert, Sparkles, TriangleAlert } from "lucide-react";
 import { loadFarmerAlertsAction } from "@/app/[locale]/farmer-actions";
-import { useSection } from "@/components/farmer/farmer-shared";
+import { formatLongDate, useSection } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmerAlertItem } from "@/server/farmer/records";
@@ -33,8 +33,14 @@ const levelStyle: Record<AlertLevel, { card: string; accent: string; body: strin
 };
 
 /** One local alert, without a card title: icon and alert title share the first row. */
-export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem; level: AlertLevel; onAiHelp?: (prompt: string) => void }) {
+export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem & { endedAt?: string | null }; level: AlertLevel; onAiHelp?: (prompt: string) => void }) {
   const t = useTranslations("farmer");
+  const locale = useLocale();
+  const day = (iso: string) => formatLongDate(iso, locale, false);
+  // Finished: "Was active from 19 September to 27 September"; active: "Started on 19 September 2026".
+  const period = alert.endedAt
+    ? t("alertWasActive", { from: day(alert.createdAt), to: day(alert.endedAt) })
+    : t("alertStarted", { date: formatLongDate(alert.createdAt, locale), dayMonth: day(alert.createdAt) });
   const style = levelStyle[level];
   const Icon = style.icon;
   return (
@@ -43,6 +49,7 @@ export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem; 
         <Icon aria-hidden="true" className="mt-px size-6 shrink-0" />
         <span className="min-w-0">{alert.title}</span>
       </h3>
+      <p className={`mt-1 pl-[34px] text-sm font-medium ${style.body}`}>{period}</p>
       <p className={`mt-2 whitespace-pre-wrap text-sm leading-6 ${style.body}`}>{alert.body}</p>
       {onAiHelp && (
         // Same AI Help button as the current Home's alert, placed under the description.

@@ -44,7 +44,7 @@ type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cro
 
 // List windows put their own actions (search, selection) in the top bar and their own add FAB.
 const listWindows: Window[] = ["tasks", "finance", "cropTracker"];
-const noFab: Window[] = ["assistant", "community", "savedItem", "consult", "appointments", "you", "saved", "accountInfo", "friends"];
+const noFab: Window[] = ["assistant", "allAlerts", "community", "savedItem", "consult", "appointments", "you", "saved", "accountInfo", "friends"];
 // Windows opened from Me; Back on Me skips them and returns to where Me was opened from.
 const meChildren: Window[] = ["you", "accountInfo", "friends", "saved", "savedItem"];
 
@@ -96,7 +96,7 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
           <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted lg:hidden">
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-xl">{shown === "home" ? nav("appName") : nav(shown)}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-xl">{shown === "home" ? <><span className="lg:hidden">{nav("appName")}</span><span className="hidden lg:inline">{nav("home")}</span></> : nav(shown)}</h1>
           {listWindows.includes(active) ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
           <NotificationsButton />
           <button type="button" aria-label={nav("you")} onClick={() => open("you")} className="ml-1 hidden shrink-0 rounded-full outline-none ring-offset-2 ring-offset-card transition hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-ring lg:block">
@@ -282,7 +282,8 @@ function NavigationDrawer({ open, onOpenChange, appVersion, active, onSelect }: 
   onSelect: (window: Window) => void;
 }) {
   const nav = useTranslations("mobileNav");
-  const items = drawerItems;
+  // Krishi AI leads the drawer, as it leads the desktop sidebar.
+  const items: { id: Window; icon: LucideIcon }[] = [{ id: "assistant", icon: Sparkles }, ...drawerItems];
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>

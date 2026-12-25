@@ -9,7 +9,7 @@ import {
 } from "@/app/[locale]/farmer-actions";
 import { CROP_STAGES, DECIMALS_PER_ACRE, type CropStage } from "@/server/farmer/calculations";
 import type { CropPlanItem, PlotItem } from "@/server/farmer/records";
-import { Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, inputClass, todayIso, useSave, useSection } from "./farmer-shared";
+import { Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, dateInputClass, inputClass, todayIso, useSave, useSection } from "./farmer-shared";
 import { FeatureCard } from "@/components/feature-card";
 
 // ---------- Cultivated land ----------
@@ -205,11 +205,11 @@ export function AddCropDialog({ plan, onClose, onSaved }: { plan?: CropPlanItem;
           </select>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1.5 text-sm font-medium"><span>{t("startDate")}</span><input name="startDate" type="date" required defaultValue={plan?.startDate ?? todayIso()} className={inputClass} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{t("startDate")}</span><input name="startDate" type="date" required defaultValue={plan?.startDate ?? todayIso()} className={dateInputClass} /></label>
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("totalDays")}</span><input name="totalDays" type="number" min={1} max={365} step={1} required defaultValue={plan?.totalDays} className={inputClass} /></label>
         </div>
         <Feedback result={result} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : t("save")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("formCancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : plan ? t("save") : t("formAdd")}</Button></div>
       </form>
     </FormDialog>
   );

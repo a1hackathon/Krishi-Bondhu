@@ -10,7 +10,7 @@ import {
 } from "@/app/[locale]/farmer-actions";
 import type { CashRecord, FarmTaskItem } from "@/server/farmer/records";
 import {
-  Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, formatTaka, idle, inputClass, todayIso, useSave, useSection,
+  Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, formatTaka, idle, dateInputClass, inputClass, todayIso, useSave, useSection,
 } from "./farmer-shared";
 import { FeatureCard } from "@/components/feature-card";
 
@@ -101,9 +101,9 @@ export function AddTaskDialog({ task, draft, onClose, onSaved }: {
           <input name="title" required minLength={3} maxLength={120} defaultValue={task?.title ?? draft?.title} aria-describedby="task-title-help" className={inputClass} />
           <span id="task-title-help" className="block text-xs font-normal text-muted-foreground">{t("taskTitleHelp")}</span>
         </label>
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("dueDate")}</span><input name="dueDate" type="date" defaultValue={task?.dueDate ?? draft?.dueDate ?? ""} className={inputClass} /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("dueDate")}</span><input name="dueDate" type="date" defaultValue={task?.dueDate ?? draft?.dueDate ?? ""} className={dateInputClass} /></label>
         <Feedback result={result} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : task ? t("saveChanges") : t("save")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("formCancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : task ? t("saveChanges") : t("formAdd")}</Button></div>
       </form>
     </FormDialog>
   );
@@ -197,7 +197,7 @@ export function AddCashDialog({ kind, record, onClose, onSaved }: { kind: "cost"
         {isCost && <label className="block space-y-1.5 text-sm font-medium"><span>{t("category")}</span><input name="category" required maxLength={60} defaultValue={record?.category ?? ""} className={inputClass} /></label>}
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("amount")}</span><input name="amountTaka" type="number" min={1} max={100000000} step={1} required defaultValue={record?.amountTaka} className={inputClass} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{t("date")}</span><input name="recordDate" type="date" required defaultValue={record?.recordDate ?? todayIso()} className={inputClass} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{t("date")}</span><input name="recordDate" type="date" required defaultValue={record?.recordDate ?? todayIso()} className={dateInputClass} /></label>
         </div>
         <label className="block space-y-1.5 text-sm font-medium"><span>{t("note")}</span><textarea name="note" maxLength={300} rows={2} defaultValue={record?.note ?? ""} className="w-full rounded-xl border border-input bg-field px-3 py-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
         <Feedback result={result} />

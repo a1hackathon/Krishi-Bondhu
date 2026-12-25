@@ -222,7 +222,8 @@ export async function listFarmerActiveAlerts(userId: string): Promise<FarmerAler
   }));
 }
 
-export type FarmerAlertHistoryItem = FarmerAlertItem & { finished: boolean };
+/** `endedAt`: when a finished alert stopped (null while active). */
+export type FarmerAlertHistoryItem = FarmerAlertItem & { finished: boolean; endedAt: string | null };
 
 /** Active and finished alerts for the farmer's area, active first; up to 50. */
 export async function listFarmerAlertHistory(userId: string): Promise<FarmerAlertHistoryItem[]> {
@@ -237,6 +238,7 @@ export async function listFarmerAlertHistory(userId: string): Promise<FarmerAler
       createdAt: Date;
       severity: "MEDIUM" | "FATAL";
       finished: boolean;
+      endedAt: Date | null;
     }[]
   >`SELECT * FROM farmer_alert_history()`);
   return rows.map((row) => ({
@@ -249,5 +251,6 @@ export async function listFarmerAlertHistory(userId: string): Promise<FarmerAler
     createdAt: row.createdAt.toISOString(),
     severity: row.severity,
     finished: row.finished,
+    endedAt: row.endedAt ? row.endedAt.toISOString() : null,
   }));
 }
