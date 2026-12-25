@@ -201,7 +201,7 @@ export function AddCashDialog({ kind, record, onClose, onSaved }: { kind: "cost"
         </div>
         <label className="block space-y-1.5 text-sm font-medium"><span>{t("note")}</span><textarea name="note" maxLength={300} rows={2} defaultValue={record?.note ?? ""} className="w-full rounded-xl border border-input bg-field px-3 py-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
         <Feedback result={result} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : t("save")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("formCancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : record ? t("save") : t("formAdd")}</Button></div>
       </form>
     </FormDialog>
   );

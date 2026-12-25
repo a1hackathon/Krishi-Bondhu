@@ -134,22 +134,22 @@ FROM demo_ids d
 CROSS JOIN LATERAL (VALUES
   ('00000000-0000-4000-8000-00000000d070'::uuid, d.officer,
    date_trunc('hour', now()) + interval '3 hours',
-   'CALL', NULL::text, 'Yellowing on lower paddy leaves after the rain. Need advice on the nitrogen dose.', 'BOOKED', NULL::timestamptz),
+   'CALL', NULL::text, 'বৃষ্টির পর ধানের নিচের পাতা হলুদ হয়ে যাচ্ছে। নাইট্রোজেন সারের মাত্রা নিয়ে পরামর্শ চাই।', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d071'::uuid, '00000000-0000-4000-8000-0000000000e1'::uuid,
    date_trunc('hour', now()) + interval '7 hours 30 minutes',
-   'VISIT', 'North plot, Sadar Upazila', 'Soil test report needs review before the potato planting.', 'BOOKED', NULL::timestamptz),
+   'VISIT', 'উত্তরের জমি, সদর উপজেলা', 'আলু লাগানোর আগে মাটি পরীক্ষার রিপোর্টটি দেখাতে চাই।', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d074'::uuid, '00000000-0000-4000-8000-0000000000e3'::uuid,
    (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '2 days 11 hours') AT TIME ZONE 'Asia/Dhaka',
-   'CALL', NULL::text, 'Best time and market to sell the potato harvest this season.', 'BOOKED', NULL::timestamptz),
+   'CALL', NULL::text, 'এই মৌসুমে আলু বিক্রির সবচেয়ে ভালো সময় আর বাজার কোনটা?', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d075'::uuid, d.officer,
    (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '4 days 15 hours') AT TIME ZONE 'Asia/Dhaka',
-   'VISIT', 'Upazila Agriculture Office', 'Bring leaf samples of the brinjal plants with wilting for a check.', 'BOOKED', NULL::timestamptz),
+   'VISIT', 'উপজেলা কৃষি অফিস', 'বেগুন গাছ ঢলে পড়ছে, পাতার নমুনা নিয়ে এসে পরীক্ষা করাতে চাই।', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d072'::uuid, '00000000-0000-4000-8000-0000000000e2'::uuid,
    (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '-3 days 10 hours') AT TIME ZONE 'Asia/Dhaka',
-   'VISIT', 'Cow shed, home', 'The cow has not eaten well for two days. Asking about feed and symptoms.', 'BOOKED', NULL::timestamptz),
+   'VISIT', 'বাড়ির গোয়ালঘর', 'গরুটা দুই দিন ধরে ঠিকমতো খাচ্ছে না। খাবার আর লক্ষণ নিয়ে জানতে চাই।', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d073'::uuid, '00000000-0000-4000-8000-0000000000e3'::uuid,
    (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '-5 days 16 hours') AT TIME ZONE 'Asia/Dhaka',
-   'CALL', NULL::text, 'Want to check the market price trend before selling the boro harvest.', 'CANCELLED', now() - interval '6 days')
+   'CALL', NULL::text, 'বোরো ধান বিক্রির আগে বাজারদরের গতি জানতে চাই।', 'CANCELLED', now() - interval '6 days')
 ) AS v(id, officer, starts, call_type, location, reason, status, cancelled)
 ON CONFLICT ("id") DO UPDATE SET
   "startsAt" = EXCLUDED."startsAt", "endsAt" = EXCLUDED."endsAt", "callType" = EXCLUDED."callType",

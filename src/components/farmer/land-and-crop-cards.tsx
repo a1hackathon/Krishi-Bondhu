@@ -81,7 +81,7 @@ function AddPlotDialog({ plot, onClose, onSaved }: { plot?: PlotItem; onClose: (
           </label>
         </div>
         <Feedback result={result} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("cancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : t("save")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("formCancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : plot ? t("save") : t("formAdd")}</Button></div>
       </form>
     </FormDialog>
   );

@@ -33,21 +33,24 @@ test("signed-in farmer lands in the app, navigates, edits name and location, the
   await expect(me.getByRole("heading", { name: "Demo Farmer" })).toBeVisible();
   await me.getByRole("button", { name: "Account info" }).click();
   const account = page.getByRole("main", { name: "Account Info" });
-  const nameSection = account.locator("section").filter({ has: page.getByRole("heading", { name: "Full name" }) });
-  await nameSection.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("First name").fill("Edited");
-  await nameSection.getByRole("button", { name: "Save" }).click();
-  await expect(account.getByText("Edited Farmer").first()).toBeVisible({ timeout: actionTimeout });
+  // Changing a field brings up the save bar; Discard puts the saved value back.
+  const first = account.getByLabel("First", { exact: true });
+  await first.fill("Edited");
+  const saveBar = page.getByRole("region", { name: "Save the changes" });
+  await saveBar.getByRole("button", { name: "Discard" }).click();
+  await expect(first).toHaveValue("Demo");
+  await expect(saveBar).toHaveCount(0);
 
-  // Location picker: choose the first available option at each level, then save.
-  await account.getByRole("button", { name: /Set your location|Edit/ }).last().click();
+  // Name and location saved together: choose the first available option at each level.
+  await first.fill("Edited");
   await pickOption(page, "Division");
   await pickOption(page, "District");
   await pickOption(page, "Upazila");
   const area = page.getByRole("combobox", { name: "Area" });
   if (await area.count()) await pickOption(page, "Area");
-  await page.getByRole("button", { name: "Save location" }).click();
-  await expect(account.getByText("Not set yet")).toHaveCount(0, { timeout: actionTimeout });
+  await saveBar.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saveBar).toHaveCount(0, { timeout: actionTimeout });
+  await expect(first).toHaveValue("Edited");
 
   // Logout returns to sign-in and the app is no longer served.
   await logOut(page);

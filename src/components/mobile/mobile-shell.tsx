@@ -17,7 +17,7 @@ import { CommunityWindow, type Section as CommunitySection } from "./community-w
 import { SavedItemWindow, SavedWindow } from "./saved-window";
 import { MeWindow } from "./me-window";
 import { FriendsWindow } from "./community-social";
-import { ProfileDialog } from "@/components/workspace/workspace-shell";
+import { AccountInfoWindow } from "./account-info-window";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import type { SavedItem } from "@/server/farmer/saved";
 import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
@@ -155,7 +155,7 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
             }}
           />
         )}
-        {active === "accountInfo" && <ProfileDialog profile={profile} inline onClose={() => setActive("you")} />}
+        {active === "accountInfo" && <AccountInfoWindow key={`${profile.fullName}|${profile.location ? `${profile.location.upazilaId}-${profile.location.areaId}` : ""}`} profile={profile} />}
         {active === "friends" && <FriendsWindow onOpenUser={(id) => openCommunity("feed", { kind: "user", id })} onMessage={(id) => openCommunity("messages", { kind: "thread", id })} />}
         {active === "saved" && <SavedWindow onOpen={(item) => { setOpenSaved({ item, from: "saved" }); setActive("savedItem"); }} />}
         {active === "savedItem" && openSaved?.item.kind === "suggestion" && <SavedItemWindow item={openSaved.item} onBack={() => { setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }} />}

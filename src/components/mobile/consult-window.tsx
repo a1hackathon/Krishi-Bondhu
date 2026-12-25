@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Heart, MapPin, MessageCircle, Phone, Stethoscope } from "lucide-react";
+import { Heart, MapPin, MessageCircle, Phone, Stethoscope, createLucideIcon } from "lucide-react";
 import { loadConsultAction, openThreadAction, setExpertFavoriteAction } from "@/app/[locale]/consult-actions";
 import type { ConsultationItem, ExpertCard, Specialty } from "@/server/consult/consult";
 import { ChatSheet, formatDhakaDay, formatDhakaTime } from "@/components/consult/consult-shared";
@@ -11,6 +11,15 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { appointmentDue, splitAppointments } from "./appointments";
 import { shortTimeParts } from "./short-time";
+
+// shortcut: lucide-react 1.72 has no calendar-dot (added later); drop this for its CalendarDot when upgrading.
+const CalendarDot = createLucideIcon("calendar-dot", [
+  ["path", { d: "M16 5V2", key: "a" }],
+  ["path", { d: "M21 11.675V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6.675", key: "b" }],
+  ["path", { d: "M3 9h18", key: "c" }],
+  ["path", { d: "M8 2v3", key: "d" }],
+  ["circle", { cx: "18", cy: "18", r: "3", key: "e" }],
+]);
 
 type Data = { experts: ExpertCard[]; consultations: ConsultationItem[] };
 type Filter = "all" | "active" | Specialty | "online" | "physical" | "favorites";
@@ -205,10 +214,10 @@ export function ConsultWindow({ onSeeAppointments }: { onSeeAppointments: () => 
                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-3">
                       <Button type="button" variant="outline" className="h-11" disabled={chatPending} onClick={() => openChat(expert)}>
-                        <MessageCircle aria-hidden="true" />{consult("chat")}
+                        <MessageCircle aria-hidden="true" />{t("message")}
                       </Button>
                       <Button type="button" className="h-11" disabled={expert.slots.length === 0} onClick={() => setBooking(expert)}>
-                        {t("bookNow")}
+                        <CalendarDot aria-hidden="true" />{t("bookNow")}
                       </Button>
                     </div>
                   </li>

@@ -58,12 +58,12 @@ function initials(fullName: string) {
   return `${first}${last}`.toLocaleUpperCase();
 }
 
-function initialNameParts(fullName: string) {
+export function initialNameParts(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
 }
 
-function selectionFromProfile(profile: AccountProfile): LocationSelection {
+export function selectionFromProfile(profile: AccountProfile): LocationSelection {
   const location = profile.location;
   return location
     ? {
@@ -95,8 +95,8 @@ function NavItem({ section, active, compact, badge, onClick }: { section: Sectio
   );
 }
 
-/** Name, phone and location editing; a dialog in the workspace, or the farmer app's Account Info window when `inline`. */
-export function ProfileDialog({ profile, onClose, inline = false }: { profile: AccountProfile; onClose: () => void; inline?: boolean }) {
+/** Name, phone and location editing for officers and admins (farmers use the Account Info window). */
+export function ProfileDialog({ profile, onClose }: { profile: AccountProfile; onClose: () => void }) {
   const t = useTranslations("workspace");
   const locale = useLocale();
   const router = useRouter();
@@ -158,11 +158,11 @@ export function ProfileDialog({ profile, onClose, inline = false }: { profile: A
     <>
           {view === "profile" ? (
             <div className="space-y-4 overflow-y-auto p-5 sm:p-7">
-              {!inline && <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
+              <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
                 <span className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-xl font-semibold text-primary-foreground" aria-label={`${t("profileInitials")}: ${initials(profile.fullName)}`}>{initials(profile.fullName)}</span>
                 <div className="min-w-0 flex-1"><p className="font-semibold">{profile.fullName}</p><p className="mt-1 text-sm text-muted-foreground">{t(profile.role === "FARMER" ? "roleFarmer" : profile.role === "OFFICER" ? "roleOfficer" : "roleAdmin")}</p></div>
                 <Button type="button" variant="outline" size="icon" aria-label={t("photo")} onClick={() => setPhotoNotice(true)}><Pencil aria-hidden="true" /></Button>
-              </div>}
+              </div>
               {photoNotice && <p role="status" className="rounded-xl border border-warning bg-warning-soft px-4 py-3 text-sm">{t("photoUnavailable")}</p>}
 
               <section className="rounded-2xl border border-border p-4">
@@ -189,16 +189,13 @@ export function ProfileDialog({ profile, onClose, inline = false }: { profile: A
                 <p className="text-sm text-muted-foreground">{locationLabel}</p>
               </section>
 
-              {!inline && (
-                <form action={signOutAction}>
-                  <input type="hidden" name="locale" value={locale} />
-                  <Button type="submit" variant="destructive" className="w-full"><LogOut aria-hidden="true" />{t("logout")}</Button>
-                </form>
-              )}
+              <form action={signOutAction}>
+                <input type="hidden" name="locale" value={locale} />
+                <Button type="submit" variant="destructive" className="w-full"><LogOut aria-hidden="true" />{t("logout")}</Button>
+              </form>
             </div>
           ) : (
             <div className="space-y-5 overflow-y-auto p-5 sm:p-7">
-              {inline && <h2 className="text-lg font-semibold">{t("editLocation")}</h2>}
               {loadingLocation && <div aria-live="polite" className="animate-pulse space-y-3"><div className="h-11 rounded-xl bg-muted" /><div className="h-11 rounded-xl bg-muted" /><div className="h-11 rounded-xl bg-muted" /></div>}
               {locationError && <p role="alert" className="text-sm text-destructive">{locationError}</p>}
               {locationData && <LocationPicker {...locationData} selection={selection} onChange={(next) => { setSelection(next); setLocationState(initialActionState); }} />}
@@ -208,7 +205,6 @@ export function ProfileDialog({ profile, onClose, inline = false }: { profile: A
           )}
     </>
   );
-  if (inline) return <div className="-mx-5 -mt-5 sm:-mx-7 sm:-mt-7">{body}</div>;
 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>

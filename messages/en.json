@@ -251,7 +251,7 @@
     "emptySubtitle": "Select a suggested topic below or type your own question.",
     "backToChat": "Back to chat"
   },
-  "profileMobile": { "profile": "Profile", "accountInfo": "Account info", "friends": "Friends", "themeLight": "Light", "themeDark": "Dark", "changePhoto": "Change profile picture", "uploadPhoto": "Upload profile picture", "photoTooLarge": "Choose an image of 1 MB or less.", "photoInvalid": "Choose a JPG, PNG or WebP image.", "photoFailed": "Could not save the picture. Please try again.", "moreOptions": "More options", "deleteAccount": "Delete account", "logOut": "Log out", "deleteTitle": "Delete your account?", "deleteBody": "Your name, picture, posts and friends will be removed and you will be signed out. This cannot be undone.", "deleteConfirm": "Delete", "deleteFailed": "Could not delete the account. Please try again.", "cancel": "Cancel", 
+  "profileMobile": { "nameSection": "Name", "firstName": "First", "lastName": "Last", "phoneHelp": "Used to sign in, so it cannot be changed here", "locationsFailed": "Could not load locations. Please try again.", "locationIncomplete": "Choose every part of your location.", "saveChanges": "Save the changes", "discard": "Discard", "saveShort": "Save", "profile": "Profile", "accountInfo": "Account info", "friends": "Friends", "themeLight": "Light", "themeDark": "Dark", "changePhoto": "Change profile picture", "uploadPhoto": "Upload profile picture", "photoTooLarge": "Choose an image of 1 MB or less.", "photoInvalid": "Choose a JPG, PNG or WebP image.", "photoFailed": "Could not save the picture. Please try again.", "moreOptions": "More options", "deleteAccount": "Delete account", "logOut": "Log out", "deleteTitle": "Delete your account?", "deleteBody": "Your name, picture, posts and friends will be removed and you will be signed out. This cannot be undone.", "deleteConfirm": "Delete", "deleteFailed": "Could not delete the account. Please try again.", "cancel": "Cancel", 
     "saved": "Saved",
     "savedItems": "Saved items",
     "kind_all": "All",
@@ -322,6 +322,7 @@
     "loadFailed": "Could not load. Please try again."
   },
   "consultMobile": {
+    "message": "Message",
     "cover": "Get physical and online help from expert doctors for your problem",
     "today": "Your today's appointment",
     "noToday": "No appointment for today",

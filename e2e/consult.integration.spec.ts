@@ -49,8 +49,8 @@ test("M7: farmer browses experts, chats, books a call, and cancels", async ({ pa
   await expect(page.getByRole("heading", { name: "Nasrin Akter" })).toHaveCount(0);
   await page.getByRole("button", { name: "All", exact: true }).click();
 
-  // Chat with the crop doctor: the message appears in the thread.
-  await rahimaCard.getByRole("button", { name: "Chat", exact: true }).click();
+  // Message the crop doctor: the message appears in the thread.
+  await rahimaCard.getByRole("button", { name: "Message", exact: true }).click();
   const chat = page.getByRole("dialog");
   await chat.getByLabel("Your message").fill(message);
   await chat.getByRole("button", { name: "Send", exact: true }).click();
