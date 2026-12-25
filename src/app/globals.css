@@ -13,7 +13,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-hind-siliguri);
+  /* Bangla digits first: see bengaliDigits in layout.tsx. */
+  --font-sans: var(--font-bengali-digits), var(--font-hind-siliguri);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

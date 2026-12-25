@@ -18,12 +18,22 @@ const hindSiliguri = localFont({
   ],
 });
 
+// Hind Siliguri draws the Bangla digit ১ broken (its top is cut off; Regular looks like ৬), so Bangla digits
+// come from Noto Sans Bengali: a 4 KB subset with only ০-৯, weights 300-700, listed first in --font-sans.
+const bengaliDigits = localFont({
+  variable: "--font-bengali-digits",
+  display: "swap",
+  adjustFontFallback: false,
+  src: [{ path: "./fonts/NotoSansBengali-digits.woff2", weight: "300 700", style: "normal" }],
+  declarations: [{ prop: "unicode-range", value: "U+09E6-09EF" }],
+});
+
 // Runs before first paint so the saved or system theme applies without a flash.
 const themeScript = `(function(){try{var s=localStorage.getItem('theme');var dark=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',dark);r.style.colorScheme=dark?'dark':'light';}catch(e){}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html className={`${hindSiliguri.variable} h-full antialiased`} suppressHydrationWarning>
+    <html className={`${hindSiliguri.variable} ${bengaliDigits.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
         <Script id="theme-init" strategy="beforeInteractive">
           {themeScript}
