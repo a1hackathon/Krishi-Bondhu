@@ -21,6 +21,7 @@ import { AccountInfoWindow } from "./account-info-window";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import type { SavedItem } from "@/server/farmer/saved";
 import { KrishiAiAssistant } from "@/components/farmer/krishi-ai-assistant";
+import { ReadingBar } from "@/components/voice/voice";
 import { TaskWidget } from "./task-widget";
 import { TasksWindow } from "./tasks-window";
 import { fabClass } from "./window-toolbar";
@@ -128,7 +129,7 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
           <CropTrackerWindow toolbar={toolbar} focusId={focusCrop} onAsk={askAi} />
         )}
         {active === "assistant" && (
-          <KrishiAiAssistant layout="window" autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} contextPostId={aiPostId} onContextUsed={() => setAiPostId(null)} />
+          <KrishiAiAssistant layout="window" onOpenWindow={open} autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} contextPostId={aiPostId} onContextUsed={() => setAiPostId(null)} />
         )}
         {(active === "community" || (active === "savedItem" && openSaved?.item.kind === "post" && openSaved.item.postId)) && (
           <CommunityWindow
@@ -163,6 +164,7 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
         {active === "savedItem" && openSaved?.item.kind === "suggestion" && <SavedItemWindow item={openSaved.item} onBack={() => { setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }} />}
         </div>
       </main>
+      <ReadingBar />
 
       <NavigationDrawer
         open={drawerOpen}

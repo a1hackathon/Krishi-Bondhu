@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { FarmTaskItem } from "@/server/farmer/records";
 import { SelectableRow, type Selection } from "./selectable-row";
 import { daysUntil, largestUnit, untilMidnight } from "./task-order";
+import { useReadAloud } from "@/components/voice/voice";
 
 // Buttons take the task widget's indigo (see the alert card for the same rule): outline = indigo border and text,
 // secondary = an indigo tint a little more saturated than the card.
@@ -33,7 +34,8 @@ const outlines = { task: taskOutline, brand: brandOutline };
  * One task: bold title with its deadline under it (an undated title sits centred), and an optional Mark as done.
  * With `selection`, the row can be held to select it (see SelectableRow).
  */
-export function TaskRow({ task, now, onMarkDone, marking, selection, tone = "task" }: { task: FarmTaskItem; now: Date; onMarkDone?: () => void; marking?: boolean; selection?: Selection; tone?: keyof typeof outlines }) {
+export function TaskRow({ task, now, onMarkDone, marking, selection, tone = "task", readable = false }: { task: FarmTaskItem; now: Date; onMarkDone?: () => void; marking?: boolean; selection?: Selection; tone?: keyof typeof outlines; readable?: boolean }) {
+  const read = useReadAloud();
   const t = useTranslations("farmer");
   const locale = useLocale();
   const dueText = useDueText();
@@ -41,6 +43,7 @@ export function TaskRow({ task, now, onMarkDone, marking, selection, tone = "tas
     <SelectableRow
       selection={selection}
       tone={tone}
+      read={readable ? read(`task-${task.id}`) : undefined}
       trailing={onMarkDone && (
         <Button type="button" variant="outline" size="sm" className={outlines[tone]} disabled={marking} onClick={onMarkDone}>
           {t("markDone")}

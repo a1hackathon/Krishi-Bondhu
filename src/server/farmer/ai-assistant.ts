@@ -239,6 +239,7 @@ export async function sendFarmerMessage(
       role: "assistant",
       content: assistantRow.content,
       options: aiResult.options,
+      action: aiResult.action,
       createdAt: assistantRow.createdAt.toISOString(),
     };
 

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { createCommunityPostAction, type CommunityActionState } from "@/app/[locale]/community-actions";
+import { MicField } from "@/components/voice/voice";
 
 export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
@@ -15,18 +16,21 @@ export const MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 export function ComposeDialog({
   locale,
   initialFile = null,
+  initialBody = "",
   onClose,
   onPosted,
 }: {
   locale: string;
   /** A photo or video picked before the dialog opened; the text then becomes an optional caption. */
   initialFile?: File | null;
+  /** Text to start with, from Krishi AI. */
+  initialBody?: string;
   onClose: () => void;
   onPosted: (message: string) => void;
 }) {
   const t = useTranslations("community");
   const common = useTranslations("farmer");
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(initialBody);
   // The chosen file and its preview URL; the URL is made on choice (not in render) so StrictMode cannot revoke it early.
   const [chosen, setChosen] = useState<{ file: File; url: string } | null>(() => initialFile && { file: initialFile, url: URL.createObjectURL(initialFile) });
   const file = chosen?.file ?? null;
@@ -93,14 +97,14 @@ export function ComposeDialog({
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div>
               <label htmlFor="community-post-body" className="block text-xs font-medium">{t("postBody")}</label>
-              <textarea
+              <MicField multiline className="mt-1.5"><textarea
                 id="community-post-body"
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 maxLength={500}
                 rows={5}
-                className="mt-1.5 w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-              />
+                className="w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              /></MicField>
               <p className="mt-1 flex justify-between text-[0.7rem] text-muted-foreground">
                 <span>{t("postBodyHelp")}</span>
                 <span>{body.length}/500</span>

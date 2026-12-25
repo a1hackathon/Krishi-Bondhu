@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Bot, History, ImagePlus, PanelLeft, PanelRight, Plus, Send, Sparkles, SquarePen, Trash2, User, X } from "lucide-react";
+import { ArrowLeft, AudioLines, Bot, Check, Copy, History, ImagePlus, MessageSquareText, PanelLeft, PanelRight, Plus, Send, Sparkles, SquarePen, Trash2, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   deleteConversationAction,
@@ -11,7 +11,12 @@ import {
   sendAssistantMessageAction,
 } from "@/app/[locale]/farmer-actions";
 import { Markdown } from "./markdown";
-import { PRE_SUGGESTED_PROMPTS, type ChatMessageItem, type ConversationSummary } from "@/server/farmer/ai-types";
+import { PRE_SUGGESTED_PROMPTS, type AiAction, type AiWindow, type ChatMessageItem, type ConversationSummary } from "@/server/farmer/ai-types";
+import { AddCashDialog, AddTaskDialog } from "@/components/farmer/task-and-cashflow-cards";
+import { AddCropDialog } from "@/components/farmer/land-and-crop-cards";
+import { ComposeDialog } from "@/components/farmer/community-compose";
+import { MicButton, SpeakButton, textIconButton } from "@/components/voice/voice";
+import { VoiceChat, plainText } from "@/components/farmer/voice-chat";
 
 const subBarButton = "grid size-11 shrink-0 place-items-center rounded-full text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:bg-primary/10";
 
@@ -32,6 +37,7 @@ export function KrishiAiAssistant({
   contextPostId = null,
   onContextUsed,
   autoPrompt = null,
+  onOpenWindow,
   onAutoPromptUsed,
   layout = "card",
 }: {
@@ -42,6 +48,8 @@ export function KrishiAiAssistant({
   onAutoPromptUsed?: () => void;
   /** "window" fills the mobile Krishi AI window: a sub top bar and a chat-list drawer instead of the card header. */
   layout?: "card" | "window";
+  /** Opens an app window Krishi AI was asked to open. */
+  onOpenWindow?: (window: AiWindow) => void;
 } = {}) {
   const inWindow = layout === "window";
   const [chatsOpen, setChatsOpen] = useState(false);
@@ -61,6 +69,13 @@ export function KrishiAiAssistant({
   const [isSending, startSendTransition] = useTransition();
   const [historyLoading, setHistoryLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  // A form Krishi AI filled in, open for the farmer to check; replies whose form was saved.
+  const [form, setForm] = useState<{ messageId: string; action: AiAction } | null>(null);
+  const [savedForms, setSavedForms] = useState<ReadonlySet<string>>(new Set());
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const formSaved = () => { if (form) setSavedForms((done) => new Set(done).add(form.messageId)); setForm(null); };
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef(0);
@@ -180,6 +195,9 @@ export function KrishiAiAssistant({
           return [...withoutTemp, res.data.userMessage, res.data.assistantMessage];
         });
         if (withPhoto) setSentPhotos((prev) => ({ ...prev, [res.data.userMessage.id]: withPhoto }));
+        const action = res.data.assistantMessage.action;
+        if (action?.type === "open") onOpenWindow?.(action.window);
+        else if (action) setForm({ messageId: res.data.assistantMessage.id, action });
       } else {
         setErrorMessage(res.message);
         // Keep the farmer's photo and words so they can try again.
@@ -221,6 +239,9 @@ export function KrishiAiAssistant({
             {chatsOpen ? <PanelLeft aria-hidden="true" className="size-5" /> : <PanelRight aria-hidden="true" className="size-5" />}
           </button>
           <h2 className="min-w-0 flex-1 truncate px-2 text-center text-sm font-semibold">{currentConvTitle || t("newChatShort")}</h2>
+          <button type="button" aria-label={t(voiceMode ? "textChat" : "voiceChat")} aria-pressed={voiceMode} onClick={() => setVoiceMode((on) => !on)} className={subBarButton}>
+            {voiceMode ? <MessageSquareText aria-hidden="true" className="size-5" /> : <AudioLines aria-hidden="true" className="size-5" />}
+          </button>
           <button type="button" aria-label={t("newChatShort")} onClick={handleStartNewChat} className={subBarButton}>
             <SquarePen aria-hidden="true" className="size-5" />
           </button>
@@ -375,6 +396,8 @@ export function KrishiAiAssistant({
               </div>
             ))}
         </div>
+      ) : voiceMode ? (
+        <VoiceChat messages={messages} sending={isSending} error={errorMessage} onAsk={(text) => handleSendMessage(text)} />
       ) : (
         /* Chat View */
         <div className="flex flex-1 flex-col min-h-0">
@@ -452,6 +475,29 @@ export function KrishiAiAssistant({
                       {isUser ? <p className="whitespace-pre-line">{message.content}</p> : <Markdown text={message.content} />}
                     </div>
 
+                    {!isUser && !message.id.startsWith("temp-") && (
+                      <div className="-ml-2 -mt-1 flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          aria-label={t(copiedId === message.id ? "copied" : "copy")}
+                          onClick={() => { void navigator.clipboard?.writeText(plainText(message.content)).then(() => { setCopiedId(message.id); window.setTimeout(() => setCopiedId(null), 1500); }); }}
+                          className={`${textIconButton} size-9`}
+                        >
+                          {copiedId === message.id ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}
+                        </button>
+                        <SpeakButton text={plainText(message.content)} id={`ai-${message.id}`} className={`${textIconButton} size-9`} />
+                        {message.action && message.action.type !== "open" && (
+                          savedForms.has(message.id) ? (
+                            <span className="ml-1 inline-flex items-center gap-1 text-xs font-semibold text-primary"><Check aria-hidden="true" className="size-4" />{t("actionSaved")}</span>
+                          ) : (
+                            <button type="button" onClick={() => setForm({ messageId: message.id, action: message.action! })} className="ml-1 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring">
+                              {t("actionOpenForm")}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
+
                     {/* Clarifying Interactive Option Chips */}
                     {!isUser && message.options && message.options.length > 0 && (
                       <div className="pt-1.5 space-y-1.5">
@@ -523,7 +569,7 @@ export function KrishiAiAssistant({
                 </button>
               </div>
             )}
-            <div className="relative flex items-center gap-2">
+            <div className="relative flex items-center gap-1">
               <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true"
                 onChange={(e) => { void choosePhoto(e.target.files?.[0]); e.target.value = ""; }} />
               <button
@@ -531,10 +577,11 @@ export function KrishiAiAssistant({
                 aria-label={t("photoAdd")}
                 disabled={isSending}
                 onClick={() => photoInput.current?.click()}
-                className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary transition hover:bg-primary/15 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className={textIconButton}
               >
                 <ImagePlus className="size-5" aria-hidden="true" />
               </button>
+              <MicButton onText={(spoken) => setInputPrompt((before) => (before.trim() ? `${before.trimEnd()} ${spoken}` : spoken))} />
               <input
                 type="text"
                 value={inputPrompt}
@@ -558,8 +605,33 @@ export function KrishiAiAssistant({
           </form>
         </div>
       )}
+      {form && <ActionForm action={form.action} locale={locale} onClose={() => setForm(null)} onSaved={formSaved} />}
     </div>
   );
+}
+
+/** The app's own form, filled in by Krishi AI; nothing is saved until the farmer confirms it. */
+function ActionForm({ action, locale, onClose, onSaved }: { action: AiAction; locale: string; onClose: () => void; onSaved: () => void }) {
+  switch (action.type) {
+    case "addTask":
+      return <AddTaskDialog draft={{ title: action.title, dueDate: action.dueDate ?? "" }} onClose={onClose} onSaved={onSaved} />;
+    case "addCost":
+    case "addIncome":
+      return (
+        <AddCashDialog
+          kind={action.type === "addCost" ? "cost" : "income"}
+          draft={{ title: action.title, amountTaka: action.amount, category: action.type === "addCost" ? action.category ?? null : null, recordDate: action.date, note: action.note ?? null }}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      );
+    case "addCrop":
+      return <AddCropDialog draft={{ cropName: action.cropName, variety: action.variety ?? null, startDate: action.startDate, totalDays: action.totalDays }} onClose={onClose} onSaved={onSaved} />;
+    case "newPost":
+      return <ComposeDialog locale={locale} initialBody={action.body} onClose={onClose} onPosted={onSaved} />;
+    default:
+      return null;
+  }
 }
 
 /** Shrinks a photo to at most 1280 px on its longer side, as a JPEG data URL, so it uploads fast on mobile data. */

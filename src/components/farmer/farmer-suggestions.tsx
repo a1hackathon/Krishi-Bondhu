@@ -11,6 +11,7 @@ import {
   refreshSuggestionsAction,
 } from "@/app/[locale]/farmer-actions";
 import type { SuggestionItem } from "@/server/farmer/ai-types";
+import { MicField } from "@/components/voice/voice";
 
 type CadenceFilter = "ALL" | "DAILY" | "WEEKLY" | "MONTHLY";
 
@@ -308,7 +309,7 @@ export function FarmerSuggestions() {
                   <label htmlFor={titleId} className="block text-xs font-medium text-foreground">
                     {t("taskTitle")}
                   </label>
-                  <input
+                  <MicField className="mt-1.5"><input
                     id={titleId}
                     type="text"
                     required
@@ -316,8 +317,8 @@ export function FarmerSuggestions() {
                     maxLength={120}
                     value={taskTitle}
                     onChange={(e) => setTaskTitle(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-input bg-field px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-                  />
+                    className="h-11 w-full rounded-xl border border-input bg-field px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  /></MicField>
                 </div>
 
                 <div>

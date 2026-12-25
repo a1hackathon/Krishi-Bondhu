@@ -96,6 +96,7 @@ export function TasksWindow({ toolbar }: { toolbar: HTMLElement | null }) {
             <ul className={`${brandCard} divide-y divide-primary/20 px-5 py-1`}>
               {section.items.map((task) => (
                 <TaskRow
+                  readable
                   key={task.id}
                   task={task}
                   now={now}

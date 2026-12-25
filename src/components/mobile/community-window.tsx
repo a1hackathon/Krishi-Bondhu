@@ -25,6 +25,7 @@ import { shortTimeParts } from "./short-time";
 import { BackBar, firstLetter, iconButton } from "./community-ui";
 import { FriendsSection, MessagesSection, ThreadView, YourFriendsView } from "./community-social";
 import { timeAgo } from "@/components/farmer/community-feed";
+import { useReadAloud } from "@/components/voice/voice";
 
 export type Section = "feed" | "friends" | "messages" | "profile" | "saved";
 const sections: { id: Section; icon: LucideIcon }[] = [
@@ -353,9 +354,10 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
   );
   const expert = author.isExpert && <span className="ml-1.5 rounded-full bg-success-soft px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold text-success">{community("expert")}</span>;
   const textButton = "max-w-full truncate rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
+  const read = useReadAloud();
 
   return (
-    <article aria-label={t("postBy", { name: author.fullName })} className="bg-background pt-3">
+    <article aria-label={t("postBy", { name: author.fullName })} {...read(`post-${post.id}`)} className="bg-background pt-3">
       <header className="flex items-center gap-3 px-4">
         {post.group ? (
           <span className="relative shrink-0">

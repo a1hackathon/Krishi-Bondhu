@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BackBar, firstLetter } from "./community-ui";
 import { messageTime } from "./short-time";
+import { MicField } from "@/components/voice/voice";
 
 /** Loads once on mount; null while loading, "failed" on error. */
 function useLoad<T>(load: () => Promise<{ ok: true; data: T } | { ok: false }>): T | null | "failed" {
@@ -208,7 +209,7 @@ export function MessagesSection({ onOpen }: { onOpen: (userId: string) => void }
         <label className="flex h-11 items-center gap-2 rounded-full bg-muted px-4 focus-within:ring-2 focus-within:ring-ring">
           <Search aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
           <span className="sr-only">{t("search")}</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+          <MicField className="min-w-0 flex-1"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} className="h-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" /></MicField>
         </label>
       </div>
       {list === null ? <ListSkeleton /> : list === "failed" ? <Failed /> : list.length === 0 ? (
@@ -290,14 +291,14 @@ export function ThreadView({ userId, onBack, onOpenUser }: { userId: string; onB
       <div ref={endRef} />
       <form onSubmit={send} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-0 flex items-center gap-2 border-t border-border bg-background px-3 py-2">
         <label htmlFor="dm-draft" className="sr-only">{t("messagePlaceholder")}</label>
-        <input
+        <MicField className="min-w-0 flex-1"><input
           id="dm-draft"
           value={draft}
           maxLength={1000}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={t("messagePlaceholder")}
-          className="h-11 min-w-0 flex-1 rounded-full border border-border bg-card px-4 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
-        />
+          className="h-11 rounded-full border border-border bg-card px-4 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+        /></MicField>
         <button type="submit" aria-label={t("send")} disabled={pending || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground outline-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring">
           <SendHorizontal aria-hidden="true" className="size-5" />
         </button>

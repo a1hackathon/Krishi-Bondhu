@@ -13,6 +13,7 @@ import {
   Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, formatTaka, idle, dateInputClass, inputClass, todayIso, useSave, useSection,
 } from "./farmer-shared";
 import { FeatureCard } from "@/components/feature-card";
+import { MicField } from "@/components/voice/voice";
 
 // ---------- Tasks ----------
 
@@ -98,7 +99,7 @@ export function AddTaskDialog({ task, draft, onClose, onSaved }: {
       <form onSubmit={submit} className="space-y-4">
         <label className="block space-y-1.5 text-sm font-medium">
           <span>{t("taskTitle")}</span>
-          <input name="title" required minLength={3} maxLength={120} defaultValue={task?.title ?? draft?.title} aria-describedby="task-title-help" className={inputClass} />
+          <MicField><input name="title" required minLength={3} maxLength={120} defaultValue={task?.title ?? draft?.title} aria-describedby="task-title-help" className={inputClass} /></MicField>
           <span id="task-title-help" className="block text-xs font-normal text-muted-foreground">{t("taskTitleHelp")}</span>
         </label>
         <label className="block space-y-1.5 text-sm font-medium"><span>{t("dueDate")}</span><input name="dueDate" type="date" defaultValue={task?.dueDate ?? draft?.dueDate ?? ""} className={dateInputClass} /></label>
@@ -172,7 +173,12 @@ export function CashflowCard() {
   );
 }
 
-export function AddCashDialog({ kind, record, onClose, onSaved }: { kind: "cost" | "income"; record?: CashRecord; onClose: () => void; onSaved: () => void }) {
+export function AddCashDialog({ kind, record, draft, onClose, onSaved }: {
+  kind: "cost" | "income"; record?: CashRecord;
+  /** Values to start a new record with, from Krishi AI. */
+  draft?: Partial<Omit<CashRecord, "id">>;
+  onClose: () => void; onSaved: () => void;
+}) {
   const t = useTranslations("farmer");
   const locale = useLocale();
   const isCost = kind === "cost";
@@ -190,16 +196,17 @@ export function AddCashDialog({ kind, record, onClose, onSaved }: { kind: "cost"
     return record ? updateIncomeAction(record.id, base, locale) : createIncomeAction(base, locale);
   }, onSaved);
   const addTitle = isCost ? t("addCost") : t("addIncome");
+  const start = record ?? draft;
   return (
     <FormDialog title={record ? (isCost ? t("editCost") : t("editIncome")) : addTitle} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("recordTitle")}</span><input name="title" required maxLength={120} defaultValue={record?.title ?? ""} className={inputClass} /></label>
-        {isCost && <label className="block space-y-1.5 text-sm font-medium"><span>{t("category")}</span><input name="category" required maxLength={60} defaultValue={record?.category ?? ""} className={inputClass} /></label>}
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("recordTitle")}</span><MicField><input name="title" required maxLength={120} defaultValue={start?.title ?? ""} className={inputClass} /></MicField></label>
+        {isCost && <label className="block space-y-1.5 text-sm font-medium"><span>{t("category")}</span><MicField><input name="category" required maxLength={60} defaultValue={start?.category ?? ""} className={inputClass} /></MicField></label>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1.5 text-sm font-medium"><span>{t("amount")}</span><input name="amountTaka" type="number" min={1} max={100000000} step={1} required defaultValue={record?.amountTaka} className={inputClass} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{t("date")}</span><input name="recordDate" type="date" required defaultValue={record?.recordDate ?? todayIso()} className={dateInputClass} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{t("amount")}</span><input name="amountTaka" type="number" min={1} max={100000000} step={1} required defaultValue={start?.amountTaka} className={inputClass} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{t("date")}</span><input name="recordDate" type="date" required defaultValue={start?.recordDate ?? todayIso()} className={dateInputClass} /></label>
         </div>
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("note")}</span><textarea name="note" maxLength={300} rows={2} defaultValue={record?.note ?? ""} className="w-full rounded-xl border border-input bg-field px-3 py-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("note")}</span><MicField multiline><textarea name="note" maxLength={300} rows={2} defaultValue={start?.note ?? ""} className="w-full rounded-xl border border-input bg-field px-3 py-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></MicField></label>
         <Feedback result={result} />
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("formCancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : record ? t("save") : t("formAdd")}</Button></div>
       </form>

@@ -15,6 +15,7 @@ import { SelectableRow } from "./selectable-row";
 import { isoDay } from "./task-order";
 import { brandCard } from "./task-row";
 import { SearchField, WindowToolbar, fabClass, matchesQuery, useListSelection } from "./window-toolbar";
+import { useReadAloud } from "@/components/voice/voice";
 
 type Kind = "cost" | "income";
 type Cashflow = { costs: CashRecord[]; incomes: CashRecord[] };
@@ -46,6 +47,7 @@ export function FinanceWindow({ toolbar }: { toolbar: HTMLElement | null }) {
   const [dialog, setDialog] = useState<{ type: "add"; kind: Kind } | { type: "edit" } | { type: "delete" } | null>(null);
   const [result, setResult] = useState<FarmActionState>(idle);
   const [pending, startTransition] = useTransition();
+  const read = useReadAloud();
 
   if (state.status === "loading") return <FinanceSkeleton />;
   if (state.status === "error") return <SectionError onRetry={reload} />;
@@ -111,6 +113,7 @@ export function FinanceWindow({ toolbar }: { toolbar: HTMLElement | null }) {
             <SelectableRow
               key={key}
               selection={{ selecting, selected: selected.has(key), onToggle: () => toggle(key) }}
+              read={read(`money-${key}`)}
               trailing={
                 <span className={`shrink-0 text-lg font-semibold tabular-nums ${kind === "income" ? incomeText : costText}`}>
                   <span className="sr-only">{t(kind === "cost" ? "costKind" : "incomeKind")}: </span>

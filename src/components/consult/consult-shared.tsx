@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { loadThreadAction, sendThreadMessageAction } from "@/app/[locale]/consult-actions";
 import type { ThreadDetail } from "@/server/consult/consult";
+import { MicField } from "@/components/voice/voice";
 
 /** All consultation times and dates are shown in Asia/Dhaka, whatever the device time zone is. */
 export const DHAKA_TIME_ZONE = "Asia/Dhaka";
@@ -134,15 +135,15 @@ export function ChatSheet({
             }}
           >
             <label htmlFor={draftId} className="sr-only">{t("messageLabel")}</label>
-            <textarea
+            <MicField multiline className="min-w-0 flex-1"><textarea
               id={draftId}
               value={draft}
               maxLength={500}
               rows={2}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={t("messagePlaceholder")}
-              className="min-h-11 flex-1 resize-none rounded-xl border border-input bg-field px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+              className="min-h-11 resize-none rounded-xl border border-input bg-field px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            /></MicField>
             <Button type="submit" disabled={sending || !draft.trim() || loadState !== "ready"}>
               {sending ? t("sending") : t("send")}
             </Button>

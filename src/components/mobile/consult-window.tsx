@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { appointmentDue, splitAppointments } from "./appointments";
 import { shortTimeParts } from "./short-time";
+import { useReadAloud } from "@/components/voice/voice";
 
 // shortcut: lucide-react 1.72 has no calendar-dot (added later); drop this for its CalendarDot when upgrading.
 const CalendarDot = createLucideIcon("calendar-dot", [
@@ -52,7 +53,12 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 
 /** One appointment: when, the doctor, phone, place for a visit, the reason, and an Online/Physical badge. */
 /** `cancel` (Appointments window only) adds Cancel booking to booked appointments that have not started. */
-export function AppointmentCard({ item, nowMs, when, cancel }: { item: ConsultationItem; nowMs: number; when: "countdown" | "due"; cancel?: Cancel }) {
+export function AppointmentCard({ item, nowMs, when, cancel, readable = false }: {
+  item: ConsultationItem; nowMs: number; when: "countdown" | "due"; cancel?: Cancel;
+  /** Double tap to hear it (the farmer app). */
+  readable?: boolean;
+}) {
+  const read = useReadAloud();
   const t = useTranslations("consultMobile");
   const consult = useTranslations("consult");
   const locale = useLocale();
@@ -70,7 +76,7 @@ export function AppointmentCard({ item, nowMs, when, cancel }: { item: Consultat
   }
 
   return (
-    <li className="rounded-3xl bg-card p-5 shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
+    <li {...(readable ? read(`appointment-${item.id}`) : {})} className="rounded-3xl bg-card p-5 shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
       <p className="text-xs font-semibold text-primary">{label}</p>
       <div className="mt-1 flex items-start justify-between gap-3">
         <h3 className="min-w-0 text-lg font-semibold">{item.counterpart?.fullName ?? consult("expertFallback")}</h3>
@@ -104,7 +110,7 @@ function TodaySection({ data, nowMs, cancel }: { data: Data | null; nowMs: numbe
       {!data ? <Skeleton className="mt-3 h-36 w-full rounded-3xl" /> : today.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("noToday")}</p>
       ) : (
-        <ul className="mt-3 space-y-3">{today.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="countdown" cancel={cancel} />)}</ul>
+        <ul className="mt-3 space-y-3">{today.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="countdown" cancel={cancel} readable />)}</ul>
       )}
     </section>
   );
@@ -120,6 +126,7 @@ export function ConsultWindow({ onSeeAppointments }: { onSeeAppointments: () => 
   const [booking, setBooking] = useState<ExpertCard | null>(null);
   const [chat, setChat] = useState<{ threadId: string; title: string } | null>(null);
   const [chatPending, setChatPending] = useState(false);
+  const read = useReadAloud();
   const [notice, setNotice] = useState("");
 
   const openChat = async (expert: ExpertCard) => {
@@ -192,7 +199,7 @@ export function ConsultWindow({ onSeeAppointments }: { onSeeAppointments: () => 
             ) : (
               <ul className="mt-3 space-y-3">
                 {experts.map((expert) => (
-                  <li key={expert.id} className="rounded-3xl bg-card p-5 shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
+                  <li key={expert.id} {...read(`expert-${expert.id}`)} className="rounded-3xl bg-card p-5 shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">
                         <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${expert.availableNow ? "bg-primary text-primary-foreground" : "bg-primary-soft text-primary"}`}>
@@ -258,7 +265,7 @@ export function AppointmentsWindow() {
         {!data ? <Skeleton className="mt-3 h-36 w-full rounded-3xl" /> : other.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{t("noOther")}</p>
         ) : (
-          <ul className="mt-3 space-y-3">{other.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="due" cancel={cancel} />)}</ul>
+          <ul className="mt-3 space-y-3">{other.map((item) => <AppointmentCard key={item.id} item={item} nowMs={nowMs} when="due" cancel={cancel} readable />)}</ul>
         )}
       </section>
     </div>

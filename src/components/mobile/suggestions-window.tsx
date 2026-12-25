@@ -11,6 +11,7 @@ import { tipOfTheDay } from "@/lib/daily-tips";
 import type { SuggestionItem } from "@/server/farmer/ai-types";
 import { isoDay } from "./task-order";
 import { fabClass } from "./window-toolbar";
+import { useReadAloud } from "@/components/voice/voice";
 
 const cadences = ["ALL", "DAILY", "WEEKLY", "MONTHLY"] as const;
 type Cadence = (typeof cadences)[number];
@@ -35,6 +36,7 @@ export function SuggestionsWindow() {
   const [draft, setDraft] = useState<{ title: string; dueDate: string } | null>(null);
   const [refreshing, startRefresh] = useTransition();
   const [, startSave] = useTransition();
+  const read = useReadAloud();
 
   function refresh() {
     startRefresh(async () => {
@@ -70,7 +72,7 @@ export function SuggestionsWindow() {
         ))}
       </div>
 
-      <section aria-labelledby="tip-of-day" className={`p-5 ${tipStyle.today}`}>
+      <section aria-labelledby="tip-of-day" {...read("tip-of-day")} className={`p-5 ${tipStyle.today}`}>
         <h2 id="tip-of-day" className={`flex items-center gap-2 text-base font-bold ${tipStyle.accent}`}>
           <Lightbulb aria-hidden="true" className="size-5" />{t("tipOfTheDay")}
         </h2>
@@ -84,7 +86,7 @@ export function SuggestionsWindow() {
       {items.map((item) => {
         const saved = savedIds.get(item.id) ?? item.saved;
         return (
-          <article key={item.id} className={`overflow-hidden ${item.videoUrl ? "pt-5" : "p-5"} ${tipStyle.card}`}>
+          <article key={item.id} {...read(`tip-${item.id}`)} className={`overflow-hidden ${item.videoUrl ? "pt-5" : "p-5"} ${tipStyle.card}`}>
             <div className={`flex items-start gap-3 ${item.videoUrl ? "px-5 pb-4" : ""}`}>
               <div className="min-w-0 flex-1">
                 <h3 className={`text-base font-bold leading-snug ${tipStyle.accent}`}>{item.title}</h3>

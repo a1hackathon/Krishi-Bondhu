@@ -60,8 +60,23 @@ export type ChatMessageItem = {
   role: "user" | "assistant";
   content: string;
   options?: string[];
+  /** A form or window Krishi AI opened for this reply; shown in this session only, not stored. */
+  action?: AiAction;
   createdAt: string;
 };
+
+/** Windows Krishi AI can open for the farmer. */
+export const AI_WINDOWS = ["home", "suggestions", "community", "consult", "you", "allAlerts", "tasks", "finance", "cropTracker", "land", "appointments", "saved", "friends", "accountInfo"] as const;
+export type AiWindow = (typeof AI_WINDOWS)[number];
+
+/** A form Krishi AI fills in for the farmer to check and confirm, or a window to open. Nothing is saved without the farmer. */
+export type AiAction =
+  | { type: "addTask"; title: string; dueDate?: string }
+  | { type: "addCost"; title: string; amount?: number; category?: string; date?: string; note?: string }
+  | { type: "addIncome"; title: string; amount?: number; date?: string; note?: string }
+  | { type: "addCrop"; cropName: string; variety?: string; startDate?: string; totalDays?: number }
+  | { type: "newPost"; body: string }
+  | { type: "open"; window: AiWindow };
 
 export type ConversationDetail = {
   id: string;

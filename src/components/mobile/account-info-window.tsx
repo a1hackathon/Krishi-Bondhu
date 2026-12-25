@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { loadLocationOptionsAction, updateProfileLocationAction, updateProfileNameAction } from "@/app/[locale]/workspace-actions";
 import type { LocationData } from "@/server/location/types";
 import type { AccountProfile } from "@/server/profile";
+import { MicField } from "@/components/voice/voice";
 
 const sameSelection = (a: LocationSelection, b: LocationSelection) =>
   a.divisionId === b.divisionId && a.districtId === b.districtId && a.upazilaId === b.upazilaId && a.areaId === b.areaId;
@@ -85,10 +86,10 @@ export function AccountInfoWindow({ profile }: { profile: AccountProfile }) {
       <Section title={t("nameSection")}>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("firstName")}>
-            <input value={firstName} onChange={(event) => setFirstName(event.target.value)} minLength={3} maxLength={15} required autoComplete="given-name" className={inputClass} />
+            <MicField><input value={firstName} onChange={(event) => setFirstName(event.target.value)} minLength={3} maxLength={15} required autoComplete="given-name" className={inputClass} /></MicField>
           </Field>
           <Field label={t("lastName")}>
-            <input value={lastName} onChange={(event) => setLastName(event.target.value)} minLength={3} maxLength={15} required autoComplete="family-name" className={inputClass} />
+            <MicField><input value={lastName} onChange={(event) => setLastName(event.target.value)} minLength={3} maxLength={15} required autoComplete="family-name" className={inputClass} /></MicField>
           </Field>
         </div>
       </Section>

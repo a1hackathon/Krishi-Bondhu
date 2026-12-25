@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReadAloudProps } from "@/components/voice/voice";
 import { useRef, type PointerEvent, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
@@ -17,8 +18,10 @@ export const rowTones = {
  * A list row whose body can be selected: holding it selects it; while anything is selected, a tap toggles it.
  * Keyboard users press Enter or Space on the row to toggle. `trailing` sits outside the selectable body.
  */
-export function SelectableRow({ selection, tone = "brand", trailing, as: Row = "li", children }: {
+export function SelectableRow({ selection, tone = "brand", trailing, as: Row = "li", read, children }: {
   selection?: Selection;
+  /** Double tap to hear the row (from useReadAloud); off while selecting. */
+  read?: ReadAloudProps;
   /** "div" when the row sits inside a list item of its own (a row with content under it). */
   as?: "li" | "div";
   tone?: keyof typeof rowTones;
@@ -50,7 +53,7 @@ export function SelectableRow({ selection, tone = "brand", trailing, as: Row = "
   };
 
   return (
-    <Row data-selectable-row className={`-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors ${selection?.selected ? colors.selected : ""}`}>
+    <Row data-selectable-row {...(selection?.selecting ? {} : read)} className={`-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors ${selection?.selected ? colors.selected : ""}`}>
       {selection?.selecting && (
         <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border-2 ${selection.selected ? colors.check : colors.unchecked}`}>
           {selection.selected && <Check className="size-4" strokeWidth={3} />}
@@ -60,6 +63,7 @@ export function SelectableRow({ selection, tone = "brand", trailing, as: Row = "
         <button
           type="button"
           aria-pressed={selection.selected}
+          data-read-through=""
           className={`min-w-0 flex-1 select-none rounded-md text-left outline-none [-webkit-touch-callout:none] focus-visible:ring-2 ${colors.ring}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

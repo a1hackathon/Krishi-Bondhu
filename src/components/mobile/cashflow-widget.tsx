@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CashRecord } from "@/server/farmer/records";
 import { pastMonthSummary } from "./cashflow-summary";
+import { useReadAloud } from "@/components/voice/voice";
 
 type Cashflow = { costs: CashRecord[]; incomes: CashRecord[]; totals: { cost: number; income: number; profit: number } };
 
@@ -25,6 +26,7 @@ export function CashflowWidget({ onSeeMore }: { onSeeMore: () => void }) {
   const locale = useLocale();
   const loader = useCallback(() => loadCashflowAction(), []);
   const { state, reload } = useSection<Cashflow>(loader);
+  const read = useReadAloud();
 
   if (state.status === "loading") return <CashflowWidgetSkeleton />;
   if (state.status === "error") return <SectionError onRetry={reload} />;
@@ -34,7 +36,7 @@ export function CashflowWidget({ onSeeMore }: { onSeeMore: () => void }) {
   const profit = month.net >= 0;
 
   return (
-    <section data-testid="mobile-cashflow" aria-label={t("cashflow")} className={`${cashCard} p-5`}>
+    <section data-testid="mobile-cashflow" aria-label={t("cashflow")} {...read("home-cashflow")} className={`${cashCard} p-5`}>
       <div className="flex items-center justify-between gap-4">
         <dl className="shrink-0">
           <dt className="text-sm font-medium text-cash">{t("incomeTotal")}</dt>

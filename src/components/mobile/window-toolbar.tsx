@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { CheckCheck, Pencil, Search, Trash2, X } from "lucide-react";
+import { MicField } from "@/components/voice/voice";
 
 const toolbarButton = "grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted disabled:opacity-40";
 
@@ -94,7 +95,7 @@ export function SearchField({ value, placeholder, onChange, onClose }: { value: 
   return (
     <div role="search" className="flex h-12 items-center gap-2 rounded-full border border-border bg-card pl-4 pr-1 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25">
       <Search aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-      <input
+      <MicField className="min-w-0 flex-1"><input
         ref={input}
         type="search"
         value={value}
@@ -102,8 +103,8 @@ export function SearchField({ value, placeholder, onChange, onClose }: { value: 
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}
-        className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-      />
+        className="bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+      /></MicField>
       <button type="button" aria-label={t("closeSearch")} onClick={onClose} className="grid size-10 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:bg-muted">
         <X aria-hidden="true" className="size-5" />
       </button>

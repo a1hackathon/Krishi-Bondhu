@@ -8,6 +8,7 @@ import { formatLongDate, useSection } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmerAlertItem } from "@/server/farmer/records";
+import { useReadAloud } from "@/components/voice/voice";
 
 export type AlertLevel = "fatal" | "medium";
 
@@ -43,8 +44,9 @@ export function AlertCard({ alert, level, onAiHelp }: { alert: FarmerAlertItem &
     : t("alertStarted", { date: formatLongDate(alert.createdAt, locale), dayMonth: day(alert.createdAt) });
   const style = levelStyle[level];
   const Icon = style.icon;
+  const read = useReadAloud();
   return (
-    <article className={`rounded-2xl border-[3px] p-4 shadow-sm ${style.card}`}>
+    <article {...read(`alert-${alert.id}`)} className={`rounded-2xl border-[3px] p-4 shadow-sm ${style.card}`}>
       <h3 className={`flex items-start gap-2.5 text-base font-semibold leading-snug ${style.accent}`}>
         <Icon aria-hidden="true" className="mt-px size-6 shrink-0" />
         <span className="min-w-0">{alert.title}</span>

@@ -286,6 +286,12 @@
 }
 
 @layer base {
+  /* A widget being read aloud (double tap). */
+  [data-reading] {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }

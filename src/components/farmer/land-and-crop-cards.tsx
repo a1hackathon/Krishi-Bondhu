@@ -11,6 +11,7 @@ import { CROP_STAGES, DECIMALS_PER_ACRE, type CropStage } from "@/server/farmer/
 import type { CropPlanItem, PlotItem } from "@/server/farmer/records";
 import { Feedback, FormDialog, Loading, SectionError, formatDate, formatNumber, dateInputClass, inputClass, todayIso, useSave, useSection } from "./farmer-shared";
 import { FeatureCard } from "@/components/feature-card";
+import { MicField } from "@/components/voice/voice";
 
 // ---------- Cultivated land ----------
 
@@ -70,7 +71,7 @@ function AddPlotDialog({ plot, onClose, onSaved }: { plot?: PlotItem; onClose: (
   return (
     <FormDialog title={plot ? t("editPlot") : t("addPlot")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("plotName")}</span><input name="label" required maxLength={120} defaultValue={plot?.label ?? ""} className={inputClass} /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("plotName")}</span><MicField><input name="label" required maxLength={120} defaultValue={plot?.label ?? ""} className={inputClass} /></MicField></label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("amount")}</span><input name="amount" type="number" min={0.01} step={0.01} required defaultValue={plot?.amount} className={inputClass} /></label>
           <label className="block space-y-1.5 text-sm font-medium"><span>{t("unit")}</span>
@@ -175,7 +176,13 @@ function CropPlanList({ plans, onEdit, onClose }: { plans: CropPlanView[]; onEdi
 }
 
 /** Add or edit a crop plan; the plot list comes from the farmer's land. */
-export function AddCropDialog({ plan, onClose, onSaved }: { plan?: CropPlanItem; onClose: () => void; onSaved: () => void }) {
+export function AddCropDialog({ plan, draft, onClose, onSaved }: {
+  plan?: CropPlanItem;
+  /** Values to start a new crop with, from Krishi AI. */
+  draft?: Partial<Pick<CropPlanItem, "cropName" | "variety" | "startDate" | "totalDays">>;
+  onClose: () => void; onSaved: () => void;
+}) {
+  const start = plan ?? draft;
   const t = useTranslations("farmer");
   const locale = useLocale();
   const plotsLoader = useCallback(() => loadLandAction(), []);
@@ -194,8 +201,8 @@ export function AddCropDialog({ plan, onClose, onSaved }: { plan?: CropPlanItem;
   return (
     <FormDialog title={plan ? t("editCropPlan") : t("addCropPlan")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("cropName")}</span><input name="cropName" required maxLength={80} defaultValue={plan?.cropName ?? ""} className={inputClass} /></label>
-        <label className="block space-y-1.5 text-sm font-medium"><span>{t("cropVariety")}</span><input name="variety" maxLength={60} placeholder={t("cropVarietyHint")} defaultValue={plan?.variety ?? ""} className={inputClass} /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("cropName")}</span><MicField><input name="cropName" required maxLength={80} defaultValue={start?.cropName ?? ""} className={inputClass} /></MicField></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>{t("cropVariety")}</span><MicField><input name="variety" maxLength={60} placeholder={t("cropVarietyHint")} defaultValue={start?.variety ?? ""} className={inputClass} /></MicField></label>
         <label className="block space-y-1.5 text-sm font-medium">
           <span>{t("cropPlace")}</span>
           {/* Keyed so the saved plot shows once the plots have loaded. */}
@@ -205,8 +212,8 @@ export function AddCropDialog({ plan, onClose, onSaved }: { plan?: CropPlanItem;
           </select>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1.5 text-sm font-medium"><span>{t("startDate")}</span><input name="startDate" type="date" required defaultValue={plan?.startDate ?? todayIso()} className={dateInputClass} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{t("totalDays")}</span><input name="totalDays" type="number" min={1} max={365} step={1} required defaultValue={plan?.totalDays} className={inputClass} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{t("startDate")}</span><input name="startDate" type="date" required defaultValue={start?.startDate ?? todayIso()} className={dateInputClass} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{t("totalDays")}</span><input name="totalDays" type="number" min={1} max={365} step={1} required defaultValue={start?.totalDays} className={inputClass} /></label>
         </div>
         <Feedback result={result} />
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("formCancel")}</Button><Button type="submit" disabled={pending}>{pending ? t("saving") : plan ? t("save") : t("formAdd")}</Button></div>

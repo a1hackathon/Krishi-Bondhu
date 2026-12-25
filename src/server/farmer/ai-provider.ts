@@ -1,10 +1,13 @@
 import "server-only";
 
+import { z } from "zod";
 import type { FarmerShadowCopy } from "./shadow-copy";
+import { AI_WINDOWS, type AiAction } from "./ai-types";
 
 export type AiResponse = {
   content: string;
   options?: string[];
+  action?: AiAction;
 };
 
 type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -23,7 +26,53 @@ Follow these guidelines:
 4. If an inquiry is broad or needs specification (e.g. "Way of cultivating", "crop disease", "what to plant"), provide a helpful summary AND ask a clarifying question with 3-5 concrete options.
 5. When offering options, append them on a separate line at the very end in this exact format:
 OPTIONS: ["Option 1", "Option 2", "Option 3"]
-6. You have read-only access to the farmer's farm profile. You CANNOT directly change or create records.`;
+6. You have read-only access to the farmer's farm profile. You cannot save anything yourself, but you can open the app's forms already filled in, for the farmer to check and confirm.
+7. When the farmer asks to add, record, write, post or open something in the app, put exactly one line at the very end:
+ACTION: {"type": "...", ...}
+Types and fields:
+- {"type":"addTask","title":"short task name","dueDate":"YYYY-MM-DD"}
+- {"type":"addCost","title":"what was bought or paid","amount":500,"category":"Seed, Fertilizer, Labour, Pesticide, Irrigation, Transport or Other","date":"YYYY-MM-DD","note":""}
+- {"type":"addIncome","title":"what was sold","amount":1200,"date":"YYYY-MM-DD","note":""}
+- {"type":"addCrop","cropName":"crop","variety":"","startDate":"YYYY-MM-DD","totalDays":120}
+- {"type":"newPost","body":"the community post text, written for the farmer"}
+- {"type":"open","window":"one of: ${AI_WINDOWS.join(", ")}"} (tasks = Tasks, finance = Krishi Khata money records, cropTracker = crop progress, land = farm land, allAlerts = alerts, appointments = Krishi Doctor appointments, consult = find a Krishi Doctor, suggestions = tips, community = posts and messages, you = Me, saved = saved items)
+Fill only what the farmer said or what is certain; leave other fields out. Take dates from the date list given below ("next week" means the same day next week). Write titles, categories and text in the farmer's language. Amounts are numbers in taka.
+With an ACTION, reply in one short sentence that the form is open to check and confirm (or that the window is open). Never say it is saved, and do not add OPTIONS.`;
+
+/** Today and the dates farmers name most, in Bangladesh, so the model never has to count days itself. */
+export function todayLine(now = new Date()): string {
+  const iso = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(now.getTime() + days * 86_400_000));
+  const weekday = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", weekday: "long" }).format(now);
+  return `Today: ${weekday}, ${iso(0)}. Tomorrow: ${iso(1)}. Same day next week: ${iso(7)}. In two weeks: ${iso(14)}. A month from now: ${iso(30)}.`;
+}
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined);
+const text = (max: number) => z.string().trim().min(1).max(max);
+const optionalText = (max: number) => z.string().trim().max(max).optional().catch(undefined);
+const amount = z.coerce.number().int().positive().max(100_000_000).optional().catch(undefined);
+
+/** The model's ACTION, checked: it is model output, so anything malformed is dropped. */
+const actionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("addTask"), title: text(120), dueDate: isoDate }),
+  z.object({ type: z.literal("addCost"), title: text(120), amount, category: optionalText(60), date: isoDate, note: optionalText(300) }),
+  z.object({ type: z.literal("addIncome"), title: text(120), amount, date: isoDate, note: optionalText(300) }),
+  z.object({ type: z.literal("addCrop"), cropName: text(80), variety: optionalText(60), startDate: isoDate, totalDays: z.coerce.number().int().min(1).max(365).optional().catch(undefined) }),
+  z.object({ type: z.literal("newPost"), body: text(500) }),
+  z.object({ type: z.literal("open"), window: z.enum(AI_WINDOWS) }),
+]);
+
+/** Takes the ACTION line out of the reply; returns the action only when it is valid. */
+export function takeAction(rawText: string): { text: string; action?: AiAction } {
+  const match = rawText.match(/^[ \t]*ACTION:\s*(\{.*\})[ \t]*$/m);
+  if (!match) return { text: rawText };
+  const rest = rawText.replace(match[0], "").trim();
+  try {
+    const parsed = actionSchema.safeParse(JSON.parse(match[1]));
+    return parsed.success ? { text: rest, action: parsed.data } : { text: rest };
+  } catch {
+    return { text: rest };
+  }
+}
 
 function buildShadowCopyContext(shadow: FarmerShadowCopy): string {
   const locStr = shadow.location
@@ -50,7 +99,8 @@ Pending Tasks: ${shadow.tasksSummary.pending}
 Cashflow: Total Cost ৳${shadow.cashflowSummary.totalCost}, Total Income ৳${shadow.cashflowSummary.totalIncome}, Net Profit ৳${shadow.cashflowSummary.netProfit}`;
 }
 
-function parseAssistantOutput(rawText: string): AiResponse {
+export function parseAssistantOutput(fullText: string): AiResponse {
+  const { text: rawText, action } = takeAction(fullText);
   const optionsMatch = rawText.match(/OPTIONS:\s*(\[[\s\S]*?\])/i);
   let options: string[] | undefined;
   let cleanContent = rawText;
@@ -73,7 +123,8 @@ function parseAssistantOutput(rawText: string): AiResponse {
 
   return {
     content: cleanContent,
-    options,
+    options: action ? undefined : options,
+    action,
   };
 }
 
@@ -96,7 +147,7 @@ export async function generateAiReply(params: {
   }
 
   const messages: MessageHistory = [
-    { role: "system", content: `${SYSTEM_PROMPT}\n\n${buildShadowCopyContext(params.shadowCopy)}\n\n[CONVERSATION CONTEXT SO FAR]\n${params.conversationContext || "New conversation started."}` },
+    { role: "system", content: `${SYSTEM_PROMPT}\n\n${todayLine()}\n\n${buildShadowCopyContext(params.shadowCopy)}\n\n[CONVERSATION CONTEXT SO FAR]\n${params.conversationContext || "New conversation started."}` },
   ];
   for (const msg of params.recentMessages?.slice(-4) ?? []) {
     messages.push({ role: msg.role, content: msg.content });

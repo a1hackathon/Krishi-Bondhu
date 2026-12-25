@@ -12,6 +12,7 @@ import {
   ChatSheet, dhakaDateKey, formatDhakaDay, formatDhakaTime, overlayClass,
 } from "@/components/consult/consult-shared";
 import type { ConsultationItem, ExpertCard, Specialty } from "@/server/consult/consult";
+import { MicField } from "@/components/voice/voice";
 
 const SPECIALTY_FILTERS: Specialty[] = ["CROP_DOCTOR", "SOIL_FERTILIZER", "LIVESTOCK", "MARKET_ADVICE"];
 const REASON_MIN = 10;
@@ -346,13 +347,13 @@ function BookingDialog({
             {callType === "VISIT" && (
               <div>
                 <label htmlFor={locationId} className="text-sm font-medium">{t("visitLocation")}</label>
-                <input id={locationId} value={location} maxLength={LOCATION_MAX} onChange={(event) => setLocation(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input bg-field px-3 text-sm" />
+                <MicField className="mt-1"><input id={locationId} value={location} maxLength={LOCATION_MAX} onChange={(event) => setLocation(event.target.value)} className="min-h-11 w-full rounded-xl border border-input bg-field px-3 text-sm" /></MicField>
               </div>
             )}
 
             <div>
               <label htmlFor={reasonId} className="text-sm font-medium">{t("reasonLabel")}</label>
-              <textarea id={reasonId} value={reason} maxLength={REASON_MAX} rows={3} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-xl border border-input bg-field p-3 text-sm" />
+              <MicField multiline className="mt-1"><textarea id={reasonId} value={reason} maxLength={REASON_MAX} rows={3} onChange={(event) => setReason(event.target.value)} className="w-full rounded-xl border border-input bg-field p-3 text-sm" /></MicField>
               <p className="mt-1 text-xs text-muted-foreground">{t("reasonHelp", { min: REASON_MIN, max: REASON_MAX, count: reasonLength })}</p>
             </div>
 

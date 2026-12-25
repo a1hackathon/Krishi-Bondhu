@@ -235,6 +235,18 @@
     "retry": "Retry"
   },
   "assistant": {
+    "voiceChat": "Voice chat",
+    "textChat": "Text chat",
+    "voiceTapToTalk": "Tap the mic and ask your question",
+    "voiceListening": "Listening… tap to send",
+    "voiceHearing": "Turning your words into text…",
+    "voiceThinking": "Krishi AI is thinking…",
+    "voiceSpeaking": "Krishi AI is speaking… tap to stop",
+    "voiceIntro": "Speak in English. Krishi AI answers in words and voice.",
+    "actionOpenForm": "Open the form again",
+    "actionSaved": "Saved",
+    "copy": "Copy",
+    "copied": "Copied",
     "photoAdd": "Add a photo",
     "photoRemove": "Remove photo",
     "photoReady": "Photo ready. Ask about it, or just send it.",
@@ -361,5 +373,6 @@
     "bookNow": "Book now",
     "favorite": "Add to favorites",
     "unfavorite": "Remove from favorites"
-  }
+  },
+  "voice": {"speak": "Speak", "stopRecording": "Stop recording", "listening": "Turning speech into text… tap to cancel", "recordingFor": "Recording, {seconds} seconds", "listen": "Listen", "stop": "Stop", "reading": "Reading aloud", "preparing": "Getting the voice ready", "speakFailed": "Could not read this aloud. Please try again.", "hearFailed": "Could not turn your speech into text. Please try again.", "noSpeech": "No speech was heard. Speak close to the microphone and try again.", "busy": "Voice is busy right now. Please try again in a minute.", "noRecorder": "This browser cannot record voice. Use a current Chrome or Safari.", "micBlocked": "Microphone access is blocked. Allow the microphone for this site, then try again.", "noMic": "No microphone was found.", "micFailed": "The microphone could not start. Close other apps that use it and try again.", "voice": "Voice", "female": "Female", "male": "Male"}
 }

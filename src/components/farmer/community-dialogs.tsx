@@ -15,6 +15,7 @@ import {
 } from "@/app/[locale]/community-actions";
 import type { AuthorContact, CommentItem } from "@/server/community/community";
 import type { FriendStatus } from "@/server/community/social";
+import { MicField } from "@/components/voice/voice";
 
 const overlayClass = "fixed inset-0 z-50 bg-black/45 backdrop-blur-sm";
 
@@ -98,7 +99,7 @@ export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-2 border-t border-border pt-4">
             <label htmlFor={draftId} className="sr-only">{t("commentPlaceholder")}</label>
-            <textarea
+            <MicField multiline><textarea
               id={draftId}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -106,7 +107,7 @@ export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }
               rows={2}
               placeholder={t("commentPlaceholder")}
               className="w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-            />
+            /></MicField>
             {status && (
               <p role="status" className={`text-xs font-medium ${status.ok ? "text-success" : "text-destructive"}`}>{status.text}</p>
             )}
@@ -182,14 +183,14 @@ export function ReportDialog({
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div>
               <label htmlFor={reasonId} className="block text-xs font-medium">{t("reportReason")}</label>
-              <textarea
+              <MicField multiline className="mt-1.5"><textarea
                 id={reasonId}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={300}
                 rows={3}
-                className="mt-1.5 w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-              />
+                className="w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              /></MicField>
             </div>
             {status && (
               <p role="status" className="rounded-xl bg-destructive-soft px-4 py-2.5 text-xs font-medium text-destructive">{status.text}</p>

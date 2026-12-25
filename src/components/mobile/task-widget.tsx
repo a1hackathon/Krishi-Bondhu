@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { FarmTaskItem } from "@/server/farmer/records";
 import { isoDay, remainingTasks, weekTasks } from "./task-order";
 import { TaskRow, taskCard, taskSecondary } from "./task-row";
+import { useReadAloud } from "@/components/voice/voice";
 
 const HOME_LIMIT = 3;
 
@@ -25,6 +26,7 @@ export function TaskWidget({ onSeeAll }: { onSeeAll: () => void }) {
   const [result, setResult] = useState<FarmActionState>(idle);
   const [adding, setAdding] = useState(false);
   const [, startMark] = useTransition();
+  const read = useReadAloud();
 
   if (state.status === "loading") return <TaskWidgetSkeleton />;
   if (state.status === "error") return <SectionError onRetry={reload} />;
@@ -53,7 +55,7 @@ export function TaskWidget({ onSeeAll }: { onSeeAll: () => void }) {
   // Nothing left to do: only a short note and an Add Task button, centred.
   if (left.length === 0) {
     return (
-      <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" className={`${taskCard} flex flex-col items-center gap-4 px-5 py-10 text-center`}>
+      <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" {...read("home-tasks")} className={`${taskCard} flex flex-col items-center gap-4 px-5 py-10 text-center`}>
         <h2 id="mobile-tasks-heading" className="text-lg font-semibold text-task">{t("noTaskAdded")}</h2>
         <Feedback result={result} />
         <Button type="button" variant="secondary" className={taskSecondary} onClick={() => setAdding(true)}>
@@ -66,7 +68,7 @@ export function TaskWidget({ onSeeAll }: { onSeeAll: () => void }) {
   }
 
   return (
-    <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" className={`${taskCard} p-5`}>
+    <section data-testid="mobile-tasks" aria-labelledby="mobile-tasks-heading" {...read("home-tasks")} className={`${taskCard} p-5`}>
       <div className="flex items-center gap-4">
         <h2 id="mobile-tasks-heading" className="min-w-0 flex-1 text-task">
           <span className="block text-base font-medium">{t("weekDoneLead")}</span>
