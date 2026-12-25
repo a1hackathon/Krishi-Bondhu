@@ -564,3 +564,27 @@ model CommunityGroupMember {
   @@index([userId])
   @@map("community_group_members")
 }
+
+/// Direct messages between farmers. RLS: only the two parties read; only the recipient sets readAt.
+model DirectMessage {
+  id          String    @id @default(uuid()) @db.Uuid
+  senderId    String    @db.Uuid
+  recipientId String    @db.Uuid
+  body        String    @db.VarChar(1000)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  readAt      DateTime? @db.Timestamptz(6)
+
+  @@index([senderId, recipientId, createdAt(sort: Desc)], map: "direct_messages_sender_idx")
+  @@index([recipientId, senderId, createdAt(sort: Desc)], map: "direct_messages_recipient_idx")
+  @@map("direct_messages")
+}
+
+/// People a farmer removed from "People you may know".
+model FriendSuggestionDismissal {
+  userId      String   @db.Uuid
+  dismissedId String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([userId, dismissedId])
+  @@map("friend_suggestion_dismissals")
+}

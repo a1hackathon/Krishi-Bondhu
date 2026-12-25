@@ -11,9 +11,12 @@ import {
   type AuthorContact, type AuthorSummary, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
 } from "@/server/community/community";
 import {
-  getFriendStatus, listFriends, listGroups, removeFriend, respondFriendRequest, sendFriendRequest, setGroupMembership,
-  type FriendStatus, type GroupItem,
+  dismissFriendSuggestion, getFriendStatus, listFriendSuggestions, listFriends, listGroups, removeFriend, respondFriendRequest, sendFriendRequest, setGroupMembership,
+  type FriendStatus, type FriendSuggestion, type GroupItem,
 } from "@/server/community/social";
+import {
+  listConversations, openThread, sendDirectMessage, type Conversation, type DirectMessageItem,
+} from "@/server/community/messages";
 
 export type CommunityActionState = { ok: boolean; message: string };
 export type CommunitySectionResult<T> = { ok: true; data: T } | { ok: false };
@@ -314,4 +317,47 @@ export async function loadAuthorAction(authorId?: unknown): Promise<CommunitySec
     logger.error("Failed to load own profile.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
   }
+}
+
+/** Runs a farmer-only read or write and logs failures; writes also need a same-origin request. */
+async function asFarmer<T>(what: string, write: boolean, run: (farmerId: string) => Promise<T>): Promise<CommunitySectionResult<T>> {
+  if (write && !(await canMutate())) return { ok: false };
+  const farmer = await currentFarmer();
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    return { ok: true, data: await run(farmer.id) };
+  } catch (error) {
+    logger.error(`Failed to ${what}.`, { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function loadFriendSuggestionsAction(): Promise<CommunitySectionResult<FriendSuggestion[]>> {
+  return asFarmer("load friend suggestions", false, listFriendSuggestions);
+}
+
+export async function dismissFriendSuggestionAction(otherId: unknown): Promise<CommunitySectionResult<null>> {
+  const id = uuidSchema.safeParse(otherId);
+  if (!id.success) return { ok: false };
+  return asFarmer("dismiss friend suggestion", true, async (me) => { await dismissFriendSuggestion(me, id.data); return null; });
+}
+
+export async function loadConversationsAction(): Promise<CommunitySectionResult<Conversation[]>> {
+  return asFarmer("load conversations", false, listConversations);
+}
+
+export async function openThreadAction(otherId: unknown): Promise<CommunitySectionResult<{ with: AuthorSummary; messages: DirectMessageItem[] }>> {
+  const id = uuidSchema.safeParse(otherId);
+  if (!id.success) return { ok: false };
+  // Opening marks messages read, so it counts as a write.
+  return asFarmer("open conversation", true, (me) => openThread(me, id.data));
+}
+
+const messageBodySchema = z.string().trim().min(1).max(1000);
+
+export async function sendDirectMessageAction(otherId: unknown, body: unknown): Promise<CommunitySectionResult<DirectMessageItem>> {
+  const id = uuidSchema.safeParse(otherId);
+  const text = messageBodySchema.safeParse(body);
+  if (!id.success || !text.success) return { ok: false };
+  return asFarmer("send message", true, (me) => (me === id.data ? Promise.reject(new Error("self")) : sendDirectMessage(me, id.data, text.data)));
 }

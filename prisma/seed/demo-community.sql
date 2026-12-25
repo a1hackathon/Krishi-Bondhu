@@ -49,7 +49,7 @@ WHERE g.id = ('00000000-0000-4000-8000-0000000c01' || v.n)::uuid;
 INSERT INTO "community_group_members" ("groupId", "userId", "role")
 SELECT ('00000000-0000-4000-8000-0000000c01' || g)::uuid, ('00000000-0000-4000-8000-0000000c00' || u)::uuid, r
 FROM (VALUES
-  ('01','01','ADMIN'), ('01','02','MEMBER'), ('01','03','MEMBER'), ('01','09','MEMBER'),
+  ('01','01','ADMIN'), ('01','02','MEMBER'), ('01','03','MEMBER'),
   ('02','04','ADMIN'), ('02','05','MEMBER'), ('02','10','MEMBER'),
   ('03','06','ADMIN'), ('03','07','MEMBER'),
   ('04','08','ADMIN'), ('04','02','MEMBER'), ('04','05','MEMBER'), ('04','07','MEMBER'),
@@ -57,6 +57,8 @@ FROM (VALUES
   ('06','05','ADMIN'), ('06','01','MEMBER'), ('06','07','MEMBER'), ('06','10','MEMBER'), ('06','08','MEMBER')
 ) AS v(g, u, r)
 ON CONFLICT ("groupId", "userId") DO UPDATE SET "role" = EXCLUDED."role";
+-- Mostafa (Dhamrai) shares no group with Farmer Demo, so he is suggested as "from your upazila".
+DELETE FROM "community_group_members" WHERE "groupId" = '00000000-0000-4000-8000-0000000c0101' AND "userId" = '00000000-0000-4000-8000-0000000c0009';
 
 INSERT INTO "community_group_members" ("groupId", "userId", "role")
 SELECT g::uuid, d.id, 'MEMBER' FROM demo_farmer d,
@@ -96,7 +98,7 @@ FROM (VALUES
   ('03', '03', NULL, '🌾🐟 একই জমি, একই মৌসুম, দুই ফসল! কম খরচে ধানের সাথে মাছ, কৃষকের বাড়তি আয়। 💰', interval '1 day 4 hours'),
   ('04', '01', '01', 'ধামরাইয়ের কুশুরা ইউনিয়নে এবার বোরো বীজতলা একটু দেরিতে করলাম, শীত বেশি পড়ায় চারা হলুদ হয়ে যাচ্ছিল। রাতে পলিথিন দিয়ে ঢেকে রাখছি, এখন ভালো আছে।', interval '35 minutes'),
   ('05', '02', '01', 'কেউ কি জানেন ধামরাই বাজারে ব্রি ধান ৮৯ এর বীজ এখন কত করে বিক্রি হচ্ছে? গতবার ১২০ টাকা কেজি নিয়েছিল।', interval '5 hours'),
-  ('06', '09', '01', 'আগামী শুক্রবার বিকেলে ইউনিয়ন পরিষদে কৃষি অফিসার আসবেন, সরিষার জাব পোকা নিয়ে কথা বলবেন। সবাই আসবেন।', interval '20 hours'),
+  ('06', '03', '01', 'আগামী শুক্রবার বিকেলে ইউনিয়ন পরিষদে কৃষি অফিসার আসবেন, সরিষার জাব পোকা নিয়ে কথা বলবেন। সবাই আসবেন।', interval '20 hours'),
   ('07', '03', '01', 'আমাদের এলাকায় এবার আলুর দাম কম। হিমাগারে রাখব নাকি এখনই বেচে দেব, বুঝতে পারছি না। আপনারা কী করছেন?', interval '2 days 3 hours'),
   ('08', '04', '02', 'সাভারের আশুলিয়ায় ফুলকপিতে লেদা পোকা দেখা দিয়েছে। নিম তেল স্প্রে করে কিছুটা কমেছে। আর কেউ এমন সমস্যায় পড়েছেন?', interval '3 hours'),
   ('09', '05', '02', 'আজ প্রথমবার নিজের হাতে বানানো কেঁচো সার বেগুন ক্ষেতে দিলাম। দুই মাস লেগেছে বানাতে, খরচ প্রায় নেই বললেই চলে।', interval '1 day 1 hour'),
@@ -158,3 +160,27 @@ ON CONFLICT DO NOTHING;
 INSERT INTO "community_post_likes" ("postId", "userId")
 SELECT ('00000000-0000-4000-8000-0000000c10' || p)::uuid, d.id FROM demo_farmer d, unnest(ARRAY['01', '03', '09', '17']) AS p
 ON CONFLICT DO NOTHING;
+
+-- Messages: five conversations with Farmer Demo, of different ages (today, this week, older) and with unread ones.
+-- from_demo = true means Farmer Demo sent it. Unread only applies to messages Farmer Demo received.
+INSERT INTO "direct_messages" ("id", "senderId", "recipientId", "body", "createdAt", "readAt")
+SELECT ('00000000-0000-4000-8000-0000000c40' || n)::uuid,
+       CASE WHEN from_demo THEN d.id ELSE ('00000000-0000-4000-8000-0000000c00' || other)::uuid END,
+       CASE WHEN from_demo THEN ('00000000-0000-4000-8000-0000000c00' || other)::uuid ELSE d.id END,
+       body, now() - age, CASE WHEN unread THEN NULL ELSE now() - age + interval '5 minutes' END
+FROM demo_farmer d, (VALUES
+  ('01', '01', true,  'করিম ভাই, আপনার বীজতলার চারা এখন কেমন আছে?', interval '2 hours', false),
+  ('02', '01', false, 'আলহামদুলিল্লাহ, পলিথিন দেওয়ার পর হলুদ ভাব কেটে গেছে।', interval '95 minutes', true),
+  ('03', '01', false, 'কাল সকালে আমার জমিতে আসবেন? মাজরা পোকার ফাঁদ দেখাব।', interval '20 minutes', true),
+  ('04', '04', false, 'ভাই, সাভারে ইউরিয়া সারের দাম কত যাচ্ছে এখন?', interval '7 hours', false),
+  ('05', '04', true,  'আমাদের এখানে ২৭ টাকা কেজি। ডিলারের কাছে রশিদ চেয়ে নেবেন।', interval '6 hours', false),
+  ('06', '03', false, 'আপনার মাছ-ধান ক্ষেতের ভিডিওটা খুব কাজের ছিল। পানির গভীরতা কত রাখেন?', interval '3 days', true),
+  ('07', '05', true,  'আপা, কেঁচো সারের জন্য কেঁচো কোথা থেকে কিনেছিলেন?', interval '12 days 3 hours', false),
+  ('08', '05', false, 'ধামরাই কৃষি অফিসের পাশের নার্সারিতে পাবেন, ৫০০ টাকা কেজি।', interval '12 days', false),
+  ('09', '07', false, 'শীতের সবজির বীজ ভাগাভাগি করবেন? আমার কাছে বাড়তি লাউয়ের বীজ আছে।', interval '30 days', false)
+) AS v(n, other, from_demo, body, age, unread)
+ON CONFLICT ("id") DO UPDATE SET "senderId" = EXCLUDED."senderId", "recipientId" = EXCLUDED."recipientId",
+  "body" = EXCLUDED."body", "createdAt" = EXCLUDED."createdAt", "readAt" = EXCLUDED."readAt";
+
+-- Show every friend suggestion again for the demo.
+DELETE FROM "friend_suggestion_dismissals" d USING demo_farmer f WHERE d."userId" = f.id;

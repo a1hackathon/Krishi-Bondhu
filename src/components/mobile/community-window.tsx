@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
-  ArrowLeft, Bookmark, BookmarkOff, CircleUser, Ellipsis, Heart, House, Image as ImageIcon, MessageCircle,
+  Bookmark, BookmarkOff, ChevronRight, CircleUser, Ellipsis, Heart, House, Image as ImageIcon, MessageCircle,
   MessageSquareExclamationPoint, MessagesCircle, Phone, Sparkle, Users, type LucideIcon,
 } from "lucide-react";
 import {
-  loadCommunityFeedAction, loadFriendsAction, loadAuthorAction, loadGroupsAction, reportPostAction,
+  loadCommunityFeedAction, loadAuthorAction, loadFriendsAction, loadGroupsAction, reportPostAction,
   setGroupMembershipAction, setPostLikedAction,
 } from "@/app/[locale]/community-actions";
 import { setSavedAction } from "@/app/[locale]/farmer-actions";
@@ -17,11 +17,14 @@ import type { GroupItem } from "@/server/community/social";
 import type { SavedItem } from "@/server/farmer/saved";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, ComposeDialog } from "@/components/farmer/community-compose";
-import { AuthorContactDialog, CommentsSheet, FriendButton, FriendRequestButtons } from "@/components/farmer/community-dialogs";
+import { AuthorContactDialog, CommentsSheet, FriendButton } from "@/components/farmer/community-dialogs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SavedWindow } from "./saved-window";
 import { shortTimeParts } from "./short-time";
+import { BackBar, firstLetter, iconButton } from "./community-ui";
+import { FriendsSection, MessagesSection, ThreadView, YourFriendsView } from "./community-social";
+import { timeAgo } from "@/components/farmer/community-feed";
 
 export type Section = "feed" | "friends" | "messages" | "profile" | "saved";
 const sections: { id: Section; icon: LucideIcon }[] = [
@@ -31,11 +34,9 @@ const sections: { id: Section; icon: LucideIcon }[] = [
   { id: "profile", icon: CircleUser },
   { id: "saved", icon: Bookmark },
 ];
-/** A farmer's profile or a group, opened from a post on top of the current section. */
-type Opened = { kind: "user"; id: string } | { kind: "group"; id: string } | null;
+/** A view opened on top of the current section (a profile, a group, your friends, a conversation); Back returns to the one below. */
+type Opened = { kind: "user" | "group" | "thread"; id: string } | { kind: "friends" };
 
-const firstLetter = (name: string) => name.trim().charAt(0).toUpperCase() || "?";
-const iconButton = "grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /** "1s", "5min", "2hr", "3d", "1m", "2y" — no "ago". */
 function useShortTime() {
@@ -57,7 +58,8 @@ export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved 
 }) {
   const t = useTranslations("communityMobile");
   const [section, setSection] = useState<Section>(initialSection);
-  const [opened, setOpened] = useState<Opened>(null);
+  const [stack, setStack] = useState<Opened[]>([]);
+  const opened = stack.at(-1);
   const [me, setMe] = useState<AuthorSummary | null>(null);
 
   useEffect(() => {
@@ -66,10 +68,12 @@ export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved 
     return () => { active = false; };
   }, []);
 
-  const go = (next: Section) => { setOpened(null); setSection(next); window.scrollTo({ top: 0 }); };
-  const open = (next: Opened) => { setOpened(next); window.scrollTo({ top: 0 }); };
+  const go = (next: Section) => { setStack([]); setSection(next); window.scrollTo({ top: 0 }); };
+  const open = (next: Opened) => { setStack((list) => [...list, next]); window.scrollTo({ top: 0 }); };
+  const back = () => setStack((list) => list.slice(0, -1));
+  const openThread = (id: string) => open({ kind: "thread", id });
   const openUser = (id: string) => (me && id === me.id ? go("profile") : open({ kind: "user", id }));
-  const links = { onAskAi, onOpenUser: openUser, onOpenGroup: (id: string) => open({ kind: "group", id }) };
+  const links = { onAskAi, onOpenUser: openUser, onOpenGroup: (id: string) => open({ kind: "group", id }), onMessage: openThread, onSeeAllFriends: () => open({ kind: "friends" }) };
 
   return (
     <div data-testid="mobile-community" className="-mx-4 -mt-4">
@@ -92,20 +96,28 @@ export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved 
         })}
       </nav>
 
-      {opened?.kind === "user" && <UserView key={opened.id} userId={opened.id} onBack={() => setOpened(null)} links={links} />}
-      {opened?.kind === "group" && <GroupView key={opened.id} groupId={opened.id} onBack={() => setOpened(null)} links={links} />}
+      {opened?.kind === "user" && <UserView key={opened.id} userId={opened.id} onBack={back} links={links} />}
+      {opened?.kind === "group" && <GroupView key={opened.id} groupId={opened.id} onBack={back} links={links} />}
+      {opened?.kind === "friends" && <YourFriendsView onBack={back} onOpenUser={openUser} />}
+      {opened?.kind === "thread" && <ThreadView key={opened.id} userId={opened.id} onBack={back} onOpenUser={openUser} />}
       {!opened && section === "feed" && (
         <PostList links={links} header={(reload) => <FeedComposer me={me} onOpenProfile={() => go("profile")} onPosted={reload} />} />
       )}
-      {!opened && section === "friends" && <FriendsSection onOpenUser={openUser} />}
-      {!opened && section === "messages" && <p className="px-6 py-16 text-center text-sm text-muted-foreground">{t("messagesSoon")}</p>}
+      {!opened && section === "friends" && <FriendsSection onOpenUser={openUser} onOpenFriends={() => open({ kind: "friends" })} />}
+      {!opened && section === "messages" && <MessagesSection onOpen={openThread} />}
       {!opened && section === "profile" && me && <UserView key={me.id} userId={me.id} links={links} />}
       {!opened && section === "saved" && <div className="px-4 pt-4"><SavedWindow onOpen={onOpenSaved} /></div>}
     </div>
   );
 }
 
-type Links = { onAskAi: (postId: string) => void; onOpenUser: (id: string) => void; onOpenGroup: (id: string) => void };
+type Links = {
+  onAskAi: (postId: string) => void;
+  onOpenUser: (id: string) => void;
+  onOpenGroup: (id: string) => void;
+  onMessage: (userId: string) => void;
+  onSeeAllFriends: () => void;
+};
 
 function FeedComposer({ me, onOpenProfile, onPosted }: { me: AuthorSummary | null; onOpenProfile: () => void; onPosted: () => void }) {
   const t = useTranslations("communityMobile");
@@ -286,6 +298,8 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
   const t = useTranslations("communityMobile");
   const community = useTranslations("community");
   const shortTime = useShortTime();
+  const locale = useLocale();
+  const [now] = useState(() => Date.now());
   const author = post.author;
   const openAuthor = () => links.onOpenUser(author.id);
   const avatar = (className: string) => (
@@ -329,7 +343,7 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
                 <button type="button" onClick={openAuthor} className={`${textButton} text-[0.95rem] font-bold`}>{author.fullName}</button>
                 {expert}
               </p>
-              <time dateTime={post.createdAt} className="mt-0.5 block text-xs text-muted-foreground">{shortTime(post.createdAt)}</time>
+              <time dateTime={post.createdAt} className="mt-0.5 block text-xs text-muted-foreground">{timeAgo(post.createdAt, now, locale, community("justNow"))}</time>
             </>
           )}
         </div>
@@ -341,12 +355,17 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
       {post.body && <p className="mt-3 whitespace-pre-wrap px-4 text-[0.95rem] leading-6">{post.body}</p>}
       {post.media.length > 0 && <MediaSlides media={post.media} />}
 
-      <div className="flex items-center justify-between px-4 pt-3 text-sm text-muted-foreground">
-        <span>{t("likes", { count: post.likeCount })}</span>
-        <button type="button" onClick={onComments} className="rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-          {community("comments", { count: post.commentCount })}
-        </button>
-      </div>
+      {/* Zero counts are hidden; with no likes and no comments the whole row is. */}
+      {(post.likeCount > 0 || post.commentCount > 0) && (
+        <div className="flex items-center justify-between px-4 pt-3 text-sm text-muted-foreground">
+          <span>{post.likeCount > 0 && t("likes", { count: post.likeCount })}</span>
+          {post.commentCount > 0 && (
+            <button type="button" onClick={onComments} className="rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              {community("comments", { count: post.commentCount })}
+            </button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-1 px-2 pb-1 pt-1">
         <ActionButton icon={Heart} label={t("like")} pressed={post.likedByMe} onClick={onLike} />
         <ActionButton icon={MessageCircle} label={t("comment")} onClick={onComments} />
@@ -446,28 +465,19 @@ function MoreSheet({ post, onClose, onSave, onReport }: { post: PostItem | null;
   );
 }
 
-function BackBar({ title, onBack }: { title: string; onBack: () => void }) {
-  const t = useTranslations("communityMobile");
-  return (
-    <div className="flex h-12 items-center gap-1 px-1">
-      <button type="button" aria-label={t("back")} onClick={onBack} className={iconButton}>
-        <ArrowLeft aria-hidden="true" className="size-5" />
-      </button>
-      <p className="min-w-0 truncate font-semibold">{title}</p>
-    </div>
-  );
-}
-
 /** A farmer's profile: picture, name, friend and contact buttons, then their posts. Without onBack it is the caller's own. */
 function UserView({ userId, onBack, links }: { userId: string; onBack?: () => void; links: Links }) {
   const t = useTranslations("communityMobile");
   const [author, setAuthor] = useState<AuthorSummary | null>(null);
   const [contact, setContact] = useState(false);
+  // Only the caller's own friends are readable, so the count and the friends row show on the own profile.
+  const [friends, setFriends] = useState<AuthorSummary[] | null>(null);
   const own = !onBack;
 
   useEffect(() => {
     let active = true;
     loadAuthorAction(own ? undefined : userId).then((res) => { if (active && res.ok) setAuthor(res.data); });
+    if (own) loadFriendsAction().then((res) => { if (active && res.ok) setFriends(res.data.friends); });
     return () => { active = false; };
   }, [userId, own]);
 
@@ -484,9 +494,14 @@ function UserView({ userId, onBack, links }: { userId: string; onBack?: () => vo
                 <AuthorAvatar url={author.avatarUrl} fallback={firstLetter(author.fullName)} className="size-24 rounded-full bg-primary text-4xl font-bold text-primary-foreground" />
               ) : <Skeleton className="size-24 rounded-full" />}
               <h2 className="mt-3 min-h-7 text-xl font-bold">{author?.fullName}</h2>
+              {own && <p className="min-h-5 text-sm text-muted-foreground">{friends && t("friendCount", { count: friends.length })}</p>}
               {!own && (
                 <div className="mt-3 flex items-center gap-2">
                   <FriendButton userId={userId} />
+                  <Button type="button" size="sm" variant="outline" onClick={() => links.onMessage(userId)}>
+                    <MessageCircle aria-hidden="true" className="size-4" />
+                    {t("message")}
+                  </Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => setContact(true)}>
                     <Phone aria-hidden="true" className="size-4" />
                     {t("contact")}
@@ -494,7 +509,34 @@ function UserView({ userId, onBack, links }: { userId: string; onBack?: () => vo
                 </div>
               )}
             </div>
-            <h3 className="mt-6 text-sm font-semibold text-muted-foreground">{t("posts")}</h3>
+            {own && (
+              <section className="mt-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-bold">{t("yourFriendsTitle")}</h3>
+                  <button type="button" onClick={links.onSeeAllFriends} className="-mr-2 inline-flex h-9 items-center gap-0.5 rounded-full px-2 text-sm font-semibold text-primary outline-none hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring">
+                    {t("seeAll")}
+                    <ChevronRight aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+                {friends === null ? (
+                  <div className="mt-3 grid grid-cols-3 gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="aspect-square rounded-2xl" />)}</div>
+                ) : friends.length === 0 ? (
+                  <p className="mt-2 text-sm text-muted-foreground">{t("noFriends")}</p>
+                ) : (
+                  <ul className="mt-3 grid grid-cols-3 gap-3">
+                    {friends.slice(0, 3).map((f) => (
+                      <li key={f.id}>
+                        <button type="button" onClick={() => links.onOpenUser(f.id)} className="flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+                          <AuthorAvatar url={f.avatarUrl} fallback={firstLetter(f.fullName)} className="aspect-square w-full rounded-2xl bg-primary text-3xl font-bold text-primary-foreground" />
+                          <span className="w-full truncate text-center text-sm font-medium">{f.fullName}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+            <h3 className={own ? "mt-6 text-lg font-bold" : "mt-6 text-sm font-semibold text-muted-foreground"}>{own ? t("yourPosts") : t("posts")}</h3>
           </div>
         )}
       />
@@ -553,38 +595,3 @@ function GroupView({ groupId, onBack, links }: { groupId: string; onBack: () => 
   );
 }
 
-function FriendsSection({ onOpenUser }: { onOpenUser: (id: string) => void }) {
-  const t = useTranslations("communityMobile");
-  const [data, setData] = useState<{ friends: AuthorSummary[]; incoming: AuthorSummary[] } | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    loadFriendsAction().then((res) => { if (!active) return; if (res.ok) setData(res.data); else setFailed(true); });
-    return () => { active = false; };
-  }, []);
-
-  const row = (person: AuthorSummary, extra?: ReactNode) => (
-    <li key={person.id} className="flex items-center gap-3 px-4 py-2.5">
-      <button type="button" onClick={() => onOpenUser(person.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <AuthorAvatar url={person.avatarUrl} fallback={firstLetter(person.fullName)} className="size-12 shrink-0 rounded-full bg-primary text-lg font-bold text-primary-foreground" />
-        <span className="truncate font-semibold">{person.fullName}</span>
-      </button>
-      {extra}
-    </li>
-  );
-
-  if (failed) return <p className="px-6 py-12 text-center text-sm text-destructive">{t("loadFailed")}</p>;
-  if (!data) return <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}</div>;
-  return (
-    <div className="py-3">
-      {data.incoming.length > 0 && (
-        <>
-          <h2 className="px-4 pb-1 pt-2 text-sm font-semibold text-muted-foreground">{t("friendRequests")}</h2>
-          <ul>{data.incoming.map((p) => row(p, <FriendRequestButtons requesterId={p.id} />))}</ul>
-        </>
-      )}
-      <h2 className="px-4 pb-1 pt-3 text-sm font-semibold text-muted-foreground">{t("yourFriends", { count: data.friends.length })}</h2>
-      {data.friends.length === 0 ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("noFriends")}</p> : <ul>{data.friends.map((p) => row(p))}</ul>}
-    </div>
-  );
-}

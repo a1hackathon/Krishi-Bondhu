@@ -24,7 +24,7 @@ function initials(fullName: string) {
   return (first + last).toUpperCase();
 }
 
-function timeAgo(iso: string, now: number, locale: string, justNow: string): string {
+export function timeAgo(iso: string, now: number, locale: string, justNow: string): string {
   const seconds = (now - new Date(iso).getTime()) / 1000;
   if (seconds < 60) return justNow;
   const formatter = new Intl.RelativeTimeFormat(locale === "bn" ? "bn-BD" : "en", { numeric: "auto" });

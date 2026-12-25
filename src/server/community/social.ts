@@ -130,3 +130,25 @@ export async function setGroupMembership(userId: string, groupId: string, join: 
     return true;
   });
 }
+
+export type FriendSuggestion = AuthorSummary & { reason: "MUTUAL" | "GROUP" | "LOCATION"; mutual: number };
+
+/** "People you may know": friends of friends first, then group members, then farmers of the same upazila. */
+export async function listFriendSuggestions(userId: string): Promise<FriendSuggestion[]> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const rows = await tx.$queryRaw<{ id: string; reason: FriendSuggestion["reason"]; mutual: number }[]>`SELECT * FROM community_friend_suggestions()`;
+    const authors = await loadAuthors(tx, rows.map((r) => r.id));
+    return rows.map((r) => ({ ...summarize(authors.get(r.id)), reason: r.reason, mutual: r.mutual }));
+  });
+}
+
+/** Hides a person from the caller's suggestions. */
+export async function dismissFriendSuggestion(userId: string, dismissedId: string): Promise<void> {
+  await withAuthRlsContext({ userId }, async (tx) => {
+    await tx.friendSuggestionDismissal.upsert({
+      where: { userId_dismissedId: { userId, dismissedId } },
+      create: { userId, dismissedId },
+      update: {},
+    });
+  });
+}
