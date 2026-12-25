@@ -3,7 +3,7 @@
 import { createElement, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { BellRing, ChevronLeft, House, ListChecks, Menu, Wallet, Wheat, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { BellRing, CalendarClock, ChevronLeft, House, ListChecks, Menu, Wallet, Wheat, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
@@ -13,6 +13,7 @@ import { CropDeck } from "./crop-deck";
 import { FinanceWindow } from "./finance-window";
 import { CropTrackerWindow } from "./crop-tracker-window";
 import { SuggestionsWindow } from "./suggestions-window";
+import { AppointmentsWindow, ConsultWindow } from "./consult-window";
 import { CommunityWindow, type Section as CommunitySection } from "./community-window";
 import { ProfileWindow, SavedItemWindow, SavedWindow } from "./saved-window";
 import type { SavedItem } from "@/server/farmer/saved";
@@ -34,10 +35,11 @@ const tabs: Tab[] = [
   { id: "you", icon: UserRound },
 ];
 
-type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cropTracker" | "saved" | "savedItem";
+type Window = Tab["id"] | "assistant" | "allAlerts" | "tasks" | "finance" | "cropTracker" | "saved" | "savedItem" | "appointments";
 
 // List windows put their own actions (search, selection) in the top bar and their own add FAB.
 const listWindows: Window[] = ["tasks", "finance", "cropTracker"];
+const noFab: Window[] = ["assistant", "community", "savedItem", "consult", "appointments"];
 
 /** Mobile-first shell under redesign: app bars, navigation drawer and the Krishi AI FAB. */
 export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPlace: string | null; appVersion: string; isFarmer: boolean }) {
@@ -94,17 +96,22 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
         {active === "assistant" && isFarmer && (
           <KrishiAiAssistant layout="window" autoPrompt={aiPrompt} onAutoPromptUsed={() => setAiPrompt(null)} contextPostId={aiPostId} onContextUsed={() => setAiPostId(null)} />
         )}
-        {active === "community" && isFarmer && (
+        {(active === "community" || (active === "savedItem" && openSaved?.item.kind === "post" && openSaved.item.postId)) && isFarmer && (
           <CommunityWindow
+            key={active}
             initialSection={communityStart}
+            savedPost={active === "savedItem" && openSaved?.item.postId ? { savedId: openSaved.item.id, postId: openSaved.item.postId } : undefined}
+            onCloseSaved={() => { if (!openSaved) return; setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }}
             onAskAi={(postId) => { setAiPostId(postId); setAiPrompt(nav("askAiAboutPost")); setActive("assistant"); }}
             onOpenSaved={(item) => { setOpenSaved({ item, from: "community" }); setActive("savedItem"); }}
           />
         )}
         {active === "suggestions" && isFarmer && <SuggestionsWindow />}
+        {active === "consult" && isFarmer && <ConsultWindow onSeeAppointments={() => setActive("appointments")} />}
+        {active === "appointments" && isFarmer && <AppointmentsWindow />}
         {active === "you" && isFarmer && <ProfileWindow onOpenSaved={() => setActive("saved")} />}
         {active === "saved" && <SavedWindow onOpen={(item) => { setOpenSaved({ item, from: "saved" }); setActive("savedItem"); }} />}
-        {active === "savedItem" && openSaved && <SavedItemWindow item={openSaved.item} onBack={() => { setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }} />}
+        {active === "savedItem" && openSaved?.item.kind === "suggestion" && <SavedItemWindow item={openSaved.item} onBack={() => { setCommunityStart(openSaved.from === "community" ? "saved" : "feed"); setActive(openSaved.from); }} />}
       </main>
 
       <NavigationDrawer
@@ -123,8 +130,8 @@ export function MobileShell({ weatherPlace, appVersion, isFarmer }: { weatherPla
       </Link>
 
       {/* Primary action of the screen: open Krishi AI. List windows show their own add FAB; Krishi AI itself needs none. */}
-      {/* Suggestions has its own refresh FAB. */}
-      {!listWindows.includes(active) && active !== "assistant" && !(active === "suggestions" && isFarmer) && (
+      {/* Suggestions has its own refresh FAB; Community, Consult and Appointments have none. */}
+      {!listWindows.includes(active) && !noFab.includes(active) && !(active === "suggestions" && isFarmer) && (
         <button
           type="button"
           aria-label={nav("assistant")}
@@ -193,7 +200,7 @@ function NavigationDrawer({ open, onOpenChange, appVersion, active, isFarmer, on
   // Tasks and Finance belong to farmers; officers and admins have neither.
   const items: { id: Window; icon: LucideIcon }[] = [
     { id: "allAlerts", icon: Siren },
-    ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }, { id: "finance" as const, icon: Wallet }, { id: "cropTracker" as const, icon: Wheat }] : []),
+    ...(isFarmer ? [{ id: "tasks" as const, icon: ListChecks }, { id: "finance" as const, icon: Wallet }, { id: "cropTracker" as const, icon: Wheat }, { id: "appointments" as const, icon: CalendarClock }] : []),
   ];
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

@@ -19,17 +19,8 @@ import type { FriendStatus } from "@/server/community/social";
 const overlayClass = "fixed inset-0 z-50 bg-black/45 backdrop-blur-sm";
 
 /** Bottom sheet listing a post's comments, newest last, with a composer. */
-export function CommentsSheet({
-  postId,
-  locale,
-  onClose,
-  onCommentAdded,
-}: {
-  postId: string;
-  locale: string;
-  onClose: () => void;
-  onCommentAdded: () => void;
-}) {
+/** The comments of a post and the add-comment form; inline on a page or inside CommentsSheet. */
+export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }: { postId: string; locale: string; onCommentAdded: () => void; inline?: boolean }) {
   const t = useTranslations("community");
   const common = useTranslations("farmer");
   const draftId = useId();
@@ -78,19 +69,8 @@ export function CommentsSheet({
   };
 
   return (
-    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className={overlayClass} />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col rounded-t-3xl border-t border-border bg-card p-5 shadow-2xl focus:outline-none sm:inset-x-auto sm:left-1/2 sm:w-[min(92vw,34rem)] sm:-translate-x-1/2 sm:rounded-3xl sm:border">
-          <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-            <DialogPrimitive.Title className="text-lg font-semibold">{t("commentsTitle")}</DialogPrimitive.Title>
-            <DialogPrimitive.Close asChild>
-              <Button variant="ghost" size="icon" aria-label={common("close")}>✕</Button>
-            </DialogPrimitive.Close>
-          </div>
-          <DialogPrimitive.Description className="sr-only">{t("commentsTitle")}</DialogPrimitive.Description>
-
-          <div className="mt-3 min-h-24 flex-1 space-y-3 overflow-y-auto pr-1">
+    <>
+          <div className={inline ? "space-y-3" : "mt-3 min-h-24 flex-1 space-y-3 overflow-y-auto pr-1"}>
             {!comments && !loadFailed && <div className="h-16 animate-pulse rounded-xl bg-muted" />}
             {loadFailed && (
               <div className="rounded-xl border border-destructive/20 bg-destructive-soft p-4 text-center text-sm text-destructive">
@@ -136,13 +116,32 @@ export function CommentsSheet({
               </Button>
             </div>
           </form>
+    </>
+  );
+}
+
+export function CommentsSheet({ postId, locale, onClose, onCommentAdded }: { postId: string; locale: string; onClose: () => void; onCommentAdded: () => void }) {
+  const t = useTranslations("community");
+  const common = useTranslations("farmer");
+  return (
+    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className={overlayClass} />
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col rounded-t-3xl border-t border-border bg-card p-5 shadow-2xl focus:outline-none sm:inset-x-auto sm:left-1/2 sm:w-[min(92vw,34rem)] sm:-translate-x-1/2 sm:rounded-3xl sm:border">
+          <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+            <DialogPrimitive.Title className="text-lg font-semibold">{t("commentsTitle")}</DialogPrimitive.Title>
+            <DialogPrimitive.Close asChild>
+              <Button variant="ghost" size="icon" aria-label={common("close")}>✕</Button>
+            </DialogPrimitive.Close>
+          </div>
+          <DialogPrimitive.Description className="sr-only">{t("commentsTitle")}</DialogPrimitive.Description>
+          <CommentsPanel postId={postId} locale={locale} onCommentAdded={onCommentAdded} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
 }
 
-/** Asks for an optional reason and sends a single report for the post. */
 export function ReportDialog({
   postId,
   locale,

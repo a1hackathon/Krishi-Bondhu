@@ -103,7 +103,7 @@
     "loadFailed": "Could not load this section",
     "retry": "Retry"
   },
-  "mobileNav": { "askAiAboutPost": "Please explain this community post and advise me on it.", "saved": "Saved items", "cropTracker": "Crop tracker", "finance": "Finance",
+  "mobileNav": { "appointments": "Appointments", "askAiAboutPost": "Please explain this community post and advise me on it.", "saved": "Saved items", "cropTracker": "Crop tracker", "finance": "Finance",
     "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "allAlerts": "Alerts", "activeNow": "Active Now", "hasFinished": "Has finished", "noActiveAlerts": "No active alerts right now.", "noFinishedAlerts": "No finished alerts yet.", "alertsLoadFailed": "Could not load alerts.", "appName": "Krishi Bondhu", "version": "Version {version}", "closeMenu": "Close menu", "tasks": "Tasks", "you": "Me", "loading": "Loading"
   },
   "workspace": {
@@ -257,7 +257,7 @@
     "kind_post": "Post",
     "kind_suggestion": "Suggestion",
     "savedEmpty": "Nothing saved yet. Tap the bookmark on a post or a tip to save it.",
-    "krishiAi": "Krishi AI", "postBy": "{name}'s post", "tipBy": "Krishi AI's tip", "back": "Back", "unsave": "Remove from saved", "video": "Video"
+    "krishiAi": "Krishi AI", "savedPost": "Saved post", "postBy": "{name}'s post", "tipBy": "Krishi AI's tip", "back": "Back", "unsave": "Remove from saved", "video": "Video"
   },
   "communityMobile": {
     "sections": "Community sections",
@@ -319,5 +319,33 @@
     "search": "Search",
     "noSearchResults": "No conversations match your search.",
     "loadFailed": "Could not load. Please try again."
+  },
+  "consultMobile": {
+    "cover": "Get physical and online help from expert doctors for your problem",
+    "today": "Your today's appointment",
+    "noToday": "No appointment for today",
+    "now": "Now",
+    "after": "After {when}",
+    "unit_s": "{count, plural, one {# second} other {# seconds}}",
+    "unit_min": "{count, plural, one {# minute} other {# minutes}}",
+    "unit_hr": "{count, plural, one {# hour} other {# hours}}",
+    "unit_d": "{count, plural, one {# day} other {# days}}",
+    "unit_mo": "{count, plural, one {# month} other {# months}}",
+    "unit_y": "{count, plural, one {# year} other {# years}}",
+    "online": "Online",
+    "physical": "Physical",
+    "reason": "Reason",
+    "seeMore": "See more",
+    "other": "Other appointments",
+    "noOther": "No other appointments",
+    "dueDate": "Due date: {when}",
+    "done": "Done",
+    "availableExperts": "Available Experts",
+    "filter_online": "Online",
+    "filter_physical": "Physical",
+    "filter_favorites": "Favorites",
+    "bookNow": "Book now",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites"
   }
 }

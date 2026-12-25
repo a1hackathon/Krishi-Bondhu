@@ -4,20 +4,20 @@ import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
-  Bookmark, BookmarkOff, ChevronRight, CircleUser, Ellipsis, Heart, House, Image as ImageIcon, MessageCircle,
+  ArrowLeft, Bookmark, BookmarkOff, ChevronRight, CircleUser, Ellipsis, Heart, House, Image as ImageIcon, MessageCircle,
   MessageSquareExclamationPoint, MessagesCircle, Phone, Sparkle, Users, type LucideIcon,
 } from "lucide-react";
 import {
   loadCommunityFeedAction, loadAuthorAction, loadFriendsAction, loadGroupsAction, reportPostAction,
   setGroupMembershipAction, setPostLikedAction,
 } from "@/app/[locale]/community-actions";
-import { setSavedAction } from "@/app/[locale]/farmer-actions";
+import { removeSavedItemAction, setSavedAction } from "@/app/[locale]/farmer-actions";
 import type { AuthorSummary, PostItem } from "@/server/community/community";
 import type { GroupItem } from "@/server/community/social";
 import type { SavedItem } from "@/server/farmer/saved";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, ComposeDialog } from "@/components/farmer/community-compose";
-import { AuthorContactDialog, CommentsSheet, FriendButton } from "@/components/farmer/community-dialogs";
+import { AuthorContactDialog, CommentsPanel, CommentsSheet, FriendButton } from "@/components/farmer/community-dialogs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SavedWindow } from "./saved-window";
@@ -35,7 +35,7 @@ const sections: { id: Section; icon: LucideIcon }[] = [
   { id: "saved", icon: Bookmark },
 ];
 /** A view opened on top of the current section (a profile, a group, your friends, a conversation); Back returns to the one below. */
-type Opened = { kind: "user" | "group" | "thread"; id: string } | { kind: "friends" };
+type Opened = { kind: "user" | "group" | "thread"; id: string } | { kind: "friends" } | { kind: "saved"; savedId: string; postId: string };
 
 
 /** "1s", "5min", "2hr", "3d", "1m", "2y" — no "ago". */
@@ -51,14 +51,17 @@ function useShortTime() {
 }
 
 /** The Community window: a sub top bar with Feed, Friends, Messages, Profile and Saved. */
-export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved }: {
+export function CommunityWindow({ initialSection = "feed", savedPost, onCloseSaved, onAskAi, onOpenSaved }: {
   initialSection?: Section;
+  /** Opens straight on a saved post; Back from it calls onCloseSaved. */
+  savedPost?: { savedId: string; postId: string };
+  onCloseSaved?: () => void;
   onAskAi: (postId: string) => void;
   onOpenSaved: (item: SavedItem) => void;
 }) {
   const t = useTranslations("communityMobile");
   const [section, setSection] = useState<Section>(initialSection);
-  const [stack, setStack] = useState<Opened[]>([]);
+  const [stack, setStack] = useState<Opened[]>(savedPost ? [{ kind: "saved", ...savedPost }] : []);
   const opened = stack.at(-1);
   const [me, setMe] = useState<AuthorSummary | null>(null);
 
@@ -70,14 +73,14 @@ export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved 
 
   const go = (next: Section) => { setStack([]); setSection(next); window.scrollTo({ top: 0 }); };
   const open = (next: Opened) => { setStack((list) => [...list, next]); window.scrollTo({ top: 0 }); };
-  const back = () => setStack((list) => list.slice(0, -1));
+  const back = () => (stack.length === 1 && stack[0].kind === "saved" ? onCloseSaved?.() : setStack((list) => list.slice(0, -1)));
   const openThread = (id: string) => open({ kind: "thread", id });
   const openUser = (id: string) => (me && id === me.id ? go("profile") : open({ kind: "user", id }));
   const links = { onAskAi, onOpenUser: openUser, onOpenGroup: (id: string) => open({ kind: "group", id }), onMessage: openThread, onSeeAllFriends: () => open({ kind: "friends" }) };
 
   return (
     <div data-testid="mobile-community" className="-mx-4 -mt-4">
-      <nav aria-label={t("sections")} className="sticky top-[calc(4rem+1px+env(safe-area-inset-top))] z-20 grid grid-cols-5 border-b border-border bg-card">
+      <nav aria-label={t("sections")} hidden={stack[0]?.kind === "saved"} className="sticky top-[calc(4rem+1px+env(safe-area-inset-top))] z-20 grid grid-cols-5 border-b border-border bg-card">
         {sections.map(({ id, icon: Icon }) => {
           const selected = !opened && section === id;
           return (
@@ -96,6 +99,12 @@ export function CommunityWindow({ initialSection = "feed", onAskAi, onOpenSaved 
         })}
       </nav>
 
+      {opened?.kind === "saved" && (
+        <div>
+          <SavedPostBar savedId={opened.savedId} onBack={back} />
+          <PostList key={opened.postId} postId={opened.postId} links={links} />
+        </div>
+      )}
       {opened?.kind === "user" && <UserView key={opened.id} userId={opened.id} onBack={back} links={links} />}
       {opened?.kind === "group" && <GroupView key={opened.id} groupId={opened.id} onBack={back} links={links} />}
       {opened?.kind === "friends" && <YourFriendsView onBack={back} onOpenUser={openUser} />}
@@ -181,7 +190,8 @@ function useToast(): [ReactNode, (message: string) => void] {
 }
 
 /** Posts newest first (all, one group's or one farmer's), with load more, comments and the more sheet. */
-function PostList({ links, groupId, authorId, header }: { links: Links; groupId?: string; authorId?: string; header?: (reload: () => void) => ReactNode }) {
+/** Posts as feed cards. With postId it shows that one post with its comments under it instead of in a sheet. */
+function PostList({ links, groupId, authorId, postId, header }: { links: Links; groupId?: string; authorId?: string; postId?: string; header?: (reload: () => void) => ReactNode }) {
   const t = useTranslations("communityMobile");
   const community = useTranslations("community");
   const locale = useLocale();
@@ -193,12 +203,12 @@ function PostList({ links, groupId, authorId, header }: { links: Links; groupId?
   const [moreFor, setMoreFor] = useState<PostItem | null>(null);
   const [toast, setToast] = useToast();
 
-  const fetchFirst = useCallback(() => loadCommunityFeedAction(undefined, groupId, authorId).then((res) => {
+  const fetchFirst = useCallback(() => loadCommunityFeedAction(undefined, groupId, authorId, postId).then((res) => {
     setFailed(!res.ok);
     if (!res.ok) return;
     setPosts(res.data.items);
     setCursor(res.data.nextCursor);
-  }), [groupId, authorId]);
+  }), [groupId, authorId, postId]);
   const load = () => { void fetchFirst(); };
   useEffect(() => { void fetchFirst(); }, [fetchFirst]);
 
@@ -243,7 +253,19 @@ function PostList({ links, groupId, authorId, header }: { links: Links; groupId?
         <ul className="divide-y divide-border border-t border-border">
           {posts.map((post) => (
             <li key={post.id}>
-              <PostCard post={post} links={links} onLike={() => toggleLike(post)} onComments={() => setCommentsFor(post.id)} onMore={() => setMoreFor(post)} />
+              <PostCard
+                post={post}
+                links={links}
+                onLike={() => toggleLike(post)}
+                onComments={() => (postId ? document.getElementById("post-comments")?.scrollIntoView({ behavior: "smooth" }) : setCommentsFor(post.id))}
+                onMore={() => setMoreFor(post)}
+              />
+              {postId && (
+                <section id="post-comments" aria-label={community("commentsTitle")} className="scroll-mt-32 border-t border-border px-4 pb-6 pt-4">
+                  <h3 className="mb-3 text-base font-bold">{community("commentsTitle")}</h3>
+                  <CommentsPanel inline postId={post.id} locale={locale} onCommentAdded={() => update(post.id, (p) => ({ ...p, commentCount: p.commentCount + 1 }))} />
+                </section>
+              )}
             </li>
           ))}
         </ul>
@@ -595,3 +617,31 @@ function GroupView({ groupId, onBack, links }: { groupId: string; onBack: () => 
   );
 }
 
+
+/** Saved post page's sub top bar: back, "Saved post", unsave. */
+function SavedPostBar({ savedId, onBack }: { savedId: string; onBack: () => void }) {
+  const t = useTranslations("profileMobile");
+  const locale = useLocale();
+  const [removing, startRemove] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const subBarButton = "grid size-11 shrink-0 place-items-center rounded-full text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:bg-primary/10 disabled:opacity-50";
+  const unsave = () => startRemove(async () => {
+    const res = await removeSavedItemAction(savedId, locale);
+    if (res.ok) onBack();
+    else setError(res.message);
+  });
+  return (
+    <>
+      <div className="sticky top-[calc(4rem+1px+env(safe-area-inset-top))] z-20 flex h-12 items-center border-b border-border bg-background px-1">
+        <button type="button" aria-label={t("back")} onClick={onBack} className={subBarButton}>
+          <ArrowLeft aria-hidden="true" className="size-5" />
+        </button>
+        <h2 className="min-w-0 flex-1 truncate px-2 text-center text-sm font-semibold">{t("savedPost")}</h2>
+        <button type="button" aria-label={t("unsave")} onClick={unsave} disabled={removing} className={subBarButton}>
+          <BookmarkOff aria-hidden="true" className="size-5" />
+        </button>
+      </div>
+      {error && <p role="alert" className="px-4 pt-3 text-sm text-destructive">{error}</p>}
+    </>
+  );
+}

@@ -80,7 +80,7 @@ function refusal(t: ReturnType<typeof copyFor>, reason: "session" | "role"): Com
   return { ok: false, message: reason === "session" ? t.session : t.farmerOnly };
 }
 
-export async function loadCommunityFeedAction(before?: string, groupId?: string, authorId?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
+export async function loadCommunityFeedAction(before?: string, groupId?: string, authorId?: string, postId?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return { ok: false };
   const cursor = before ? z.string().datetime().safeParse(before) : null;
@@ -89,8 +89,10 @@ export async function loadCommunityFeedAction(before?: string, groupId?: string,
   if (group && !group.success) return { ok: false };
   const author = authorId ? uuidSchema.safeParse(authorId) : null;
   if (author && !author.success) return { ok: false };
+  const post = postId ? uuidSchema.safeParse(postId) : null;
+  if (post && !post.success) return { ok: false };
   try {
-    return { ok: true, data: await listCommunityPosts(farmer.id, cursor?.data, group?.data, author?.data) };
+    return { ok: true, data: await listCommunityPosts(farmer.id, { before: cursor?.data, groupId: group?.data, authorId: author?.data, postId: post?.data }) };
   } catch (error) {
     logger.error("Failed to load community feed.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
@@ -361,3 +363,4 @@ export async function sendDirectMessageAction(otherId: unknown, body: unknown): 
   if (!id.success || !text.success) return { ok: false };
   return asFarmer("send message", true, (me) => (me === id.data ? Promise.reject(new Error("self")) : sendDirectMessage(me, id.data, text.data)));
 }
+

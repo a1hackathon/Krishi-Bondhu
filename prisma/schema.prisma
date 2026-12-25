@@ -354,6 +354,8 @@ model ExpertProfile {
   title       String   @db.VarChar(80)
   specialties String[] @db.VarChar(20)
   feeTaka     Int      @default(0)
+  /// CALL (online) and/or VISIT (physical).
+  modes       String[] @default(["CALL", "VISIT"]) @db.VarChar(5)
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -587,4 +589,14 @@ model FriendSuggestionDismissal {
 
   @@id([userId, dismissedId])
   @@map("friend_suggestion_dismissals")
+}
+
+/// A farmer's favourite experts in Consult.
+model ExpertFavorite {
+  farmerId  String   @db.Uuid
+  expertId  String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([farmerId, expertId])
+  @@map("expert_favorites")
 }

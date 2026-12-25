@@ -103,21 +103,28 @@ ON CONFLICT ("postId", "reporterId") DO UPDATE SET "reason" = EXCLUDED."reason",
 
 -- ---------------------------------------------------------------------------
 -- Consultations between the farmer and the officer (expert), and one with another expert.
--- Times are Asia/Dhaka, on a 30-minute grid, relative to today.
+-- Times are on a 30-minute grid, relative to the moment the seed runs: two appointments later today
+-- (online and physical), two upcoming, one done and one cancelled.
 -- ---------------------------------------------------------------------------
 INSERT INTO "consultations" ("id", "farmerId", "officerId", "startsAt", "endsAt", "callType", "location", "reason", "status", "createdAt", "cancelledAt")
 SELECT v.id, d.farmer, v.officer, v.starts, v.starts + interval '30 minutes', v.call_type, v.location, v.reason, v.status, now() - interval '4 days', v.cancelled
 FROM demo_ids d
 CROSS JOIN LATERAL (VALUES
   ('00000000-0000-4000-8000-00000000d070'::uuid, d.officer,
-   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '1 day 10 hours') AT TIME ZONE 'Asia/Dhaka',
+   date_trunc('hour', now()) + interval '3 hours',
    'CALL', NULL::text, 'Yellowing on lower paddy leaves after the rain. Need advice on the nitrogen dose.', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d071'::uuid, '00000000-0000-4000-8000-0000000000e1'::uuid,
-   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '2 days 11 hours') AT TIME ZONE 'Asia/Dhaka',
+   date_trunc('hour', now()) + interval '7 hours 30 minutes',
    'VISIT', 'North plot, Sadar Upazila', 'Soil test report needs review before the potato planting.', 'BOOKED', NULL::timestamptz),
+  ('00000000-0000-4000-8000-00000000d074'::uuid, '00000000-0000-4000-8000-0000000000e3'::uuid,
+   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '2 days 11 hours') AT TIME ZONE 'Asia/Dhaka',
+   'CALL', NULL::text, 'Best time and market to sell the potato harvest this season.', 'BOOKED', NULL::timestamptz),
+  ('00000000-0000-4000-8000-00000000d075'::uuid, d.officer,
+   (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '4 days 15 hours') AT TIME ZONE 'Asia/Dhaka',
+   'VISIT', 'Upazila Agriculture Office', 'Bring leaf samples of the brinjal plants with wilting for a check.', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d072'::uuid, '00000000-0000-4000-8000-0000000000e2'::uuid,
    (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '-3 days 10 hours') AT TIME ZONE 'Asia/Dhaka',
-   'CALL', NULL::text, 'The cow has not eaten well for two days. Asking about feed and symptoms.', 'BOOKED', NULL::timestamptz),
+   'VISIT', 'Cow shed, home', 'The cow has not eaten well for two days. Asking about feed and symptoms.', 'BOOKED', NULL::timestamptz),
   ('00000000-0000-4000-8000-00000000d073'::uuid, '00000000-0000-4000-8000-0000000000e3'::uuid,
    (date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka') + interval '-5 days 16 hours') AT TIME ZONE 'Asia/Dhaka',
    'CALL', NULL::text, 'Want to check the market price trend before selling the boro harvest.', 'CANCELLED', now() - interval '6 days')
@@ -126,6 +133,15 @@ ON CONFLICT ("id") DO UPDATE SET
   "startsAt" = EXCLUDED."startsAt", "endsAt" = EXCLUDED."endsAt", "callType" = EXCLUDED."callType",
   "location" = EXCLUDED."location", "reason" = EXCLUDED."reason", "status" = EXCLUDED."status",
   "cancelledAt" = EXCLUDED."cancelledAt";
+
+-- How each expert consults, and the farmer's favourite expert.
+UPDATE "expert_profiles" SET "modes" = v.modes::varchar(5)[]
+FROM (VALUES ('00000000-0000-4000-8000-0000000000e1', '{CALL,VISIT}'), ('00000000-0000-4000-8000-0000000000e2', '{VISIT}'),
+             ('00000000-0000-4000-8000-0000000000e3', '{CALL}')) AS v(id, modes)
+WHERE "userId" = v.id::uuid;
+INSERT INTO "expert_favorites" ("farmerId", "expertId")
+SELECT d.farmer, e.id FROM demo_ids d JOIN "users" e ON e.id = '00000000-0000-4000-8000-0000000000e1'
+ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- Farmer–officer chat thread with three messages.

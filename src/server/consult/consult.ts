@@ -24,6 +24,10 @@ export type ExpertCard = {
   availableNow: boolean;
   /** Bookable slot starts (ISO), up to HORIZON_DAYS ahead. */
   slots: string[];
+  /** CALL (online) and/or VISIT (physical). */
+  modes: CallType[];
+  /** In the calling farmer's favourites. */
+  favorite: boolean;
 };
 
 export type ConsultationItem = {
@@ -52,7 +56,7 @@ export type OfficerSchedule = {
 export type BookingOutcome = "booked" | "expert-unavailable" | "slot-unavailable" | "slot-taken";
 export type BookingInput = { officerId: string; startsAt: Date; callType: CallType; location: string | null; reason: string };
 
-type ExpertRow = { id: string; fullName: string; title: string; specialties: string[]; feeTaka: number };
+type ExpertRow = { id: string; fullName: string; title: string; specialties: string[]; feeTaka: number; modes: string[] };
 type WindowRow = { userId: string; weekday: number; startMinute: number; endMinute: number };
 type BookedRow = { officerId: string; startsAt: Date };
 type ContactRow = { id: string; role: string; fullName: string; phoneNumber: string };
@@ -94,6 +98,7 @@ async function loadExperts(tx: Tx, nowMs: number, onlyOfficerId?: string): Promi
   const ids = experts.map((expert) => expert.id);
   if (ids.length === 0) return [];
 
+  const favorites = new Set((await tx.expertFavorite.findMany({ where: { expertId: { in: ids } }, select: { expertId: true } })).map((f) => f.expertId));
   const windowRows = await tx.$queryRaw<WindowRow[]>`
     SELECT "userId", weekday, "startMinute", "endMinute" FROM expert_weekly_hours WHERE "userId" = ANY(${ids}::uuid[])`;
   const bookedRows = await tx.$queryRaw<BookedRow[]>`
@@ -122,7 +127,17 @@ async function loadExperts(tx: Tx, nowMs: number, onlyOfficerId?: string): Promi
       feeTaka: expert.feeTaka,
       availableNow: starts.some((start) => start < nowMs + DAY_MS),
       slots: starts.map((start) => new Date(start).toISOString()),
+      modes: expert.modes as CallType[],
+      favorite: favorites.has(expert.id),
     };
+  });
+}
+
+/** Adds or removes an expert from the farmer's favourites (RLS keeps it to the caller's own rows). */
+export async function setExpertFavorite(farmerId: string, expertId: string, favorite: boolean): Promise<void> {
+  await withAuthRlsContext({ userId: farmerId }, async (tx) => {
+    if (favorite) await tx.expertFavorite.createMany({ data: [{ farmerId, expertId }], skipDuplicates: true });
+    else await tx.expertFavorite.deleteMany({ where: { farmerId, expertId } });
   });
 }
 
@@ -135,7 +150,7 @@ export async function bookConsultation(farmerId: string, input: BookingInput): P
   try {
     return await withAuthRlsContext({ userId: farmerId }, async (tx) => {
       const [expert] = await loadExperts(tx, Date.now(), input.officerId);
-      if (!expert) return "expert-unavailable";
+      if (!expert || !expert.modes.includes(input.callType)) return "expert-unavailable";
       if (!expert.slots.includes(input.startsAt.toISOString())) return "slot-unavailable";
       try {
         await tx.$executeRaw`

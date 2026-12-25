@@ -103,7 +103,7 @@
     "loadFailed": "এই অংশটি লোড করা যায়নি",
     "retry": "আবার চেষ্টা করুন"
   },
-  "mobileNav": { "askAiAboutPost": "এই কমিউনিটি পোস্টটি বুঝিয়ে বলুন এবং এ বিষয়ে আমাকে পরামর্শ দিন।", "saved": "সংরক্ষিত", "cropTracker": "চাষকৃত ফসলের অবস্থা", "finance": "খরচপাতি",
+  "mobileNav": { "appointments": "অ্যাপয়েন্টমেন্ট", "askAiAboutPost": "এই কমিউনিটি পোস্টটি বুঝিয়ে বলুন এবং এ বিষয়ে আমাকে পরামর্শ দিন।", "saved": "সংরক্ষিত", "cropTracker": "চাষকৃত ফসলের অবস্থা", "finance": "খরচপাতি",
     "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "menu": "মেনু", "allAlerts": "সতর্কতা", "activeNow": "এখন চলছে", "hasFinished": "শেষ হয়ে গেছে", "noActiveAlerts": "এই মুহূর্তে কোনো সক্রিয় সতর্কতা নেই।", "noFinishedAlerts": "এখনো কোনো সতর্কতা শেষ হয়নি।", "alertsLoadFailed": "সতর্কতা লোড করা যায়নি।", "appName": "কৃষি বন্ধু", "version": "সংস্করণ {version}", "closeMenu": "মেনু বন্ধ করুন", "tasks": "কাজসমূহ", "you": "আমি", "loading": "লোড হচ্ছে"
   },
   "workspace": {
@@ -257,7 +257,7 @@
     "kind_post": "পোস্ট",
     "kind_suggestion": "টিপস",
     "savedEmpty": "এখনো কিছু সংরক্ষণ করা হয়নি। পোস্ট বা টিপসের বুকমার্কে চাপ দিয়ে সংরক্ষণ করুন।",
-    "krishiAi": "কৃষি এআই", "postBy": "{name} এর পোস্ট", "tipBy": "কৃষি এআই এর টিপস", "back": "ফিরে যান", "unsave": "সংরক্ষিত থেকে সরান", "video": "ভিডিও"
+    "krishiAi": "কৃষি এআই", "savedPost": "সংরক্ষিত পোস্ট", "postBy": "{name} এর পোস্ট", "tipBy": "কৃষি এআই এর টিপস", "back": "ফিরে যান", "unsave": "সংরক্ষিত থেকে সরান", "video": "ভিডিও"
   },
   "communityMobile": {
     "sections": "কমিউনিটির অংশ",
@@ -319,5 +319,33 @@
     "search": "খুঁজুন",
     "noSearchResults": "খোঁজার সাথে মেলে এমন কোনো কথোপকথন নেই।",
     "loadFailed": "লোড করা যায়নি। আবার চেষ্টা করুন।"
+  },
+  "consultMobile": {
+    "cover": "অভিজ্ঞ ডাক্তারদের থেকে সামনাসামনি ও অনলাইনের মাধ্যমে আপনার সমস্যার সমাধান নিন",
+    "today": "আজকে দেখা করতে হবে",
+    "noToday": "এখন কারো সাথে দেখা করার নাই",
+    "now": "এখন",
+    "after": "{when} পর",
+    "unit_s": "{n} সেকেন্ড",
+    "unit_min": "{n} মিনিট",
+    "unit_hr": "{n} ঘণ্টা",
+    "unit_d": "{n} দিন",
+    "unit_mo": "{n} মাস",
+    "unit_y": "{n} বছর",
+    "online": "অনলাইন",
+    "physical": "সামনাসামনি",
+    "reason": "কারণ",
+    "seeMore": "আরও দেখুন",
+    "other": "অন্যান্য",
+    "noOther": "অন্য কোনো অ্যাপয়েন্টমেন্ট নেই",
+    "dueDate": "দেখা করার তারিখ: {when}",
+    "done": "দেখা করা হয়েছে",
+    "availableExperts": "যেসব বিশেষজ্ঞ আছেন",
+    "filter_online": "অনলাইন",
+    "filter_physical": "সামনাসামনি",
+    "filter_favorites": "প্রিয়",
+    "bookNow": "দেখা করুন",
+    "favorite": "প্রিয় তালিকায় যোগ করুন",
+    "unfavorite": "প্রিয় তালিকা থেকে সরান"
   }
 }

@@ -269,7 +269,7 @@ function BookingDialog({
   const reasonId = useId();
   const locationId = useId();
   const [slot, setSlot] = useState(expert.slots[0] ?? "");
-  const [callType, setCallType] = useState<"CALL" | "VISIT">("CALL");
+  const [callType, setCallType] = useState<"CALL" | "VISIT">(expert.modes[0] ?? "CALL");
   const [location, setLocation] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -333,7 +333,7 @@ function BookingDialog({
             <fieldset>
               <legend className="text-sm font-medium">{t("callTypeLabel")}</legend>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                {(["CALL", "VISIT"] as const).map((value) => (
+                {expert.modes.map((value) => (
                   <label key={value} className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium ${callType === value ? "border-primary bg-primary-soft text-primary" : "border-border"}`}>
                     <input type="radio" name={callId} value={value} checked={callType === value} onChange={() => setCallType(value)} className="sr-only" />
                     {value === "CALL" ? <Phone aria-hidden="true" className="size-4" /> : <MapPin aria-hidden="true" className="size-4" />}
@@ -425,4 +425,4 @@ function HistoryDialog({
   );
 }
 
-export { StatusBadge, EmptyCard, SectionError };
+export { BookingDialog, StatusBadge, EmptyCard, SectionError };

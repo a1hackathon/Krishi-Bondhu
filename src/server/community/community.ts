@@ -99,11 +99,14 @@ export function summarize(row: AuthorRow | undefined): AuthorSummary {
   return { id, fullName: row?.fullName ?? "Farmer", isExpert: row?.isExpert ?? false, avatarUrl: row?.hasAvatar ? `/api/v1/users/${id}/avatar` : null };
 }
 
-/** Newest posts first; with groupId, only that group's posts; with authorId, only that farmer's posts. */
-export async function listCommunityPosts(userId: string, before?: string, groupId?: string, authorId?: string): Promise<{ items: PostItem[]; nextCursor: string | null }> {
+/** Newest posts first; with groupId, only that group's posts; with authorId, that farmer's; with postId, that one post. */
+export async function listCommunityPosts(
+  userId: string,
+  { before, groupId, authorId, postId }: { before?: string; groupId?: string; authorId?: string; postId?: string } = {},
+): Promise<{ items: PostItem[]; nextCursor: string | null }> {
   return withAuthRlsContext({ userId }, async (tx) => {
     const rows = await tx.communityPost.findMany({
-      where: { ...(before ? { createdAt: { lt: new Date(before) } } : {}), ...(groupId ? { groupId } : {}), ...(authorId ? { authorId } : {}) },
+      where: { ...(before ? { createdAt: { lt: new Date(before) } } : {}), ...(groupId ? { groupId } : {}), ...(authorId ? { authorId } : {}), ...(postId ? { id: postId } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: POST_PAGE_SIZE + 1,
       select: {

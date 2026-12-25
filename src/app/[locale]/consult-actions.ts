@@ -6,7 +6,7 @@ import { isSameOriginAction } from "@/server/auth/csrf";
 import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
 import {
-  bookConsultation, cancelConsultation, listExperts, listFarmerConsultations, listOfficerThreads,
+  bookConsultation, cancelConsultation, listExperts, listFarmerConsultations, setExpertFavorite, listOfficerThreads,
   loadOfficerSchedule, loadThread, openThread, sendThreadMessage,
   type BookingOutcome, type ConsultationItem, type ExpertCard, type OfficerSchedule, type ThreadDetail, type ThreadSummary,
 } from "@/server/consult/consult";
@@ -200,6 +200,20 @@ export async function loadOfficerThreadsAction(): Promise<ConsultSectionResult<T
     return { ok: true, data: await listOfficerThreads(officer.id) };
   } catch (error) {
     logger.error("Failed to load officer messages.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false };
+  }
+}
+
+export async function setExpertFavoriteAction(expertId: unknown, favorite: boolean): Promise<ConsultSectionResult<null>> {
+  const id = z.string().uuid().safeParse(expertId);
+  if (!id.success || typeof favorite !== "boolean" || !(await canMutate())) return { ok: false };
+  const farmer = await currentUserWithRole("FARMER");
+  if (typeof farmer === "string") return { ok: false };
+  try {
+    await setExpertFavorite(farmer.id, id.data, favorite);
+    return { ok: true, data: null };
+  } catch (error) {
+    logger.error("Failed to update favourite expert.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
   }
 }

@@ -8,6 +8,8 @@ import { VIDEO_TIPS, videoTipCaption, videoTipTitle } from "./video-tips";
 export type SavedItem = {
   id: string;
   kind: "post" | "suggestion";
+  /** The saved post's id; null for a suggestion. */
+  postId: string | null;
   createdAt: string;
   /** Post author's name, or null for a suggestion (shown as Krishi AI). */
   authorName: string | null;
@@ -30,7 +32,7 @@ export async function listSavedItems(userId: string, locale?: string): Promise<S
     return rows.map((row): SavedItem => {
       if (row.post) {
         return {
-          id: row.id, kind: "post", createdAt: row.createdAt.toISOString(),
+          id: row.id, kind: "post", postId: row.post.id, createdAt: row.createdAt.toISOString(),
           authorName: authors.get(row.post.authorId)?.fullName ?? "Farmer",
           authorAvatarUrl: authors.get(row.post.authorId)?.hasAvatar ? `/api/v1/users/${row.post.authorId}/avatar` : null,
           text: row.post.body,
@@ -42,7 +44,7 @@ export async function listSavedItems(userId: string, locale?: string): Promise<S
       const title = parseLocalized(row.suggestionTitle ?? "", locale);
       const description = row.suggestionDescription ? parseLocalized(row.suggestionDescription, locale) : "";
       return {
-        id: row.id, kind: "suggestion", createdAt: row.createdAt.toISOString(), authorName: null, authorAvatarUrl: null,
+        id: row.id, kind: "suggestion", postId: null, createdAt: row.createdAt.toISOString(), authorName: null, authorAvatarUrl: null,
         text: description ? `${title}\n${description}` : title, imageUrl: video?.src ?? null, mediaType: video ? "video" : null,
       };
     });
