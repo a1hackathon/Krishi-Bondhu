@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectStaffHome } from "./farmer-app";
 
 test.skip(process.env.RUN_AUTH_DB_INTEGRATION !== "1", "Requires the isolated live database integration harness.");
 test.setTimeout(180_000);
@@ -18,13 +19,13 @@ test("Officer signs up with a document and an Admin opens it from the verificati
   const officerPhone = testPhone();
   await page.goto("/en");
   await page.getByRole("button", { name: "Create an account" }).click();
-  await page.getByRole("button", { name: "Officer" }).click();
+  await page.getByRole("button", { name: "Krishi Doctor" }).click();
   await page.getByLabel("First name").fill("Doc");
   await page.getByLabel("Last name").fill("Officer");
   await page.getByLabel("Phone number").fill(officerPhone);
   await page.getByLabel("Password", { exact: true }).fill("demo-password-123");
   await page.getByLabel("Confirm password").fill("demo-password-123");
-  await page.getByLabel("Officer demo bypass code").fill(officerBypassCode);
+  await page.getByLabel("Krishi Doctor demo bypass code").fill(officerBypassCode);
   await page.locator("#officerDocument").setInputFiles({ name: "license.pdf", mimeType: "application/pdf", buffer: pdf });
   await page.getByRole("button", { name: "Create your account" }).click();
   await expect(page.getByText("Sent for verification. You will receive a message soon.")).toBeVisible({ timeout: authActionTimeout });
@@ -43,11 +44,12 @@ test("Officer signs up with a document and an Admin opens it from the verificati
   await admin.getByLabel("Confirm password").fill("demo-password-123");
   await admin.getByLabel("Admin access code").fill(adminAccessCode);
   await admin.getByRole("button", { name: "Create your account" }).click();
-  await expect(admin.getByRole("heading", { name: /Welcome to your workspace, Doc/ })).toBeVisible({ timeout: authActionTimeout });
+  await expectStaffHome(admin, authActionTimeout);
 
-  // The verification panel lives under the Officers section, not on the dashboard.
-  const nav = admin.getByRole("navigation", { name: "Workspace navigation" }).filter({ visible: true }).first();
-  await nav.getByRole("button", { name: "Officers", exact: true }).click();
+  // The verification panel lives under Accounts → Krishi Doctors, not on Home.
+  const nav = admin.getByRole("navigation", { name: /^(Menu|Bottom navigation)$/ }).filter({ visible: true }).first();
+  await nav.getByRole("button", { name: "Accounts", exact: true }).click();
+  await admin.getByRole("group", { name: "Accounts" }).getByRole("button", { name: "Krishi Doctors" }).click();
   const row = admin
     .getByRole("listitem")
     .filter({ has: admin.getByRole("button", { name: "View document" }) })

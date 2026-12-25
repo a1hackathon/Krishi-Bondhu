@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expectStaffHome } from "./farmer-app";
 
 // M8 stage 3 acceptance: alerts (live database; demo officer and demo admin accounts).
 // Covers: an officer submits an alert that waits for confirmation, the admin confirms it from the
@@ -18,11 +19,11 @@ const adminAccessCode = process.env.E2E_ADMIN_ACCESS_CODE ?? "1234";
 
 async function signInAsOfficer(page: Page) {
   await page.goto("/en");
-  await page.getByRole("group", { name: "Continue as" }).getByRole("button", { name: "Officer" }).click();
+  await page.getByRole("group", { name: "Continue as" }).getByRole("button", { name: "Krishi Doctor" }).click();
   await page.getByLabel("Phone number").fill(officerPhone);
   await page.getByLabel("Password", { exact: true }).fill(officerPassword);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expectStaffHome(page, actionTimeout);
 }
 
 async function signInAsAdmin(page: Page) {
@@ -32,16 +33,17 @@ async function signInAsAdmin(page: Page) {
   await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByLabel("Admin access code").fill(adminAccessCode);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expectStaffHome(page, actionTimeout);
 }
 
 async function openWorkspace(page: Page) {
   await page.goto("/en");
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expectStaffHome(page, actionTimeout);
 }
 
 function visibleNav(page: Page) {
-  return page.getByRole("navigation", { name: "Workspace navigation" }).filter({ visible: true }).first();
+  // The desktop sidebar or, on phones, the bottom bar.
+  return page.getByRole("navigation", { name: /^(Menu|Bottom navigation)$/ }).filter({ visible: true }).first();
 }
 
 test.describe.serial("alerts", () => {
@@ -91,7 +93,7 @@ test.describe.serial("alerts", () => {
     await visibleNav(adminPage).getByRole("button", { name: "Alerts" }).click();
     await expect(adminPage.getByText(/alerts? need(s)? confirmation/)).toBeVisible({ timeout: actionTimeout });
 
-    const row = adminPage.locator("li").filter({ hasText: submittedTitle });
+    const row = adminPage.getByRole("main").locator("li").filter({ hasText: submittedTitle });
     await expect(row).toBeVisible({ timeout: actionTimeout });
     await expect(row.getByText("Pending", { exact: true })).toBeVisible();
 
@@ -100,10 +102,10 @@ test.describe.serial("alerts", () => {
 
     await row.getByRole("button", { name: "Mark done", exact: true }).click();
     await row.getByRole("button", { name: "Confirm done", exact: true }).click();
-    await expect(adminPage.locator("li").filter({ hasText: submittedTitle })).toHaveCount(0, { timeout: actionTimeout });
+    await expect(adminPage.getByRole("main").locator("li").filter({ hasText: submittedTitle })).toHaveCount(0, { timeout: actionTimeout });
 
     await adminPage.getByRole("button", { name: "Previous alerts", exact: true }).click();
-    const past = adminPage.locator("li").filter({ hasText: submittedTitle });
+    const past = adminPage.getByRole("main").locator("li").filter({ hasText: submittedTitle });
     await expect(past).toBeVisible({ timeout: actionTimeout });
     await expect(past.getByText("Done", { exact: true })).toBeVisible();
   });
@@ -120,13 +122,13 @@ test.describe.serial("alerts", () => {
     await form.getByLabel("District").selectOption({ index: 1 });
     await form.getByRole("button", { name: "Issue alert", exact: true }).click();
 
-    const row = adminPage.locator("li").filter({ hasText: issuedTitle });
+    const row = adminPage.getByRole("main").locator("li").filter({ hasText: issuedTitle });
     await expect(row).toBeVisible({ timeout: actionTimeout });
     await expect(row.getByText("Active", { exact: true })).toBeVisible();
 
     await row.getByRole("button", { name: "Mark done", exact: true }).click();
     await row.getByRole("button", { name: "Confirm done", exact: true }).click();
-    await expect(adminPage.locator("li").filter({ hasText: issuedTitle })).toHaveCount(0, { timeout: actionTimeout });
+    await expect(adminPage.getByRole("main").locator("li").filter({ hasText: issuedTitle })).toHaveCount(0, { timeout: actionTimeout });
   });
 
   test("officer cannot see the admin confirmation queue", async () => {

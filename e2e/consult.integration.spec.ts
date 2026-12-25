@@ -14,7 +14,7 @@ const expertNames = ["Dr. Rahima Khatun", "Md. Karim Hossain", "Nasrin Akter"];
 
 async function openConsult(page: Page) {
   await openWindow(page, "Consult");
-  await expect(page.getByRole("heading", { name: "Available Experts" })).toBeVisible({ timeout: actionTimeout });
+  await expect(page.getByRole("heading", { name: "Available Krishi Doctors" })).toBeVisible({ timeout: actionTimeout });
 }
 
 test("M7: farmer browses experts, chats, books a call, and cancels", async ({ page }, testInfo) => {

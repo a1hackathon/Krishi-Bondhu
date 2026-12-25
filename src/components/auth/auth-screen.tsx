@@ -23,10 +23,10 @@ const translations: Record<"en" | "bn", Copy> = {
   en: {
     brand: "Krishi Bondhu", tagline: "A trusted companion for every growing season.", welcome: "Welcome back",
     description: "Sign in to get practical support for your farm, wherever you are.", continueAs: "Continue as",
-    farmer: "Farmer", officer: "Officer", admin: "Admin", phone: "Phone number", password: "Password",
+    farmer: "Farmer", officer: "Krishi Doctor", admin: "Admin", phone: "Phone number", password: "Password",
     forgot: "Password reset delivery is not configured for this demo.", continue: "Continue", create: "Create an account",
     existing: "Already have an account?", first: "First name", last: "Last name", confirm: "Confirm password",
-    accessCode: "Admin access code", officerCode: "Officer demo bypass code", passwordHint: "At least 8 characters",
+    accessCode: "Admin access code", officerCode: "Krishi Doctor demo bypass code", passwordHint: "At least 8 characters",
     signUp: "Create your account", signIn: "Sign in", reset: "Choose a role to get started.", home: "Back to sign in",
     secure: "Your account and farm details stay protected.", roleHelp: "Choose the account type you want to use.",
     passwordMismatch: "Passwords do not match.", eightChars: "Password must be at least 8 characters.", farmerCard: "Made for the people who grow our future.",
@@ -37,10 +37,10 @@ const translations: Record<"en" | "bn", Copy> = {
   bn: {
     brand: "কৃষি বন্ধু", tagline: "প্রতিটি মৌসুমে আপনার বিশ্বস্ত সঙ্গী।", welcome: "আবার স্বাগতম",
     description: "আপনার খামারের ব্যবহারিক সহায়তা পেতে সাইন ইন করুন।", continueAs: "যে হিসেবে চালিয়ে যাবেন",
-    farmer: "কৃষক", officer: "কৃষি কর্মকর্তা", admin: "অ্যাডমিন", phone: "মোবাইল নম্বর", password: "পাসওয়ার্ড",
+    farmer: "কৃষক", officer: "কৃষি ডাক্তার", admin: "অ্যাডমিন", phone: "মোবাইল নম্বর", password: "পাসওয়ার্ড",
     forgot: "এই ডেমোতে পাসওয়ার্ড রিসেট বার্তা পাঠানোর ব্যবস্থা নেই।", continue: "চালিয়ে যান", create: "অ্যাকাউন্ট তৈরি করুন",
     existing: "আগে থেকেই অ্যাকাউন্ট আছে?", first: "নামের প্রথম অংশ", last: "নামের শেষ অংশ", confirm: "পাসওয়ার্ড নিশ্চিত করুন",
-    accessCode: "অ্যাডমিন অ্যাক্সেস কোড", officerCode: "কর্মকর্তার ডেমো বাইপাস কোড", passwordHint: "কমপক্ষে ৮ অক্ষর",
+    accessCode: "অ্যাডমিন অ্যাক্সেস কোড", officerCode: "কৃষি ডাক্তারের ডেমো বাইপাস কোড", passwordHint: "কমপক্ষে ৮ অক্ষর",
     signUp: "অ্যাকাউন্ট তৈরি করুন", signIn: "সাইন ইন", reset: "শুরু করতে একটি ভূমিকা বেছে নিন।", home: "সাইন ইন-এ ফিরুন",
     secure: "আপনার অ্যাকাউন্ট ও খামারের তথ্য সুরক্ষিত থাকবে।", roleHelp: "আপনি যে ধরনের অ্যাকাউন্ট ব্যবহার করবেন তা বেছে নিন।",
     passwordMismatch: "পাসওয়ার্ড দুটি মিলছে না।", eightChars: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।", farmerCard: "যারা আমাদের ভবিষ্যৎ গড়েন, তাদের জন্য।",
@@ -148,7 +148,7 @@ export function AuthScreen({ locale, currentUser, demoCodesEnabled }: { locale: 
                   {role === "ADMIN" && (mode === "signin" || demoCodesEnabled) && <Field label={t.accessCode} name="adminAccessCode" icon={<ShieldCheck className="size-4" />} type="password" autoComplete="off" required />}
                   {mode === "signup" && role === "OFFICER" && demoCodesEnabled && <div>
                     <Field label={t.officerCode} name="officerBypassCode" icon={<ShieldCheck className="size-4" />} type="password" autoComplete="off" required />
-                    <p className="mt-2 text-xs leading-5 text-muted-foreground">{locale === "bn" ? "শুধু ডেমো ব্যবহারের জন্য। এই পথে তৈরি কর্মকর্তা যাচাই না হওয়া পর্যন্ত অপেক্ষমাণ থাকবেন।" : "Demo signup only. Officers created this way remain pending until verified."}</p>
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">{locale === "bn" ? "শুধু ডেমো ব্যবহারের জন্য। এই পথে তৈরি কৃষি ডাক্তার যাচাই না হওয়া পর্যন্ত অপেক্ষমাণ থাকবেন।" : "Demo signup only. Krishi Doctors created this way remain pending until verified."}</p>
                   </div>}
                   {mode === "signup" && role === "OFFICER" && <label htmlFor="officerDocument" className="block space-y-2 text-sm font-medium">
                     <span>{t.officerDocument}</span>

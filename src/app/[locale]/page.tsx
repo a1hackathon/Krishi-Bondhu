@@ -5,7 +5,7 @@ import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { demoAuthCodesEnabled, getCurrentUser } from "@/server/auth/service";
 import { getAccountProfile } from "@/server/profile";
-import { WorkspaceShell } from "@/components/workspace/workspace-shell";
+import { StaffShell } from "@/components/staff/staff-shell";
 import { MobileShell } from "@/components/mobile/mobile-shell";
 import packageJson from "../../../package.json";
 import { connection } from "next/server";
@@ -32,15 +32,15 @@ async function HomeContent({ params, searchParams }: { params: Promise<{ locale:
   const user = await getCurrentUser();
   if (user) {
     const profile = await getAccountProfile(user.id);
-    // Farmers get the redesigned app; officers and admins keep the workspace until theirs is redesigned.
+    // ?w=you reopens Me after its language switch reloads the page.
+    const startOnMe = (await searchParams).w === "you";
     if (profile?.role === "FARMER") {
       // Weather is fetched for the farmer's district (Dhaka when unset), so the top bar names that place.
       const weatherPlace = profile.location ? (locale === "bn" ? profile.location.districtBnName : profile.location.districtName) : null;
-      // ?w=you reopens Me after its language switch reloads the page.
-      const startOnMe = (await searchParams).w === "you";
       return <MobileShell profile={profile} weatherPlace={weatherPlace} appVersion={packageJson.version} startOnMe={startOnMe} />;
     }
-    if (profile) return <WorkspaceShell profile={profile} />;
+    // Krishi Doctors and admins get the same app layout, with their own sections.
+    if (profile) return <StaffShell profile={{ ...profile, role: profile.role }} appVersion={packageJson.version} startOnMe={startOnMe} />;
   }
   return <AuthScreen locale={locale as "en" | "bn"} currentUser={user} demoCodesEnabled={demoAuthCodesEnabled()} />;
 }

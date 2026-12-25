@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Bot, History, PanelLeft, PanelRight, Plus, Send, Sparkles, SquarePen, Trash2, User } from "lucide-react";
+import { ArrowLeft, Bot, History, ImagePlus, PanelLeft, PanelRight, Plus, Send, Sparkles, SquarePen, Trash2, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   deleteConversationAction,
@@ -54,6 +54,10 @@ export function KrishiAiAssistant({
   const [currentConvTitle, setCurrentConvTitle] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [inputPrompt, setInputPrompt] = useState("");
+  // A photo to send with the next message, already shrunk; photos shown in this session's sent messages.
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [sentPhotos, setSentPhotos] = useState<Record<string, string>>({});
+  const photoInput = useRef<HTMLInputElement>(null);
   const [isSending, startSendTransition] = useTransition();
   const [historyLoading, setHistoryLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -122,12 +126,24 @@ export function KrishiAiAssistant({
     });
   };
 
-  const handleSendMessage = (promptText: string) => {
+  const choosePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setErrorMessage(t("photoInvalid"));
+    try {
+      setPhoto(await shrinkPhoto(file));
+      setErrorMessage("");
+    } catch {
+      setErrorMessage(t("photoInvalid"));
+    }
+  };
+
+  const handleSendMessage = (promptText: string, withPhoto: string | null = null) => {
     const trimmed = promptText.trim();
-    if (!trimmed || isSending) return;
+    if ((!trimmed && !withPhoto) || isSending) return;
 
     setErrorMessage("");
     setInputPrompt("");
+    setPhoto(null);
 
     // Optimistically add user message
     counterRef.current += 1;
@@ -135,10 +151,11 @@ export function KrishiAiAssistant({
     const optimisticUserMsg: ChatMessageItem = {
       id: tempId,
       role: "user",
-      content: trimmed,
+      content: trimmed || "📷",
       createdAt: "",
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
+    if (withPhoto) setSentPhotos((prev) => ({ ...prev, [tempId]: withPhoto }));
 
     startSendTransition(async () => {
       const res = await sendAssistantMessageAction(
@@ -146,6 +163,7 @@ export function KrishiAiAssistant({
           conversationId: currentConvId ?? undefined,
           prompt: trimmed,
           locale,
+          image: withPhoto ?? undefined,
           contextPostId: currentConvId ? undefined : contextPostId ?? undefined,
         },
         locale
@@ -161,8 +179,13 @@ export function KrishiAiAssistant({
           const withoutTemp = prev.filter((m) => m.id !== tempId);
           return [...withoutTemp, res.data.userMessage, res.data.assistantMessage];
         });
+        if (withPhoto) setSentPhotos((prev) => ({ ...prev, [res.data.userMessage.id]: withPhoto }));
       } else {
         setErrorMessage(res.message);
+        // Keep the farmer's photo and words so they can try again.
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setInputPrompt(trimmed);
+        setPhoto(withPhoto);
       }
     });
   };
@@ -181,7 +204,7 @@ export function KrishiAiAssistant({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    handleSendMessage(inputPrompt);
+    handleSendMessage(inputPrompt, photo);
   };
 
   return (
@@ -422,6 +445,10 @@ export function KrishiAiAssistant({
                           : "border border-border bg-card text-foreground rounded-bl-none shadow-sm"
                       }`}
                     >
+                      {isUser && sentPhotos[message.id] && (
+                        // eslint-disable-next-line @next/next/no-img-element -- a local data URL, not a served image
+                        <img src={sentPhotos[message.id]} alt={t("photoAlt")} className="mb-2 max-h-56 w-full rounded-xl object-cover" />
+                      )}
                       {isUser ? <p className="whitespace-pre-line">{message.content}</p> : <Markdown text={message.content} />}
                     </div>
 
@@ -486,7 +513,28 @@ export function KrishiAiAssistant({
             onSubmit={handleSubmit}
             className={inWindow ? "p-3" : "border-t border-border bg-card/90 p-3 sm:p-4 backdrop-blur-sm"}
           >
+            {photo && (
+              <div className="mb-2 flex items-center gap-3 rounded-2xl border border-border bg-card p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL, not a served image */}
+                <img src={photo} alt={t("photoAlt")} className="size-14 rounded-xl object-cover" />
+                <p className="flex-1 text-sm text-muted-foreground">{t("photoReady")}</p>
+                <button type="button" aria-label={t("photoRemove")} onClick={() => setPhoto(null)} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted">
+                  <X className="size-4.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <div className="relative flex items-center gap-2">
+              <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true"
+                onChange={(e) => { void choosePhoto(e.target.files?.[0]); e.target.value = ""; }} />
+              <button
+                type="button"
+                aria-label={t("photoAdd")}
+                disabled={isSending}
+                onClick={() => photoInput.current?.click()}
+                className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary transition hover:bg-primary/15 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ImagePlus className="size-5" aria-hidden="true" />
+              </button>
               <input
                 type="text"
                 value={inputPrompt}
@@ -500,7 +548,7 @@ export function KrishiAiAssistant({
               />
               <button
                 type="submit"
-                disabled={isSending || !inputPrompt.trim()}
+                disabled={isSending || (!inputPrompt.trim() && !photo)}
                 aria-label={t("send")}
                 className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
@@ -512,4 +560,16 @@ export function KrishiAiAssistant({
       )}
     </div>
   );
+}
+
+/** Shrinks a photo to at most 1280 px on its longer side, as a JPEG data URL, so it uploads fast on mobile data. */
+async function shrinkPhoto(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.85);
 }

@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { LocationPicker, type LocationSelection } from "@/components/location-picker";
-import { initialNameParts, selectionFromProfile } from "@/components/workspace/workspace-shell";
 import { inputClass } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -144,4 +143,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {children}
     </label>
   );
+}
+
+export function initialNameParts(fullName: string) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
+}
+
+export function selectionFromProfile(profile: AccountProfile): LocationSelection {
+  const location = profile.location;
+  return location
+    ? {
+        divisionId: String(location.divisionId),
+        districtId: String(location.districtId),
+        upazilaId: String(location.upazilaId),
+        areaId: location.areaId === null ? "" : String(location.areaId),
+      }
+    : { divisionId: "", districtId: "", upazilaId: "", areaId: "" };
 }

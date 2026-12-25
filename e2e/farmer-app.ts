@@ -48,3 +48,16 @@ export async function openWindow(page: Page, name: string) {
   }
   await expect(page.getByRole("main", { name })).toBeVisible();
 }
+
+/** Opens a Krishi Doctor or admin tab (Home, Schedule, Messages, Accounts, Alerts, Reports, Me) from whichever bar shows. */
+export async function openStaffTab(page: Page, name: string) {
+  const sidebar = page.getByRole("navigation", { name: "Menu" });
+  const bar = (await sidebar.isVisible()) ? sidebar : page.getByRole("navigation", { name: "Bottom navigation" });
+  await bar.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("main", { name })).toBeVisible();
+}
+
+/** Krishi Doctor or admin Home has loaded: its greeting cover says hello. */
+export async function expectStaffHome(page: Page, timeout = 60_000) {
+  await expect(page.getByRole("main", { name: "Home" }).getByText(/^Hello, /)).toBeVisible({ timeout });
+}

@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "কৃষি বন্ধু",
-    "description": "কৃষক, কর্মকর্তা ও প্রশাসকদের জন্য স্মার্ট কৃষি সহায়তা।"
+    "description": "কৃষক, কৃষি ডাক্তার ও প্রশাসকদের জন্য স্মার্ট কৃষি সহায়তা।"
   },
   "home": {
     "title": "কৃষি বন্ধুতে স্বাগতম",
@@ -29,19 +29,19 @@
     "noAreasForUpazila": "এই উপজেলার জন্য এলাকা দেওয়া নেই। শুধু উপজেলা নির্বাচন করলেই হবে।"
   },
   "consult": {
-    "title": "বিশেষজ্ঞের পরামর্শ",
-    "subtitle": "যাচাইকৃত কৃষি কর্মকর্তার সঙ্গে কল বা সাক্ষাতের সময় বুক করুন, অথবা চ্যাট করুন।",
-    "filterLabel": "বিশেষজ্ঞ ফিল্টার",
+    "title": "কৃষি ডাক্তারের পরামর্শ",
+    "subtitle": "যাচাইকৃত কৃষি ডাক্তারের সঙ্গে কল বা সাক্ষাতের সময় বুক করুন, অথবা মেসেজ করুন।",
+    "filterLabel": "কৃষি ডাক্তার ফিল্টার",
     "filter": { "all": "সব", "active": "অনলাইনে আছেন", "CROP_DOCTOR": "ফসলের চিকিৎসক", "SOIL_FERTILIZER": "মাটি ও সার", "LIVESTOCK": "প্রাণিসম্পদ", "MARKET_ADVICE": "বাজার পরামর্শ" },
     "specialty": { "CROP_DOCTOR": "ফসলের চিকিৎসক", "SOIL_FERTILIZER": "মাটি ও সার", "LIVESTOCK": "প্রাণিসম্পদ", "MARKET_ADVICE": "বাজার পরামর্শ" },
     "status": { "BOOKED": "বুক করা", "COMPLETED": "সম্পন্ন", "CANCELLED": "বাদ দেওয়া হয়েছে" },
     "callType": { "CALL": "ফোন কল", "VISIT": "সাক্ষাৎ" },
     "reminder": "আপনার পরবর্তী পরামর্শ",
     "today": "আজ",
-    "expertFallback": "বিশেষজ্ঞ",
-    "availableExperts": "উপলব্ধ বিশেষজ্ঞ",
-    "noExperts": "এখনো কোনো বিশেষজ্ঞ উপলব্ধ নেই।",
-    "noMatchingExperts": "এই ফিল্টারে কোনো বিশেষজ্ঞ নেই।",
+    "expertFallback": "কৃষি ডাক্তার",
+    "availableExperts": "উপলব্ধ কৃষি ডাক্তার",
+    "noExperts": "এখনো কোনো কৃষি ডাক্তার উপলব্ধ নেই।",
+    "noMatchingExperts": "এই ফিল্টারে কোনো কৃষি ডাক্তার নেই।",
     "free": "বিনামূল্যে",
     "fee": "ফি: {amount} টাকা",
     "feeNotice": "ফি: {amount} টাকা। এই ডেমোতে কোনো পেমেন্ট নেওয়া হবে না।",
@@ -80,6 +80,9 @@
     "send": "পাঠান"
   },
   "officer": {
+    "hello": "শুভেচ্ছা, {name}",
+    "todaySummary": "{count, plural, =0 {আজ কোনো সাক্ষাৎ নেই} other {আজ #টি সাক্ষাৎ আছে}}",
+    "seeSchedule": "পুরো সূচি দেখুন",
     "todayCount": "আজকের সাক্ষাৎ",
     "weekCount": "আগামী ৭ দিন",
     "consultedFarmers": "পরামর্শ দেওয়া কৃষক",
@@ -104,16 +107,20 @@
     "retry": "আবার চেষ্টা করুন"
   },
   "notifications": { "taskNew": "নতুন কাজ: {subject}", "taskOverdue": "সময় পার হয়ে গেছে: {subject}", "alertEnded": "সতর্কতা শেষ হয়েছে: {subject}", "meetingSoon": "{name}-এর সাথে অ্যাপয়েন্টমেন্টের আর ১ দিন বাকি" },
-  "mobileNav": { "accountInfo": "অ্যাকাউন্টের তথ্য", "friends": "বন্ধুগুলো",  "land": "চাষের জমি", "appointments": "অ্যাপয়েন্টমেন্ট", "askAiAboutPost": "এই কমিউনিটি পোস্টটি বুঝিয়ে বলুন এবং এ বিষয়ে আমাকে পরামর্শ দিন।", "saved": "সংরক্ষিত", "cropTracker": "চাষকৃত ফসলের অবস্থা", "finance": "কৃষি খাতা",
+  "mobileNav": { "accountInfo": "অ্যাকাউন্টের তথ্য", "friends": "বন্ধুগুলো",  "land": "চাষের জমি", "appointments": "অ্যাপয়েন্টমেন্ট", "askAiAboutPost": "এই কমিউনিটি পোস্টটি বুঝিয়ে বলুন এবং এ বিষয়ে আমাকে পরামর্শ দিন।", "saved": "আমার সংগ্রহ", "cropTracker": "চাষকৃত ফসলের অবস্থা", "finance": "কৃষি খাতা",
     "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "menu": "মেনু", "allAlerts": "সতর্কতা", "activeNow": "এখন চলছে", "hasFinished": "শেষ হয়ে গেছে", "noActiveAlerts": "এই মুহূর্তে কোনো সক্রিয় সতর্কতা নেই।", "noFinishedAlerts": "এখনো কোনো সতর্কতা শেষ হয়নি।", "alertsLoadFailed": "সতর্কতা লোড করা যায়নি।", "appName": "কৃষি বন্ধু", "version": "সংস্করণ {version}", "closeMenu": "মেনু বন্ধ করুন", "tasks": "কাজসমূহ", "you": "আমি", "loading": "লোড হচ্ছে"
   },
   "workspace": {
+    "adminHello": "শুভেচ্ছা, {name}",
+    "adminAllClear": "আপনার জন্য কিছু অপেক্ষায় নেই",
+    "adminWaiting": "{count, plural, other {#টি বিষয় আপনার দেখার অপেক্ষায়}}",
+    "accounts": "অ্যাকাউন্ট",
     "home": "হোম", "suggestions": "পরামর্শ", "assistant": "এআই সহকারী", "community": "কমিউনিটি", "consult": "পরামর্শ নিন",
-    "farmers": "কৃষক", "officers": "কর্মকর্তা", "alerts": "সতর্কতা", "reports": "রিপোর্ট", "schedule": "সময়সূচি", "messages": "বার্তা",
+    "farmers": "কৃষক", "officers": "কৃষি ডাক্তার", "alerts": "সতর্কতা", "reports": "রিপোর্ট", "schedule": "সময়সূচি", "messages": "বার্তা",
     "openProfile": "প্রোফাইল খুলুন", "profile": "প্রোফাইল", "close": "বন্ধ করুন", "edit": "সম্পাদনা", "save": "সংরক্ষণ", "cancel": "বাতিল", "bottomBar": "নিচের নেভিগেশন", "back": "ফিরে যান",
     "photo": "প্রোফাইল ছবি সম্পাদনা", "photoUnavailable": "এই ডেমোতে প্রোফাইল ছবি আপলোড করা যায় না।", "fullName": "পুরো নাম", "firstName": "নামের প্রথম অংশ", "lastName": "নামের শেষ অংশ", "phoneNumber": "মোবাইল নম্বর", "location": "ঠিকানা", "setLocation": "ঠিকানা যোগ করুন", "notSet": "এখনো যোগ করা হয়নি", "editName": "নাম সম্পাদনা", "editLocation": "ঠিকানা সম্পাদনা", "saveLocation": "ঠিকানা সংরক্ষণ", "locationHelp": "বিভাগ, জেলা, উপজেলা এবং থাকলে এলাকা বেছে নিন।",
-    "welcome": "আপনার কর্মক্ষেত্রে স্বাগতম", "farmerHome": "আপনার কৃষি সহায়তা, কাজ ও মৌসুমি নির্দেশনা এখানে দেখা যাবে।", "officerHome": "আপনার পরামর্শের সময়সূচি ও কৃষক সহায়তার সরঞ্জাম এখানে দেখা যাবে।", "pendingOfficers": "যাচাইয়ের অপেক্ষায় থাকা কর্মকর্তা", "noPendingOfficers": "এখন কোনো কর্মকর্তা যাচাইয়ের অপেক্ষায় নেই।", "approve": "কর্মকর্তা যাচাই করুন", "refresh": "রিফ্রেশ", "viewDocument": "নথি দেখুন", "documentUnavailable": "নথিটি খোলা যায়নি। আবার চেষ্টা করুন।", "loading": "লোড হচ্ছে…", "verificationLoadFailed": "যাচাইয়ের অনুরোধ লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।", "adminHome": "প্ল্যাটফর্মের সারসংক্ষেপ ও পর্যালোচনার তালিকা এখানে দেখা যাবে।", "comingSoon": "পরবর্তী ধাপে এই বিভাগটি তৈরি করা হবে।", "roleFarmer": "কৃষক", "roleOfficer": "কর্মকর্তা", "roleAdmin": "অ্যাডমিন", "logout": "সাইন আউট", "profileInitials": "প্রোফাইলের আদ্যক্ষর", "workspaceNavigation": "কর্মক্ষেত্রের নেভিগেশন",
-    "metricFarmers": "কৃষক", "metricVerifiedOfficers": "যাচাই করা কর্মকর্তা", "metricPendingOfficers": "অপেক্ষমাণ কর্মকর্তা", "metricOpenReports": "খোলা রিপোর্ট", "adminHomeLoadFailed": "সারসংক্ষেপ লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।",
+    "welcome": "আপনার কর্মক্ষেত্রে স্বাগতম", "farmerHome": "আপনার কৃষি সহায়তা, কাজ ও মৌসুমি নির্দেশনা এখানে দেখা যাবে।", "officerHome": "আপনার পরামর্শের সময়সূচি ও কৃষক সহায়তার সরঞ্জাম এখানে দেখা যাবে।", "pendingOfficers": "যাচাইয়ের অপেক্ষায় থাকা কৃষি ডাক্তার", "noPendingOfficers": "এখন কোনো কৃষি ডাক্তার যাচাইয়ের অপেক্ষায় নেই।", "approve": "কৃষি ডাক্তার যাচাই করুন", "refresh": "রিফ্রেশ", "viewDocument": "নথি দেখুন", "documentUnavailable": "নথিটি খোলা যায়নি। আবার চেষ্টা করুন।", "loading": "লোড হচ্ছে…", "verificationLoadFailed": "যাচাইয়ের অনুরোধ লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।", "adminHome": "প্ল্যাটফর্মের সারসংক্ষেপ ও পর্যালোচনার তালিকা এখানে দেখা যাবে।", "comingSoon": "পরবর্তী ধাপে এই বিভাগটি তৈরি করা হবে।", "roleFarmer": "কৃষক", "roleOfficer": "কৃষি ডাক্তার", "roleAdmin": "অ্যাডমিন", "logout": "সাইন আউট", "profileInitials": "প্রোফাইলের আদ্যক্ষর", "workspaceNavigation": "কর্মক্ষেত্রের নেভিগেশন",
+    "metricFarmers": "কৃষক", "metricVerifiedOfficers": "যাচাই করা কৃষি ডাক্তার", "metricPendingOfficers": "অপেক্ষমাণ কৃষি ডাক্তার", "metricOpenReports": "খোলা রিপোর্ট", "adminHomeLoadFailed": "সারসংক্ষেপ লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।",
     "recentActivity": "সাম্প্রতিক কার্যক্রম", "noActivity": "সাম্প্রতিক কোনো কার্যক্রম নেই।", "activityAccountCreated": "নতুন অ্যাকাউন্ট", "activityReportOpened": "রিপোর্ট খোলা হয়েছে",
     "accountsFilterDistrict": "জেলা", "accountsFilterUpazila": "উপজেলা", "allDistricts": "সব জেলা", "allUpazilas": "সব উপজেলা",
     "badgeVerified": "যাচাই করা", "badgePending": "অপেক্ষমাণ", "noAccounts": "এই ফিল্টারে কোনো অ্যাকাউন্ট নেই।", "accountsLoadFailed": "অ্যাকাউন্ট লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।",
@@ -173,7 +180,7 @@
     "save": "পোস্ট সংরক্ষণ করুন",
     "unsave": "সংরক্ষিত থেকে পোস্ট সরান",
     "title": "কমিউনিটি",
-    "subtitle": "অন্য কৃষকদের সাথে প্রশ্ন করুন ও অভিজ্ঞতা ভাগ করুন। যাচাইকৃত কর্মকর্তারা Expert হিসেবে চিহ্নিত।",
+    "subtitle": "অন্য কৃষকদের সাথে প্রশ্ন করুন ও অভিজ্ঞতা ভাগ করুন। যাচাইকৃত কৃষি ডাক্তাররা চিহ্নিত থাকেন।",
     "newQuestion": "নতুন প্রশ্ন",
     "notifications": "বিজ্ঞপ্তি",
     "noNotifications": "এখনও কোনো বিজ্ঞপ্তি নেই।",
@@ -200,7 +207,7 @@
     "reportHelp": "এই পোস্টটি কেন পর্যালোচনা করা উচিত তা সংক্ষেপে জানান। কারণ ঐচ্ছিক।",
     "reportReason": "কারণ (ঐচ্ছিক)",
     "submitReport": "রিপোর্ট পাঠান",
-    "expert": "বিশেষজ্ঞ",
+    "expert": "কৃষি ডাক্তার",
     "farmer": "কৃষক",
     "contactTitle": "যোগাযোগ",
     "phoneNumber": "মোবাইল নম্বর",
@@ -228,6 +235,11 @@
     "retry": "আবার চেষ্টা করুন"
   },
   "assistant": {
+    "photoAdd": "ছবি যোগ করুন",
+    "photoRemove": "ছবি সরান",
+    "photoReady": "ছবি তৈরি। প্রশ্ন লিখুন, অথবা শুধু পাঠিয়ে দিন।",
+    "photoAlt": "আপনার ছবি",
+    "photoInvalid": "JPEG, PNG বা WebP ছবি বেছে নিন।",
     "newChatShort": "নতুন চ্যাট",
     "previousChats": "আগের চ্যাটগুলো",
     "openChatList": "চ্যাটগুলো খুলুন",
@@ -252,8 +264,8 @@
     "backToChat": "কথোপকথনে ফিরুন"
   },
   "profileMobile": { "nameSection": "নাম", "firstName": "প্রথম অংশ", "lastName": "শেষ অংশ", "phoneHelp": "এই নম্বর দিয়ে লগ ইন করেন, তাই এখানে বদলানো যাবে না", "locationsFailed": "ঠিকানার তালিকা আনা যায়নি। আবার চেষ্টা করুন।", "locationIncomplete": "ঠিকানার সব অংশ বেছে নিন।", "saveChanges": "পরিবর্তন গুলো সেভ করুন", "discard": "বাদ দিন", "saveShort": "সেভ", "profile": "প্রোফাইল", "accountInfo": "অ্যাকাউন্টের তথ্য", "friends": "বন্ধুগুলো", "themeLight": "হালকা", "themeDark": "গাঢ়", "changePhoto": "প্রোফাইল ছবি বদলান", "uploadPhoto": "প্রোফাইল ছবি আপলোড করুন", "photoTooLarge": "১ MB বা তার কম আকারের ছবি বেছে নিন।", "photoInvalid": "JPG, PNG বা WebP ছবি বেছে নিন।", "photoFailed": "ছবিটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", "moreOptions": "আরও অপশন", "deleteAccount": "অ্যাকাউন্টটি ডিলেট করুন", "logOut": "লগ আউট", "deleteTitle": "অ্যাকাউন্টটি ডিলেট করবেন?", "deleteBody": "আপনার নাম, ছবি, পোস্ট ও বন্ধুরা মুছে যাবে এবং আপনি সাইন আউট হয়ে যাবেন। এটি আর ফেরানো যাবে না।", "deleteConfirm": "ডিলেট করুন", "deleteFailed": "অ্যাকাউন্টটি ডিলেট করা যায়নি। আবার চেষ্টা করুন।", "cancel": "বাতিল", 
-    "saved": "সংরক্ষিত",
-    "savedItems": "সংরক্ষিত",
+    "saved": "আমার সংগ্রহ",
+    "savedItems": "আমার সংগ্রহ",
     "kind_all": "সবকিছু",
     "kind_post": "পোস্ট",
     "kind_suggestion": "টিপস",
@@ -342,7 +354,7 @@
     "noOther": "অন্য কোনো অ্যাপয়েন্টমেন্ট নেই",
     "dueDate": "দেখা করার তারিখ: {when}",
     "done": "দেখা করা হয়েছে",
-    "availableExperts": "যেসব বিশেষজ্ঞ আছেন",
+    "availableExperts": "যেসব কৃষি ডাক্তার আছেন",
     "filter_online": "অনলাইন",
     "filter_physical": "সরাসরি দেখানো",
     "filter_favorites": "পছন্দীয়",

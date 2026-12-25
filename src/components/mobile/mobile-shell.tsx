@@ -3,7 +3,7 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarClock, House, Map as MapIcon, ListChecks, Menu, Wallet, Wheat, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { CalendarClock, House, HandCoins, Map as MapIcon, ListChecks, Menu, Wheat, Siren, Sparkles, Sprout, X, Stethoscope, UserGroup, UserRound, Zap, type LucideIcon } from "lucide-react";
 import { useWeather, weatherIcon } from "@/components/weather";
 import { AlertList } from "./alert-card";
 import { AllAlerts } from "./all-alerts";
@@ -88,7 +88,7 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
     <div className="min-h-dvh bg-background">
       {/* Me has its own back and more buttons in place of the top bar on phones. */}
       <header className={`${active === "you" ? "hidden lg:block" : ""} fixed inset-x-0 top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_-14px_oklch(0.3_0.04_140/0.35)]`}>
-        <div className="mx-auto flex h-16 max-w-lg items-center gap-1 px-2 lg:max-w-none lg:px-4">
+        <div className="relative mx-auto flex h-16 max-w-lg items-center gap-1 px-2 lg:max-w-none lg:px-4">
           <div className="hidden w-68 shrink-0 items-center gap-3 lg:flex">
             <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Sprout className="size-5" /></span>
             <span className="text-lg font-bold tracking-tight">{nav("appName")}</span>
@@ -96,7 +96,9 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
           <button type="button" aria-label={nav("menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted lg:hidden">
             <Menu aria-hidden="true" className="size-[1.35rem]" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:text-xl">{shown === "home" ? <><span className="lg:hidden">{nav("appName")}</span><span className="hidden lg:inline">{nav("home")}</span></> : nav(shown)}</h1>
+          {/* On desktop the title sits centred over the content column, right of the sidebar. */}
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:pointer-events-none lg:absolute lg:inset-y-0 lg:left-72 lg:right-0 lg:m-auto lg:flex lg:max-w-md lg:items-center lg:justify-center lg:text-xl">{shown === "home" ? <><span className="lg:hidden">{nav("appName")}</span><span className="hidden lg:inline">{nav("home")}</span></> : nav(shown)}</h1>
+          <div aria-hidden="true" className="hidden flex-1 lg:block" />
           {listWindows.includes(active) ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
           <NotificationsButton />
           <button type="button" aria-label={nav("you")} onClick={() => open("you")} className="ml-1 hidden shrink-0 rounded-full outline-none ring-offset-2 ring-offset-card transition hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-ring lg:block">
@@ -232,7 +234,7 @@ function WeatherLabel({ place }: { place: string }) {
 const drawerItems: { id: Window; icon: LucideIcon }[] = [
   { id: "allAlerts", icon: Siren },
   { id: "tasks", icon: ListChecks },
-  { id: "finance", icon: Wallet },
+  { id: "finance", icon: HandCoins },
   { id: "cropTracker", icon: Wheat },
   { id: "land", icon: MapIcon },
   { id: "appointments", icon: CalendarClock },

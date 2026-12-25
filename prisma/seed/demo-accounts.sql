@@ -32,7 +32,7 @@ END $$;
 -- Officer: a verified expert with a profile and weekly availability.
 -- ---------------------------------------------------------------------------
 INSERT INTO "expert_profiles" ("userId", "title", "specialties", "feeTaka")
-SELECT officer, 'Agriculture Officer, Upazila Office', '{CROP_DOCTOR,MARKET_ADVICE}', 0 FROM demo_ids
+SELECT officer, 'কৃষি ডাক্তার, উপজেলা কৃষি অফিস', '{CROP_DOCTOR,MARKET_ADVICE}', 0 FROM demo_ids
 ON CONFLICT ("userId") DO UPDATE SET
   "title" = EXCLUDED."title",
   "specialties" = EXCLUDED."specialties",

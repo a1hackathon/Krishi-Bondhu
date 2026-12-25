@@ -16,11 +16,14 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import type { AccountProfile } from "@/server/profile";
 import { centerSquare, MAX_AVATAR_FILE_BYTES } from "./avatar-crop";
 
-type Links = { onBack: () => void; onOpenProfile: () => void; onOpenAccount: () => void; onOpenFriends: () => void; onOpenSaved: () => void };
+/** Profile, Friends and Saved are farmer-only; Krishi Doctors and admins get Account info, language and theme. */
+type Links = { onBack: () => void; onOpenAccount: () => void; onOpenProfile?: () => void; onOpenFriends?: () => void; onOpenSaved?: () => void };
 
 /** The "Me" window: back and more options on top, the profile picture with upload, who you are, then the option cards. */
 export function MeWindow({ profile, links }: { profile: AccountProfile; links: Links }) {
   const t = useTranslations("profileMobile");
+  const w = useTranslations("workspace");
+  const farmer = profile.role === "FARMER";
   const locale = useLocale();
   const place = profile.location
     ? [
@@ -34,19 +37,22 @@ export function MeWindow({ profile, links }: { profile: AccountProfile; links: L
     <div data-testid="mobile-profile" className="pb-6">
       <div className="-mx-2 flex h-12 items-center justify-between">
         <button type="button" aria-label={t("back")} onClick={links.onBack} className={roundButton}><ArrowLeft aria-hidden="true" className="size-6" /></button>
-        <MoreMenu />
+        <MoreMenu canDelete={farmer} />
       </div>
 
-      <ProfilePicture profile={profile} />
+      {farmer ? <ProfilePicture profile={profile} /> : (
+        <AuthorAvatar url={profile.avatarUrl} fallback={profile.fullName.trim().charAt(0).toUpperCase()} className="mx-auto size-32 rounded-full bg-primary text-5xl font-bold text-primary-foreground" />
+      )}
       <h2 className="mt-4 text-center text-xl font-bold">{profile.fullName}</h2>
+      {!farmer && <p className="mt-1 text-center text-sm font-semibold text-primary">{w(profile.role === "OFFICER" ? "roleOfficer" : "roleAdmin")}</p>}
       <p className="mt-1 text-center text-sm text-muted-foreground">{profile.phoneNumber}</p>
       {place && <p className="mt-0.5 text-center text-sm text-muted-foreground">{place}</p>}
 
       <ul className="mt-6 space-y-3">
-        <OptionCard icon={CircleUserRound} label={t("profile")} onClick={links.onOpenProfile} />
+        {links.onOpenProfile && <OptionCard icon={CircleUserRound} label={t("profile")} onClick={links.onOpenProfile} />}
         <OptionCard icon={UserRoundCog} label={t("accountInfo")} onClick={links.onOpenAccount} />
-        <OptionCard icon={Users} label={t("friends")} onClick={links.onOpenFriends} />
-        <OptionCard icon={Bookmark} label={t("saved")} onClick={links.onOpenSaved} />
+        {links.onOpenFriends && <OptionCard icon={Users} label={t("friends")} onClick={links.onOpenFriends} />}
+        {links.onOpenSaved && <OptionCard icon={Bookmark} label={t("saved")} onClick={links.onOpenSaved} />}
         <OptionCard icon={Languages} label={t("language")}><LanguageOptions /></OptionCard>
         <OptionCard icon={Palette} label={t("theme")}><ThemeOptions /></OptionCard>
       </ul>
@@ -155,8 +161,8 @@ function ProfilePicture({ profile }: { profile: AccountProfile }) {
   );
 }
 
-/** ⋮ menu: Delete account (after a confirmation) and Log out. */
-function MoreMenu() {
+/** ⋮ menu: Delete account (farmers, after a confirmation) and Log out. */
+function MoreMenu({ canDelete }: { canDelete: boolean }) {
   const t = useTranslations("profileMobile");
   const locale = useLocale();
   const [confirming, setConfirming] = useState(false);
@@ -180,9 +186,11 @@ function MoreMenu() {
         </MenuPrimitive.Trigger>
         <MenuPrimitive.Portal>
           <MenuPrimitive.Content align="end" sideOffset={4} className="z-50 min-w-56 rounded-2xl border border-border bg-card p-1.5 shadow-xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
-            <MenuPrimitive.Item className={`${item} text-destructive`} onSelect={() => { setFailed(false); setConfirming(true); }}>
-              <Trash2 aria-hidden="true" className="size-5" />{t("deleteAccount")}
-            </MenuPrimitive.Item>
+            {canDelete && (
+              <MenuPrimitive.Item className={`${item} text-destructive`} onSelect={() => { setFailed(false); setConfirming(true); }}>
+                <Trash2 aria-hidden="true" className="size-5" />{t("deleteAccount")}
+              </MenuPrimitive.Item>
+            )}
             <MenuPrimitive.Item className={item} onSelect={logOut}>
               <LogOut aria-hidden="true" className="size-5" />{t("logOut")}
             </MenuPrimitive.Item>

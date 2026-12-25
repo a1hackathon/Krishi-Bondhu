@@ -14,7 +14,7 @@ import {
 } from "@/server/farmer/records";
 import { listFarmerSuggestions, refreshFarmerSuggestions, type SuggestionItem } from "@/server/farmer/suggestions";
 import { listSavedItems, removeSavedItem, setPostSaved, setSuggestionSaved, type SavedItem } from "@/server/farmer/saved";
-import { loadPostForAssistant } from "@/server/community/community";
+import { detectMediaMime, loadPostForAssistant } from "@/server/community/community";
 import { financeRanges } from "@/lib/finance-range";
 import { getFinanceInsight, type FinanceInsight } from "@/server/farmer/finance-insight";
 import { rankCrops, type CropStatus } from "@/lib/crop-deck";
@@ -450,12 +450,26 @@ export async function deleteConversationAction(conversationId: unknown, locale: 
   }
 }
 
+/** About 1.5 MB of photo once base64-encoded. */
+const MAX_ASSISTANT_IMAGE_CHARS = 2_000_000;
+
 const messageInputSchema = z.object({
   conversationId: z.string().uuid().optional(),
-  prompt: z.string().trim().min(1).max(2000),
+  prompt: z.string().trim().max(2000),
   locale: z.string().max(10).optional(),
   contextPostId: z.string().uuid().optional(),
-});
+  /** A photo as a data URL; the client shrinks it to about 1280 px first. */
+  image: z.string().max(MAX_ASSISTANT_IMAGE_CHARS).optional(),
+}).refine((input) => input.prompt.length > 0 || input.image, { path: ["prompt"] });
+
+/** The photo's real type, read from its bytes; null when it is not a JPEG, PNG or WebP image. */
+function checkedImage(dataUrl: string): string | null {
+  const match = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) return null;
+  const bytes = Buffer.from(match[1], "base64");
+  const mime = detectMediaMime(bytes);
+  return mime && mime.startsWith("image/") ? `data:${mime};base64,${match[1]}` : null;
+}
 
 export type SendMessageResult =
   | {
@@ -482,9 +496,14 @@ export async function sendAssistantMessageAction(input: unknown, locale = "en"):
     const contextNote = parsed.data.contextPostId && !parsed.data.conversationId
       ? await loadPostForAssistant(farmer.id, parsed.data.contextPostId)
       : null;
+    const image = parsed.data.image ? checkedImage(parsed.data.image) : undefined;
+    if (image === null) return { ok: false, message: t.invalid };
+    const lang = parsed.data.locale ?? locale;
     const result = await sendFarmerMessage(farmer.id, {
       conversationId: parsed.data.conversationId,
-      prompt: parsed.data.prompt,
+      // A photo sent without words still gets a question the model and the chat can show.
+      prompt: parsed.data.prompt || (lang === "bn" ? "এই ছবিটি দেখে সমস্যা ও করণীয় বলুন।" : "What is wrong here, and what should I do?"),
+      image,
       locale: parsed.data.locale ?? locale,
       contextNote,
     });

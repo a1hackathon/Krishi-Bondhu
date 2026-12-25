@@ -44,9 +44,9 @@ test("Bangla sign-in screen renders translated content and lang attribute", asyn
 test("production disables officer signup without the demo bypass", async ({ page }) => {
   await page.goto("/en");
   await page.getByRole("button", { name: "Create an account" }).click();
-  await page.getByRole("button", { name: "Officer" }).click();
+  await page.getByRole("button", { name: "Krishi Doctor" }).click();
   await expect(page.getByText("Registration for this role is not configured in this environment yet.")).toBeVisible();
-  await expect(page.getByLabel("Officer demo bypass code")).toHaveCount(0);
+  await expect(page.getByLabel("Krishi Doctor demo bypass code")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create your account" })).toBeDisabled();
 });
 

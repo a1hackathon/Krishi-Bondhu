@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expectStaffHome } from "./farmer-app";
 
 // M7 acceptance: officer workspace (live database, demo officer account from the demo dataset).
 // Covers: role-specific navigation, Home counts, Schedule (next 7 days, empty days), Messages with
@@ -14,21 +15,22 @@ const officerPassword = process.env.E2E_OFFICER_PASSWORD ?? "";
 
 async function signInAsOfficer(page: Page) {
   await page.goto("/en");
-  await page.getByRole("group", { name: "Continue as" }).getByRole("button", { name: "Officer" }).click();
+  await page.getByRole("group", { name: "Continue as" }).getByRole("button", { name: "Krishi Doctor" }).click();
   await page.getByLabel("Phone number").fill(officerPhone);
   await page.getByLabel("Password", { exact: true }).fill(officerPassword);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expectStaffHome(page, actionTimeout);
 }
 
 /** Returns to the officer Home of the shared session (the signed-in workspace is served at /en). */
 async function openWorkspace(page: Page) {
   await page.goto("/en");
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expectStaffHome(page, actionTimeout);
 }
 
 function visibleNav(page: Page) {
-  return page.getByRole("navigation", { name: "Workspace navigation" }).filter({ visible: true }).first();
+  // The desktop sidebar or, on phones, the bottom bar.
+  return page.getByRole("navigation", { name: /^(Menu|Bottom navigation)$/ }).filter({ visible: true }).first();
 }
 
 test.describe.serial("officer workspace", () => {
@@ -59,11 +61,10 @@ test.describe.serial("officer workspace", () => {
     await expect(nav.getByRole("button", { name: "Consult", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("button", { name: "Community", exact: true })).toHaveCount(0);
 
-    // Home: the four cards render with their counts and the rating placeholder.
+    // Home: the three counts and today's appointments.
     await expect(page.getByText("Appointments today", { exact: true })).toBeVisible({ timeout: actionTimeout });
     await expect(page.getByText("Next 7 days", { exact: true })).toBeVisible();
     await expect(page.getByText("Farmers consulted", { exact: true })).toBeVisible();
-    await expect(page.getByText("No ratings yet")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Today's roadmap" })).toBeVisible();
   });
 
@@ -71,12 +72,11 @@ test.describe.serial("officer workspace", () => {
     await openWorkspace(page);
     await visibleNav(page).getByRole("button", { name: "Schedule" }).click();
 
-    await expect(page.getByText("Your appointments for the next 7 days.")).toBeVisible({ timeout: actionTimeout });
     // Seven day sections, including days with no appointments (the empty state).
-    await expect(page.locator("section[aria-label]")).toHaveCount(7);
+    await expect(page.getByRole("main").locator("section[aria-label]")).toHaveCount(7, { timeout: actionTimeout });
     await expect(page.getByText("No appointments", { exact: true }).first()).toBeVisible();
-    // The demo dataset books Farmer Demo with this officer inside the window (re-run the seed to refresh it).
-    await expect(page.getByText("Farmer Demo", { exact: true }).first()).toBeVisible();
+    // The demo dataset books farmers with this Krishi Doctor inside the window (re-run the seed to refresh it).
+    await expect(page.getByRole("main").getByText("Reason", { exact: true }).first()).toBeVisible();
   });
 
   test("Messages lists farmer threads, and a reply is sent and shown", async () => {
@@ -86,11 +86,10 @@ test.describe.serial("officer workspace", () => {
     await openWorkspace(page);
     await visibleNav(page).getByRole("button", { name: "Messages" }).click();
 
-    await expect(page.getByText("Farmers who have messaged you.")).toBeVisible({ timeout: actionTimeout });
-    const thread = page.locator("li").filter({ has: page.getByRole("button", { name: "Reply", exact: true }) }).first();
+    // Each farmer is a row; tapping it opens the chat.
+    const thread = page.getByRole("main").getByRole("listitem").getByRole("button").first();
     await expect(thread).toBeVisible({ timeout: actionTimeout });
-
-    await thread.getByRole("button", { name: "Reply", exact: true }).click();
+    await thread.click();
     const chat = page.getByRole("dialog");
     await chat.getByLabel("Your message").fill(reply);
     await chat.getByRole("button", { name: "Send", exact: true }).click();

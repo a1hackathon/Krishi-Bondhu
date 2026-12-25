@@ -52,7 +52,7 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 
 /** One appointment: when, the doctor, phone, place for a visit, the reason, and an Online/Physical badge. */
 /** `cancel` (Appointments window only) adds Cancel booking to booked appointments that have not started. */
-function AppointmentCard({ item, nowMs, when, cancel }: { item: ConsultationItem; nowMs: number; when: "countdown" | "due"; cancel?: Cancel }) {
+export function AppointmentCard({ item, nowMs, when, cancel }: { item: ConsultationItem; nowMs: number; when: "countdown" | "due"; cancel?: Cancel }) {
   const t = useTranslations("consultMobile");
   const consult = useTranslations("consult");
   const locale = useLocale();

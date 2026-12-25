@@ -118,6 +118,8 @@ export async function sendFarmerMessage(
     locale?: string;
     /** Read-only community post text, used only as initial context for a new chat. */
     contextNote?: string | null;
+    /** A checked photo (data URL) for this message only; it is not stored, the message is marked with 📷. */
+    image?: string;
   }
 ): Promise<{
   conversationId: string;
@@ -184,7 +186,7 @@ export async function sendFarmerMessage(
         conversationId,
         userId,
         role: "user",
-        content: prompt,
+        content: input.image ? `📷 ${prompt}` : prompt,
       },
     });
 
@@ -202,6 +204,7 @@ export async function sendFarmerMessage(
       shadowCopy,
       recentMessages,
       locale: input.locale,
+      image: input.image,
     });
 
     // Update conversation context incrementally

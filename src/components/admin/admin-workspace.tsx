@@ -28,9 +28,13 @@ type PendingModeration = { userId: string; name: string; action: ModerationActio
 import type { AccountListPage, AccountListRole, AccountListRow, AdminHomeMetrics, AdminActivityItem } from "@/server/admin-workspace";
 import type { AlertListPage, AlertRow, AlertScope } from "@/server/admin-alerts";
 import type { LocationData } from "@/server/location/types";
-import { Activity, Flag, Hourglass, ShieldCheck, Users } from "lucide-react";
-import { FeatureCard, StatTile, type FeatureTone } from "@/components/feature-card";
+import { Activity, Flag, Hourglass, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SeverityBadge, SeverityPicker, type AlertSeverity } from "@/components/alert-severity";
+
+function ListSkeleton() {
+  return <div aria-hidden="true" className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-full rounded-3xl" />)}</div>;
+}
 
 type HomeData = { metrics: AdminHomeMetrics; activity: AdminActivityItem[] };
 
@@ -51,7 +55,18 @@ function moderationConfirmLabel(action: ModerationAction, t: Translator) {
 const selectClass =
   "h-11 w-full rounded-xl border border-input bg-field px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function AdminHome() {
+const metricTones = {
+  primary: "bg-primary-soft text-primary",
+  info: "bg-info-soft text-info",
+  warning: "bg-warning-soft text-warning-strong",
+  calm: "bg-success-soft text-success",
+} as const;
+
+/**
+ * Admin Home: a greeting cover, four numbers in soft tinted tiles (a waiting queue turns amber and opens Reports),
+ * then recent activity as one card.
+ */
+export function AdminHome({ name, onOpenReports }: { name: string; onOpenReports: () => void }) {
   const t = useTranslations("workspace");
   const locale = useLocale();
   const [data, setData] = useState<HomeData | null>(null);
@@ -65,38 +80,76 @@ export function AdminHome() {
     return () => { active = false; };
   }, []);
 
-  if (failed) return <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("adminHomeLoadFailed")}</p>;
-  if (!data) return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
+  if (failed) return <p role="alert" className="rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("adminHomeLoadFailed")}</p>;
+  if (!data) {
+    return (
+      <div aria-hidden="true" className="space-y-6">
+        <Skeleton className="h-36 w-full rounded-3xl" />
+        <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}</div>
+        <Skeleton className="h-56 w-full rounded-3xl" />
+      </div>
+    );
+  }
 
+  const number = (value: number) => value.toLocaleString(locale === "bn" ? "bn-BD" : "en-GB");
+  const waiting = data.metrics.pendingOfficerCount + data.metrics.openReportCount;
   const metrics = [
     { label: t("metricFarmers"), value: data.metrics.farmerCount, icon: Users, tone: "primary" },
     { label: t("metricVerifiedOfficers"), value: data.metrics.verifiedOfficerCount, icon: ShieldCheck, tone: "info" },
     // Queues that need the admin turn amber while anything is waiting.
-    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount, icon: Hourglass, tone: data.metrics.pendingOfficerCount > 0 ? "warning" : "task" },
-    { label: t("metricOpenReports"), value: data.metrics.openReportCount, icon: Flag, tone: data.metrics.openReportCount > 0 ? "warning" : "money" },
-  ] satisfies { label: string; value: number; icon: typeof Users; tone: FeatureTone }[];
+    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount, icon: Hourglass, tone: data.metrics.pendingOfficerCount > 0 ? "warning" : "calm" },
+    { label: t("metricOpenReports"), value: data.metrics.openReportCount, icon: Flag, tone: data.metrics.openReportCount > 0 ? "warning" : "calm", onClick: onOpenReports },
+  ] satisfies { label: string; value: number; icon: typeof Users; tone: keyof typeof metricTones; onClick?: () => void }[];
 
   return (
-    <div className="space-y-6">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metrics.map((metric) => (
-          <StatTile key={metric.label} label={metric.label} value={metric.value.toLocaleString(locale === "bn" ? "bn-BD" : "en-GB")} icon={metric.icon} tone={metric.tone} />
-        ))}
+    <div data-testid="admin-home" className="space-y-6">
+      <header className="relative overflow-hidden rounded-3xl bg-primary px-6 pb-7 pt-6 text-primary-foreground">
+        <ShieldCheck aria-hidden="true" className="absolute -bottom-6 -right-5 size-36 rotate-[-18deg] opacity-15" />
+        <p className="relative text-sm font-medium opacity-85">{t("adminHello", { name })}</p>
+        <h2 className="relative mt-2 max-w-[17rem] text-2xl font-bold leading-snug">
+          {waiting === 0 ? t("adminAllClear") : t("adminWaiting", { count: waiting })}
+        </h2>
+      </header>
+
+      <dl className="grid grid-cols-2 gap-3">
+        {metrics.map(({ label, value, icon: Icon, tone, ...rest }) => {
+          const body = (
+            <>
+              <Icon aria-hidden="true" className="size-5" />
+              <dd className="mt-3 text-3xl font-bold leading-none tabular-nums">{number(value)}</dd>
+              <dt className="mt-1.5 text-xs font-semibold leading-snug text-foreground/80">{label}</dt>
+            </>
+          );
+          const onClick = "onClick" in rest ? rest.onClick : undefined;
+          return onClick ? (
+            <button key={label} type="button" onClick={onClick} className={`rounded-3xl p-4 text-left outline-none transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring ${metricTones[tone]}`}>{body}</button>
+          ) : (
+            <div key={label} className={`rounded-3xl p-4 ${metricTones[tone]}`}>{body}</div>
+          );
+        })}
       </dl>
-      <FeatureCard title={t("recentActivity")} icon={Activity} tone="info" headingId="admin-activity-heading">
+
+      <section aria-labelledby="admin-activity-heading">
+        <h2 id="admin-activity-heading" className="flex items-center gap-2 text-lg font-bold"><Activity aria-hidden="true" className="size-5 text-info" />{t("recentActivity")}</h2>
         {data.activity.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("noActivity")}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{t("noActivity")}</p>
         ) : (
-          <ul className="-mx-5 -my-5 divide-y divide-border sm:-mx-6 sm:-my-6">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
             {data.activity.map((item, index) => (
-              <li key={`${item.kind}-${item.occurredAt}-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 sm:px-6 text-sm">
-                <span>{item.kind === "ACCOUNT_CREATED" ? t("activityAccountCreated") : t("activityReportOpened")}{item.subjectName ? `: ${item.subjectName}` : ""}</span>
-                <time dateTime={item.occurredAt} className="text-muted-foreground">{new Date(item.occurredAt).toLocaleDateString(locale === "bn" ? "bn-BD" : "en-GB")}</time>
+              <li key={`${item.kind}-${item.occurredAt}-${index}`} className="flex items-center gap-3 px-4 py-3.5">
+                <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full ${item.kind === "ACCOUNT_CREATED" ? "bg-primary-soft text-primary" : "bg-warning-soft text-warning-strong"}`}>
+                  {item.kind === "ACCOUNT_CREATED" ? <UserPlus className="size-5" /> : <Flag className="size-5" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{item.subjectName ?? "—"}</span>
+                  <span className="block text-xs text-muted-foreground">{item.kind === "ACCOUNT_CREATED" ? t("activityAccountCreated") : t("activityReportOpened")}</span>
+                </span>
+                <time dateTime={item.occurredAt} className="shrink-0 text-xs text-muted-foreground">{new Date(item.occurredAt).toLocaleDateString(locale === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short" })}</time>
               </li>
             ))}
           </ul>
         )}
-      </FeatureCard>
+      </section>
     </div>
   );
 }
@@ -203,20 +256,20 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
         <p role="status" className={`rounded-xl px-4 py-3 text-sm ${moderationResult.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{moderationResult.message}</p>
       )}
       {failed && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("accountsLoadFailed")}</p>}
-      {!failed && result === null && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
+      {!failed && result === null && <ListSkeleton />}
 
       {result && !failed && (
         result.rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("noAccounts")}</p>
+          <p className="rounded-3xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("noAccounts")}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-2xl border border-border">
+          <ul className="space-y-3">
             {result.rows.map((account) => {
               const isPending = pending?.userId === account.id;
               return (
-                <li key={account.id} className="space-y-3 p-4">
+                <li key={account.id} className="space-y-3 rounded-3xl bg-card p-5 shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{account.fullName}</p>
+                      <p className="truncate text-base font-semibold">{account.fullName}</p>
                       <p className="text-sm text-muted-foreground">
                         {account.phoneNumber}
                         {account.upazilaName ? ` · ${account.upazilaName}` : ""}
@@ -383,7 +436,7 @@ export function AlertDirectory() {
 
       {composing && (
         <form
-          className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4"
+          className="space-y-3 rounded-3xl bg-warning-soft/60 p-5"
           onSubmit={(event) => { event.preventDefault(); if (canSubmit) submitDraft(); }}
         >
           <label className="block space-y-1.5 text-sm font-medium">
@@ -430,7 +483,7 @@ export function AlertDirectory() {
         <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{outcome.message}</p>
       )}
       {failed && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("alertsLoadFailed")}</p>}
-      {!failed && result === null && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
+      {!failed && result === null && <ListSkeleton />}
 
       {result && !failed && (
         <>
@@ -456,13 +509,13 @@ export function AlertDirectory() {
           </div>
 
           {result.rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("noAlerts")}</p>
+            <p className="rounded-3xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("noAlerts")}</p>
           ) : (
-            <ul className="divide-y divide-border rounded-2xl border border-border">
+            <ul className="space-y-3">
               {result.rows.map((alert: AlertRow) => (
-                <li key={alert.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
+                <li key={alert.id} className="flex flex-wrap items-start justify-between gap-3 rounded-3xl bg-card p-5 shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
                   <div className="min-w-0 space-y-1">
-                    <p className="font-medium">{alert.title}</p>
+                    <p className="text-base font-semibold">{alert.title}</p>
                     <p className="text-sm text-muted-foreground">{alert.body}</p>
                     <p className="text-xs text-muted-foreground">
                       {[alert.upazilaName, alert.districtName].filter(Boolean).join(", ")}
@@ -618,17 +671,17 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
         <p role="status" className={`rounded-xl px-4 py-3 text-sm ${outcome.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{outcome.message}</p>
       )}
       {failed && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{t("reportsLoadFailed")}</p>}
-      {!failed && result === null && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
+      {!failed && result === null && <ListSkeleton />}
 
       {result && !failed && (
         result.rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("noReports")}</p>
+          <p className="rounded-3xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("noReports")}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-2xl border border-border">
+          <ul className="space-y-3">
             {result.rows.map((report: ReportRow) => (
-              <li key={report.postId} className="flex flex-wrap items-start justify-between gap-3 p-4">
+              <li key={report.postId} className="flex flex-wrap items-start justify-between gap-3 rounded-3xl bg-card p-5 shadow-[0_8px_24px_-18px_oklch(0.3_0.06_150/0.5)]">
                 <div className="min-w-0 space-y-1">
-                  <p className="font-medium">{t("reportPostAuthor", { name: report.authorName })}</p>
+                  <p className="text-base font-semibold">{t("reportPostAuthor", { name: report.authorName })}</p>
                   <p className="break-all font-mono text-xs text-muted-foreground">{t("reportPostId", { id: report.postId })}</p>
                   <p className="text-xs text-muted-foreground">
                     {t("reportCount", { count: report.reportCount.toLocaleString(numberLocale) })}
@@ -674,7 +727,7 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
                 <DialogPrimitive.Description className="text-xs text-muted-foreground">{t("reportCheckHelp")}</DialogPrimitive.Description>
               </div>
               <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm">
-                {previewData === undefined && <p className="text-muted-foreground">{t("loading")}</p>}
+                {previewData === undefined && <Skeleton aria-hidden="true" className="h-40 w-full rounded-2xl" />}
                 {previewData === null && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-destructive">{t("reportPreviewFailed")}</p>}
                 {previewData && (
                   <>

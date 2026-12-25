@@ -7,9 +7,11 @@ export type AiResponse = {
   options?: string[];
 };
 
+type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
 export type MessageHistory = Array<{
   role: "user" | "assistant" | "system";
-  content: string;
+  content: string | ContentPart[];
 }>;
 
 const SYSTEM_PROMPT = `You are Krishi Bondhu (কৃষি বন্ধু), an expert agricultural AI assistant in Bangladesh.
@@ -81,12 +83,15 @@ export async function generateAiReply(params: {
   shadowCopy: FarmerShadowCopy;
   recentMessages?: Array<{ role: "user" | "assistant"; content: string }>;
   locale?: string;
+  /** A photo the farmer attached to this message, as a data URL. Sent with this turn only. */
+  image?: string;
 }): Promise<AiResponse> {
   const apiKey = process.env.AI_API_KEY?.trim();
   const isBangla = params.locale === "bn" || /[\u0980-\u09FF]/.test(params.prompt);
 
   // No key configured (local dev, unit tests): use the offline engine.
   if (!apiKey) {
+    if (params.image) return busyReply(isBangla);
     return getFallbackAgriculturalReply(params.prompt, params.shadowCopy, isBangla);
   }
 
@@ -96,9 +101,15 @@ export async function generateAiReply(params: {
   for (const msg of params.recentMessages?.slice(-4) ?? []) {
     messages.push({ role: msg.role, content: msg.content });
   }
-  messages.push({ role: "user", content: params.prompt });
+  messages.push({
+    role: "user",
+    content: params.image
+      ? [{ type: "text", text: `${params.prompt}\n\n(The farmer attached a photo. Describe what you see that matters for farming, name the likely problem if any, and give practical steps.)` }, { type: "image_url", image_url: { url: params.image } }]
+      : params.prompt,
+  });
 
-  const text = await completeChat(apiKey, messages, 800);
+  // Reading a photo takes the model longer.
+  const text = await completeChat(apiKey, messages, 800, params.image ? 30_000 : 12_000);
   if (text !== null) return parseAssistantOutput(text);
 
   // The provider is configured but unavailable: say so honestly instead of
@@ -112,13 +123,13 @@ const MAX_RETRY_WAIT_MS = 15_000;
  * One chat completion from the configured provider, retried once after a short rate limit.
  * Returns the answer text without reasoning tags, or null when the provider is unavailable.
  */
-export async function completeChat(apiKey: string, messages: MessageHistory, maxTokens: number): Promise<string | null> {
-  let result = await callProvider(apiKey, messages, maxTokens);
+export async function completeChat(apiKey: string, messages: MessageHistory, maxTokens: number, timeoutMs = 12_000): Promise<string | null> {
+  let result = await callProvider(apiKey, messages, maxTokens, timeoutMs);
   // Rate limited: wait once if the provider says the budget frees up soon.
   if (result.kind === "rateLimited" && result.retryAfterMs <= MAX_RETRY_WAIT_MS) {
     const waitMs = result.retryAfterMs;
     await new Promise((resolve) => setTimeout(resolve, waitMs));
-    result = await callProvider(apiKey, messages, maxTokens);
+    result = await callProvider(apiKey, messages, maxTokens, timeoutMs);
   }
   return result.kind === "ok" ? result.text : null;
 }
@@ -128,9 +139,9 @@ type ProviderResult =
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "failed" };
 
-async function callProvider(apiKey: string, messages: MessageHistory, maxTokens: number): Promise<ProviderResult> {
+async function callProvider(apiKey: string, messages: MessageHistory, maxTokens: number, timeoutMs: number): Promise<ProviderResult> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",

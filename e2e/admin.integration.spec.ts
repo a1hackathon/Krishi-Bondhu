@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expectStaffHome } from "./farmer-app";
 
 // M8 stage 1 acceptance: admin workspace (live database, demo admin account).
 // Covers: admin navigation, Home metrics and recent activity, the officer verification panel and
@@ -21,17 +22,18 @@ async function signInAsAdmin(page: Page) {
   await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByLabel("Admin access code").fill(adminAccessCode);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expectStaffHome(page, actionTimeout);
 }
 
 /** Returns to the admin Home of the shared session. */
 async function openWorkspace(page: Page) {
   await page.goto("/en");
-  await expect(page.getByRole("heading", { name: /Welcome to your workspace/ })).toBeVisible({ timeout: actionTimeout });
+  await expectStaffHome(page, actionTimeout);
 }
 
 function visibleNav(page: Page) {
-  return page.getByRole("navigation", { name: "Workspace navigation" }).filter({ visible: true }).first();
+  // The desktop sidebar or, on phones, the bottom bar.
+  return page.getByRole("navigation", { name: /^(Menu|Bottom navigation)$/ }).filter({ visible: true }).first();
 }
 
 test.describe.serial("admin workspace", () => {
@@ -56,24 +58,23 @@ test.describe.serial("admin workspace", () => {
     await openWorkspace(page);
 
     const nav = visibleNav(page);
-    await expect(nav.getByRole("button", { name: "Farmers" })).toBeVisible();
-    await expect(nav.getByRole("button", { name: "Officers" })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Accounts", exact: true })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Alerts" })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Reports" })).toBeVisible();
     // Farmer-only sections are not served to an admin.
     await expect(nav.getByRole("button", { name: "Consult", exact: true })).toHaveCount(0);
 
-    await expect(page.getByText("Verified officers").first()).toBeVisible({ timeout: actionTimeout });
+    await expect(page.getByText("Verified Krishi Doctors").first()).toBeVisible({ timeout: actionTimeout });
     await expect(page.getByText("Open reports").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
   });
 
-  test("officers tab shows the verification panel and the verified directory", async () => {
+  test("Krishi Doctors accounts show the verification panel and the verified directory", async () => {
     await openWorkspace(page);
-    await visibleNav(page).getByRole("button", { name: "Officers" }).click();
+    await visibleNav(page).getByRole("button", { name: "Accounts", exact: true }).click();
+    await page.getByRole("group", { name: "Accounts" }).getByRole("button", { name: "Krishi Doctors" }).click();
 
-    await expect(page.getByRole("heading", { name: "Officers", level: 2 })).toBeVisible({ timeout: actionTimeout });
-    await expect(page.getByRole("heading", { name: "Officers waiting for verification" })).toBeVisible({ timeout: actionTimeout });
+    await expect(page.getByRole("heading", { name: "Krishi Doctors waiting for verification" })).toBeVisible({ timeout: actionTimeout });
     // The directory lists officers with a Verified or Pending badge.
     const directoryBadges = page.getByText(/^(Verified|Pending)$/);
     await expect(directoryBadges.first()).toBeVisible({ timeout: actionTimeout });
@@ -81,32 +82,33 @@ test.describe.serial("admin workspace", () => {
 
   test("farmers directory lists farmers and filters by district", async () => {
     await openWorkspace(page);
-    await visibleNav(page).getByRole("button", { name: "Farmers" }).click();
+    await visibleNav(page).getByRole("button", { name: "Accounts", exact: true }).click();
 
     const district = page.getByLabel("District");
     await expect(district).toBeVisible({ timeout: actionTimeout });
     // Unfiltered: the list loads with rows and a page count when there are more than one page.
-    await expect(page.locator("ul li").first()).toBeVisible({ timeout: actionTimeout });
+    await expect(page.getByRole("main").locator("ul li").first()).toBeVisible({ timeout: actionTimeout });
 
     // Pick the first real district and check the upazila filter opens.
+    // The district list loads after the account list; wait for it.
+    await expect.poll(() => district.locator("option").count(), { timeout: actionTimeout }).toBeGreaterThan(1);
     const options = await district.locator("option").evaluateAll((nodes) => nodes.map((n) => (n as HTMLOptionElement).value).filter(Boolean));
-    expect(options.length).toBeGreaterThan(0);
     await district.selectOption(options[0]);
     await expect(page.getByLabel("Upazila")).toBeEnabled();
 
     // The filtered list either has rows or shows the empty state; it must not show the load error.
     // (Next.js's empty route announcer also uses role="alert", so match the error text instead.)
     await expect(page.getByText("Accounts could not be loaded.")).toHaveCount(0);
-    await expect(page.getByText(/No accounts match this filter\.|Loading/).or(page.locator("ul li").first())).toBeVisible({ timeout: actionTimeout });
+    await expect(page.getByText(/No accounts match this filter\.|Loading/).or(page.getByRole("main").locator("ul li").first())).toBeVisible({ timeout: actionTimeout });
   });
 
   // M8 stage 2 acceptance. Writes audit rows, so it acts on the first farmer on the unfiltered list and
   // always restores the account before finishing. Warnings are permanent audit entries by design.
   test("warns, bans and restores a farmer, requiring a note before each confirmation", async () => {
     await openWorkspace(page);
-    await visibleNav(page).getByRole("button", { name: "Farmers" }).click();
+    await visibleNav(page).getByRole("button", { name: "Accounts", exact: true }).click();
 
-    const row = page.locator("ul li").first();
+    const row = page.getByRole("main").locator("ul li").first();
     await expect(row).toBeVisible({ timeout: actionTimeout });
     const status = page.getByRole("status").filter({ hasText: /./ });
 
@@ -142,11 +144,10 @@ test.describe.serial("admin workspace", () => {
   // the first reported post DONE, which removes that post from the queue. The post itself is left unchanged.
   test("reports: Check previews a post read-only, and Done removes it from the queue", async () => {
     await openWorkspace(page);
-    await visibleNav(page).getByRole("button", { name: "Reports" }).click();
+    await visibleNav(page).getByRole("button", { name: "Reports", exact: true }).click();
 
-    await expect(page.getByRole("heading", { name: "Reports", level: 2 })).toBeVisible({ timeout: actionTimeout });
     await expect(page.getByText(/reported posts? need review/)).toBeVisible({ timeout: actionTimeout });
-    const rows = page.locator("ul li");
+    const rows = page.getByRole("main").locator("ul li");
     await expect(rows.first()).toBeVisible({ timeout: actionTimeout });
     const before = await rows.count();
 

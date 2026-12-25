@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Krishi Bondhu",
-    "description": "Smart farming support for farmers, officers and administrators."
+    "description": "Smart farming support for farmers, Krishi Doctors and administrators."
   },
   "home": {
     "title": "Welcome to Krishi Bondhu",
@@ -29,19 +29,19 @@
     "noAreasForUpazila": "No areas are listed for this Upazila. Selecting the Upazila is enough."
   },
   "consult": {
-    "title": "Consult experts",
-    "subtitle": "Book a call or visit with a verified agriculture officer, or chat with them.",
-    "filterLabel": "Filter experts",
+    "title": "Consult a Krishi Doctor",
+    "subtitle": "Book a call or visit with a verified Krishi Doctor, or message them.",
+    "filterLabel": "Filter Krishi Doctors",
     "filter": { "all": "All", "active": "Active now", "CROP_DOCTOR": "Crop doctor", "SOIL_FERTILIZER": "Soil & fertilizer", "LIVESTOCK": "Livestock", "MARKET_ADVICE": "Market advice" },
     "specialty": { "CROP_DOCTOR": "Crop doctor", "SOIL_FERTILIZER": "Soil & fertilizer", "LIVESTOCK": "Livestock", "MARKET_ADVICE": "Market advice" },
     "status": { "BOOKED": "Booked", "COMPLETED": "Completed", "CANCELLED": "Cancelled" },
     "callType": { "CALL": "Phone call", "VISIT": "Visit" },
     "reminder": "Your next consultation",
     "today": "Today",
-    "expertFallback": "Expert",
-    "availableExperts": "Available experts",
-    "noExperts": "No experts are available yet.",
-    "noMatchingExperts": "No experts match this filter.",
+    "expertFallback": "Krishi Doctor",
+    "availableExperts": "Available Krishi Doctors",
+    "noExperts": "No Krishi Doctors are available yet.",
+    "noMatchingExperts": "No Krishi Doctors match this filter.",
     "free": "Free",
     "fee": "Fee: BDT {amount}",
     "feeNotice": "Fee: BDT {amount}. No payment is collected in this demo.",
@@ -80,6 +80,9 @@
     "send": "Send"
   },
   "officer": {
+    "hello": "Hello, {name}",
+    "todaySummary": "{count, plural, =0 {No appointments today} one {# appointment today} other {# appointments today}}",
+    "seeSchedule": "See full schedule",
     "todayCount": "Appointments today",
     "weekCount": "Next 7 days",
     "consultedFarmers": "Farmers consulted",
@@ -108,12 +111,16 @@
     "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "allAlerts": "Alerts", "activeNow": "Active Now", "hasFinished": "Has finished", "noActiveAlerts": "No active alerts right now.", "noFinishedAlerts": "No finished alerts yet.", "alertsLoadFailed": "Could not load alerts.", "appName": "Krishi Bondhu", "version": "Version {version}", "closeMenu": "Close menu", "tasks": "Tasks", "you": "Me", "loading": "Loading"
   },
   "workspace": {
+    "adminHello": "Hello, {name}",
+    "adminAllClear": "Nothing is waiting for you",
+    "adminWaiting": "{count, plural, one {# item needs your attention} other {# items need your attention}}",
+    "accounts": "Accounts",
     "home": "Home", "suggestions": "Suggestions", "assistant": "AI Assistant", "community": "Community", "consult": "Consult",
-    "farmers": "Farmers", "officers": "Officers", "alerts": "Alerts", "reports": "Reports", "schedule": "Schedule", "messages": "Messages",
+    "farmers": "Farmers", "officers": "Krishi Doctors", "alerts": "Alerts", "reports": "Reports", "schedule": "Schedule", "messages": "Messages",
     "openProfile": "Open profile", "profile": "Profile", "close": "Close", "edit": "Edit", "save": "Save", "cancel": "Cancel", "bottomBar": "Bottom navigation", "back": "Back",
     "photo": "Edit profile picture", "photoUnavailable": "Uploading a profile picture is not available in this demo.", "fullName": "Full name", "firstName": "First name", "lastName": "Last name", "phoneNumber": "Phone number", "location": "Location", "setLocation": "Set your location", "notSet": "Not set yet", "editName": "Edit name", "editLocation": "Edit location", "saveLocation": "Save location", "locationHelp": "Choose Division, District, Upazila and an Area when one is available.",
-    "welcome": "Welcome to your workspace", "farmerHome": "Your farm support, tasks and seasonal guidance will appear here.", "officerHome": "Your appointments and farmer support tools will appear here.", "adminHome": "Your platform overview and review queues will appear here.", "comingSoon": "This section is being prepared for a later milestone.", "roleFarmer": "Farmer", "roleOfficer": "Officer", "roleAdmin": "Admin", "logout": "Log out", "profileInitials": "Profile initials", "workspaceNavigation": "Workspace navigation", "pendingOfficers": "Officers waiting for verification", "noPendingOfficers": "No officers are waiting for verification.", "approve": "Verify officer", "refresh": "Refresh", "viewDocument": "View document", "documentUnavailable": "The document could not be opened. Try again.", "loading": "Loading…", "verificationLoadFailed": "Verification requests could not be loaded. Refresh and try again.",
-    "metricFarmers": "Farmers", "metricVerifiedOfficers": "Verified officers", "metricPendingOfficers": "Officers pending", "metricOpenReports": "Open reports", "adminHomeLoadFailed": "The overview could not be loaded. Refresh and try again.",
+    "welcome": "Welcome to your workspace", "farmerHome": "Your farm support, tasks and seasonal guidance will appear here.", "officerHome": "Your appointments and farmer support tools will appear here.", "adminHome": "Your platform overview and review queues will appear here.", "comingSoon": "This section is being prepared for a later milestone.", "roleFarmer": "Farmer", "roleOfficer": "Krishi Doctor", "roleAdmin": "Admin", "logout": "Log out", "profileInitials": "Profile initials", "workspaceNavigation": "Workspace navigation", "pendingOfficers": "Krishi Doctors waiting for verification", "noPendingOfficers": "No Krishi Doctors are waiting for verification.", "approve": "Verify Krishi Doctor", "refresh": "Refresh", "viewDocument": "View document", "documentUnavailable": "The document could not be opened. Try again.", "loading": "Loading…", "verificationLoadFailed": "Verification requests could not be loaded. Refresh and try again.",
+    "metricFarmers": "Farmers", "metricVerifiedOfficers": "Verified Krishi Doctors", "metricPendingOfficers": "Krishi Doctors pending", "metricOpenReports": "Open reports", "adminHomeLoadFailed": "The overview could not be loaded. Refresh and try again.",
     "recentActivity": "Recent activity", "noActivity": "No recent activity.", "activityAccountCreated": "New account", "activityReportOpened": "Report opened",
     "accountsFilterDistrict": "District", "accountsFilterUpazila": "Upazila", "allDistricts": "All districts", "allUpazilas": "All upazilas",
     "badgeVerified": "Verified", "badgePending": "Pending", "noAccounts": "No accounts match this filter.", "accountsLoadFailed": "Accounts could not be loaded. Refresh and try again.",
@@ -173,7 +180,7 @@
     "save": "Save post",
     "unsave": "Remove post from saved",
     "title": "Community",
-    "subtitle": "Ask questions and share experiences with other farmers. Verified officers are marked as Expert.",
+    "subtitle": "Ask questions and share experiences with other farmers. Verified Krishi Doctors are marked.",
     "newQuestion": "New question",
     "notifications": "Notifications",
     "noNotifications": "No notifications yet.",
@@ -200,7 +207,7 @@
     "reportHelp": "Tell us briefly why this post should be reviewed. The reason is optional.",
     "reportReason": "Reason (optional)",
     "submitReport": "Send report",
-    "expert": "Expert",
+    "expert": "Krishi Doctor",
     "farmer": "Farmer",
     "contactTitle": "Contact",
     "phoneNumber": "Phone number",
@@ -228,6 +235,11 @@
     "retry": "Retry"
   },
   "assistant": {
+    "photoAdd": "Add a photo",
+    "photoRemove": "Remove photo",
+    "photoReady": "Photo ready. Ask about it, or just send it.",
+    "photoAlt": "Your photo",
+    "photoInvalid": "Choose a JPEG, PNG or WebP photo.",
     "newChatShort": "New chat",
     "previousChats": "Previous chats",
     "openChatList": "Open chats",
@@ -323,7 +335,7 @@
   },
   "consultMobile": {
     "message": "Message",
-    "cover": "Get physical and online help from expert doctors for your problem",
+    "cover": "Get in-person and online help from Krishi Doctors for your problem",
     "today": "Your today's appointment",
     "noToday": "No appointment for today",
     "now": "Now",
@@ -342,7 +354,7 @@
     "noOther": "No other appointments",
     "dueDate": "Due date: {when}",
     "done": "Done",
-    "availableExperts": "Available Experts",
+    "availableExperts": "Available Krishi Doctors",
     "filter_online": "Online",
     "filter_physical": "Physical",
     "filter_favorites": "Favorites",
