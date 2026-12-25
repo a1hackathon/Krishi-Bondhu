@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { BellRing } from "lucide-react";
+import { Bell, CalendarClock, ListPlus, SirenOff, TimerOff, type LucideIcon } from "lucide-react";
 import { loadNotificationsAction, markNotificationsReadAction } from "@/app/[locale]/community-actions";
 import type { NotificationItem } from "@/server/community/community";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
@@ -12,7 +12,37 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { firstLetter } from "./community-ui";
 import { shortTimeParts } from "./short-time";
 
-/** Top bar bell: unread badge, and a panel of likes, comments and friend requests; opening it marks them read. */
+/** Icons for the notifications the app raises itself; the others show the person who acted. */
+const kindIcons: Partial<Record<NotificationItem["kind"], { icon: LucideIcon; tone: string }>> = {
+  TASK_NEW: { icon: ListPlus, tone: "bg-task/15 text-task" },
+  TASK_OVERDUE: { icon: TimerOff, tone: "bg-destructive/15 text-destructive" },
+  ALERT_ENDED: { icon: SirenOff, tone: "bg-warning-soft text-warning-strong" },
+};
+
+/** One line describing a notification, shared by the top bar bell and the officer and admin community feed. */
+export function useNotificationText() {
+  const t = useTranslations("community");
+  const tn = useTranslations("notifications");
+  return (item: NotificationItem) => {
+    const name = item.actor?.fullName ?? "";
+    const subject = item.subject ?? "";
+    switch (item.kind) {
+      case "FRIEND_REQUEST": return t("sentFriendRequest", { name });
+      case "FRIEND_ACCEPT": return t("acceptedFriendRequest", { name });
+      case "LIKE": return t("likedYourPost", { name });
+      case "COMMENT": return t("commentedOnYourPost", { name });
+      case "TASK_NEW": return tn("taskNew", { subject });
+      case "TASK_OVERDUE": return tn("taskOverdue", { subject });
+      case "ALERT_ENDED": return tn("alertEnded", { subject });
+      case "MEETING_SOON": return tn("meetingSoon", { name });
+    }
+  };
+}
+
+/**
+ * Top bar bell: unread badge, and a panel of likes, comments, friend requests, new and overdue tasks, ended
+ * alerts and appointments a day away; opening it marks them read.
+ */
 export function NotificationsButton() {
   const nav = useTranslations("mobileNav");
   const t = useTranslations("community");
@@ -39,12 +69,7 @@ export function NotificationsButton() {
     if (unread > 0) { setUnread(0); void markNotificationsReadAction(); }
   };
 
-  const text = (item: NotificationItem) => {
-    const name = item.actor.fullName;
-    if (item.kind === "FRIEND_REQUEST") return t("sentFriendRequest", { name });
-    if (item.kind === "FRIEND_ACCEPT") return t("acceptedFriendRequest", { name });
-    return item.kind === "LIKE" ? t("likedYourPost", { name }) : t("commentedOnYourPost", { name });
-  };
+  const text = useNotificationText();
   const number = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en");
   const ago = (iso: string) => {
     const [n, unit] = shortTimeParts(now - new Date(iso).getTime());
@@ -57,7 +82,7 @@ export function NotificationsButton() {
         aria-label={unread > 0 ? `${nav("notifications")} (${unread})` : nav("notifications")}
         className="relative grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted data-[state=open]:bg-muted"
       >
-        <BellRing aria-hidden="true" className="size-[1.35rem]" />
+        <Bell aria-hidden="true" className="size-[1.35rem]" />
         {unread > 0 && (
           <span aria-hidden="true" className="absolute right-1 top-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] font-bold leading-none text-destructive-foreground">
             {unread > 9 ? "9+" : number.format(unread)}
@@ -80,11 +105,11 @@ export function NotificationsButton() {
               <ul className="divide-y divide-border">
                 {items.map((item) => (
                   <li key={item.id} className={`flex gap-3 px-4 py-3 ${item.isRead ? "" : "bg-primary-soft/60"}`}>
-                    <AuthorAvatar url={item.actor.avatarUrl} fallback={firstLetter(item.actor.fullName)} className="size-10 shrink-0 rounded-full bg-primary text-sm font-bold text-primary-foreground" />
+                    <NotificationAvatar item={item} />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm leading-snug"><span className="font-medium">{text(item)}</span> <span className="text-xs text-muted-foreground">· {ago(item.createdAt)}</span></p>
                       {item.postPreview && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.postPreview}</p>}
-                      {item.friendRequestPending && <FriendRequestButtons requesterId={item.actor.id} />}
+                      {item.friendRequestPending && item.actor && <FriendRequestButtons requesterId={item.actor.id} />}
                     </div>
                   </li>
                 ))}
@@ -95,4 +120,13 @@ export function NotificationsButton() {
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
   );
+}
+
+function NotificationAvatar({ item }: { item: NotificationItem }) {
+  const kind = kindIcons[item.kind];
+  if (kind || !item.actor) {
+    const Icon = kind?.icon ?? CalendarClock;
+    return <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full ${kind?.tone ?? "bg-primary-soft text-primary"}`}><Icon className="size-5" /></span>;
+  }
+  return <AuthorAvatar url={item.actor.avatarUrl} fallback={firstLetter(item.actor.fullName)} className="size-10 shrink-0 rounded-full bg-primary text-sm font-bold text-primary-foreground" />;
 }

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { isSameOriginAction } from "@/server/auth/csrf";
 import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
+import { dhakaDateKey } from "@/server/consult/schedule";
+import { syncStageTasks } from "@/server/farmer/crop-stage-tasks";
 import {
   addComment, createCommunityPost, detectMediaMime, listComments, listCommunityPosts, loadAuthorSummary, listNotifications,
   loadAuthorContact, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, markNotificationsRead, reportPost, setPostLiked,
@@ -204,6 +206,8 @@ export async function loadNotificationsAction(): Promise<CommunitySectionResult<
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return { ok: false };
   try {
+    // Same crop stage check the Tasks list runs, so a stage's new task and its notification show up here first too.
+    await syncStageTasks(farmer.id, dhakaDateKey(Date.now()));
     return { ok: true, data: await listNotifications(farmer.id) };
   } catch (error) {
     logger.error("Failed to load notifications.", { error: error instanceof Error ? error.message : "unknown" });

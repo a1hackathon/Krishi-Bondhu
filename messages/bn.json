@@ -103,6 +103,7 @@
     "loadFailed": "এই অংশটি লোড করা যায়নি",
     "retry": "আবার চেষ্টা করুন"
   },
+  "notifications": { "taskNew": "নতুন কাজ: {subject}", "taskOverdue": "সময় পার হয়ে গেছে: {subject}", "alertEnded": "সতর্কতা শেষ হয়েছে: {subject}", "meetingSoon": "{name}-এর সাথে অ্যাপয়েন্টমেন্টের আর ১ দিন বাকি" },
   "mobileNav": { "accountInfo": "অ্যাকাউন্টের তথ্য", "friends": "বন্ধুগুলো",  "land": "চাষের জমি", "appointments": "অ্যাপয়েন্টমেন্ট", "askAiAboutPost": "এই কমিউনিটি পোস্টটি বুঝিয়ে বলুন এবং এ বিষয়ে আমাকে পরামর্শ দিন।", "saved": "সংরক্ষিত", "cropTracker": "চাষকৃত ফসলের অবস্থা", "finance": "কৃষি খাতা",
     "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "menu": "মেনু", "allAlerts": "সতর্কতা", "activeNow": "এখন চলছে", "hasFinished": "শেষ হয়ে গেছে", "noActiveAlerts": "এই মুহূর্তে কোনো সক্রিয় সতর্কতা নেই।", "noFinishedAlerts": "এখনো কোনো সতর্কতা শেষ হয়নি।", "alertsLoadFailed": "সতর্কতা লোড করা যায়নি।", "appName": "কৃষি বন্ধু", "version": "সংস্করণ {version}", "closeMenu": "মেনু বন্ধ করুন", "tasks": "কাজসমূহ", "you": "আমি", "loading": "লোড হচ্ছে"
   },

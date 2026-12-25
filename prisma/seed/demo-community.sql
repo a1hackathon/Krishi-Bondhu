@@ -172,6 +172,34 @@ INSERT INTO "community_post_likes" ("postId", "userId")
 SELECT ('00000000-0000-4000-8000-0000000c10' || p)::uuid, d.id FROM demo_farmer d, unnest(ARRAY['01', '03', '09', '17']) AS p
 ON CONFLICT DO NOTHING;
 
+-- Reactions on Farmer Demo's own posts (d050, d051 from demo-accounts.sql), each with its notification, unread.
+INSERT INTO "community_post_likes" ("postId", "userId")
+SELECT v.p::uuid, ('00000000-0000-4000-8000-0000000c00' || v.u)::uuid
+FROM (VALUES ('00000000-0000-4000-8000-00000000d050', '01'), ('00000000-0000-4000-8000-00000000d050', '03'),
+             ('00000000-0000-4000-8000-00000000d051', '02'), ('00000000-0000-4000-8000-00000000d051', '05')) AS v(p, u)
+ON CONFLICT DO NOTHING;
+INSERT INTO "community_comments" ("id", "postId", "authorId", "body", "createdAt") VALUES
+  ('00000000-0000-4000-8000-0000000c2021', '00000000-0000-4000-8000-00000000d050', '00000000-0000-4000-8000-0000000c0003',
+   'হ্যাঁ ভাই, আমার জমিতেও হয়েছে। হালকা করে ইউরিয়া উপরি-প্রয়োগ দিন, আর পানি জমতে দেবেন না।', now() - interval '20 hours'),
+  ('00000000-0000-4000-8000-0000000c2022', '00000000-0000-4000-8000-00000000d051', '00000000-0000-4000-8000-0000000c0002',
+   'দারুণ পরামর্শ! গতবার বৃষ্টিতে আমার পুরো সার ধুয়ে গিয়েছিল।', now() - interval '1 hour')
+ON CONFLICT ("id") DO UPDATE SET "body" = EXCLUDED."body", "createdAt" = EXCLUDED."createdAt";
+INSERT INTO "notifications" ("id", "recipientId", "actorId", "postId", "kind", "readAt", "createdAt")
+SELECT v.id::uuid, d.id, ('00000000-0000-4000-8000-0000000c00' || v.actor)::uuid, v.post::uuid, v.kind, NULL, now() - v.age
+FROM demo_farmer d, (VALUES
+  ('00000000-0000-4000-8000-0000000c3002', '01', '00000000-0000-4000-8000-00000000d050', 'LIKE', interval '22 hours'),
+  ('00000000-0000-4000-8000-0000000c3003', '03', '00000000-0000-4000-8000-00000000d050', 'COMMENT', interval '20 hours'),
+  ('00000000-0000-4000-8000-0000000c3004', '05', '00000000-0000-4000-8000-00000000d051', 'LIKE', interval '2 hours'),
+  ('00000000-0000-4000-8000-0000000c3005', '02', '00000000-0000-4000-8000-00000000d051', 'COMMENT', interval '1 hour')
+) AS v(id, actor, post, kind, age)
+ON CONFLICT ("id") DO UPDATE SET "readAt" = NULL, "createdAt" = EXCLUDED."createdAt";
+
+-- Task, alert and appointment notifications are raised by the app when Farmer Demo next opens it (a crop stage's
+-- new task, and the overdue tasks, ended alert and today's appointments from demo-accounts.sql). Clear the old
+-- ones so they are raised again, dated for this run.
+DELETE FROM "notifications" n USING demo_farmer d
+WHERE n."recipientId" = d.id AND n."kind" IN ('TASK_NEW', 'TASK_OVERDUE', 'ALERT_ENDED', 'MEETING_SOON');
+
 -- Messages: five conversations with Farmer Demo, of different ages (today, this week, older) and with unread ones.
 -- from_demo = true means Farmer Demo sent it. Unread only applies to messages Farmer Demo received.
 INSERT INTO "direct_messages" ("id", "senderId", "recipientId", "body", "createdAt", "readAt")

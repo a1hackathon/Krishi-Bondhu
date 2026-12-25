@@ -15,6 +15,7 @@ import { setSavedAction } from "@/app/[locale]/farmer-actions";
 import type { NotificationItem, PostItem } from "@/server/community/community";
 import { AuthorContactDialog, CommentsSheet, FriendRequestButtons, ReportDialog } from "@/components/farmer/community-dialogs";
 import { ComposeDialog } from "@/components/farmer/community-compose";
+import { useNotificationText } from "@/components/mobile/notifications-button";
 
 function initials(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -146,12 +147,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
     }
   };
 
-  const notificationText = (item: NotificationItem) => {
-    const name = item.actor.fullName;
-    if (item.kind === "FRIEND_REQUEST") return t("sentFriendRequest", { name });
-    if (item.kind === "FRIEND_ACCEPT") return t("acceptedFriendRequest", { name });
-    return item.kind === "LIKE" ? t("likedYourPost", { name }) : t("commentedOnYourPost", { name });
-  };
+  const notificationText = useNotificationText();
 
   return (
     <div className="space-y-6" data-testid="farmer-community">
@@ -200,7 +196,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                       <li key={item.id} className={`rounded-xl p-3 text-sm ${item.isRead ? "bg-muted/40" : "bg-primary-soft"}`}>
                         <p className="font-medium">{notificationText(item)}</p>
                         {item.postPreview && <p className="mt-1 truncate text-xs text-muted-foreground">{item.postPreview}</p>}
-                        {item.friendRequestPending && <FriendRequestButtons requesterId={item.actor.id} />}
+                        {item.friendRequestPending && item.actor && <FriendRequestButtons requesterId={item.actor.id} />}
                       </li>
                     ))}
                   </ul>

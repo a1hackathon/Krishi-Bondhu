@@ -103,6 +103,7 @@
     "loadFailed": "Could not load this section",
     "retry": "Retry"
   },
+  "notifications": { "taskNew": "New task: {subject}", "taskOverdue": "Deadline passed: {subject}", "alertEnded": "Alert ended: {subject}", "meetingSoon": "1 day left until your appointment with {name}" },
   "mobileNav": { "accountInfo": "Account Info", "friends": "Friends",  "land": "Cultivated land", "appointments": "Appointments", "askAiAboutPost": "Please explain this community post and advise me on it.", "saved": "Saved items", "cropTracker": "Crop tracker", "finance": "Krishi Khata",
     "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "allAlerts": "Alerts", "activeNow": "Active Now", "hasFinished": "Has finished", "noActiveAlerts": "No active alerts right now.", "noFinishedAlerts": "No finished alerts yet.", "alertsLoadFailed": "Could not load alerts.", "appName": "Krishi Bondhu", "version": "Version {version}", "closeMenu": "Close menu", "tasks": "Tasks", "you": "Me", "loading": "Loading"
   },

@@ -17,9 +17,8 @@ import { listSavedItems, removeSavedItem, setPostSaved, setSuggestionSaved, type
 import { loadPostForAssistant } from "@/server/community/community";
 import { financeRanges } from "@/lib/finance-range";
 import { getFinanceInsight, type FinanceInsight } from "@/server/farmer/finance-insight";
-import { getTranslations } from "next-intl/server";
 import { rankCrops, type CropStatus } from "@/lib/crop-deck";
-import { syncCropStageTasks } from "@/server/farmer/crop-stage-tasks";
+import { syncStageTasks } from "@/server/farmer/crop-stage-tasks";
 import {
   deleteFarmerConversation, getFarmerConversation, listFarmerConversations, sendFarmerMessage,
   type ConversationDetail, type ConversationSummary, type ChatMessageItem,
@@ -266,16 +265,6 @@ export async function createPlotAction(input: unknown, locale: string): Promise<
 export async function updatePlotAction(plotId: unknown, input: unknown, locale: string): Promise<FarmActionState> {
   const parsed = plotSchema.safeParse(input);
   return runUpdate(locale, plotId, parsed.success, (userId, id) => updatePlot(userId, id, parsed.data!));
-}
-
-/** Stage tasks are written in Bangla whatever the app language, for now. */
-async function syncStageTasks(userId: string, today: string) {
-  try {
-    const t = await getTranslations({ locale: "bn", namespace: "farmer" });
-    await syncCropStageTasks(userId, today, (milestone, crop) => t(`stageTask_${milestone}`, { crop }));
-  } catch (error) {
-    logger.error("Crop stage task sync failed.", { error: error instanceof Error ? error.message : "unknown" });
-  }
 }
 
 export type CropDeckItem = { id: string; cropName: string; variety: string | null; totalDays: number; status: CropStatus };

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { withAuthRlsContext } from "@/server/auth/rls";
+import { raiseDueNotifications } from "@/server/farmer/notifications";
 
 export const POST_PAGE_SIZE = 20;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -34,14 +35,17 @@ export type CommentItem = { id: string; body: string; createdAt: string; author:
 
 export type NotificationItem = {
   id: string;
-  kind: "LIKE" | "COMMENT" | "FRIEND_REQUEST" | "FRIEND_ACCEPT";
+  kind: "LIKE" | "COMMENT" | "FRIEND_REQUEST" | "FRIEND_ACCEPT" | "TASK_NEW" | "TASK_OVERDUE" | "ALERT_ENDED" | "MEETING_SOON";
   /** For FRIEND_REQUEST: the request is still waiting for an answer. */
   friendRequestPending: boolean;
   createdAt: string;
   isRead: boolean;
-  actor: AuthorSummary;
+  /** Null for task and alert notifications, which the app raises itself. */
+  actor: AuthorSummary | null;
   postId: string | null;
   postPreview: string | null;
+  /** The task or alert title, for TASK_NEW, TASK_OVERDUE and ALERT_ENDED. */
+  subject: string | null;
 };
 
 export type ImageInput = { mime: "image/jpeg" | "image/png" | "image/webp" | "video/mp4" | "video/webm"; data: Buffer };
@@ -272,19 +276,20 @@ export async function reportPost(userId: string, postId: string, reason: string 
 
 export async function listNotifications(userId: string): Promise<{ items: NotificationItem[]; unreadCount: number }> {
   return withAuthRlsContext({ userId }, async (tx) => {
+    await raiseDueNotifications(tx, userId);
     const [rows, unreadCount] = await Promise.all([
       tx.appNotification.findMany({
         where: { recipientId: userId },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 30,
         select: {
-          id: true, kind: true, actorId: true, postId: true, readAt: true, createdAt: true,
+          id: true, kind: true, actorId: true, postId: true, subject: true, readAt: true, createdAt: true,
           post: { select: { body: true } },
         },
       }),
       tx.appNotification.count({ where: { recipientId: userId, readAt: null } }),
     ]);
-    const authors = await loadAuthors(tx, rows.map((row) => row.actorId));
+    const authors = await loadAuthors(tx, rows.flatMap((row) => (row.actorId ? [row.actorId] : [])));
     const pending = new Set(
       (await tx.friendship.findMany({ where: { addresseeId: userId, status: "PENDING" }, select: { requesterId: true } })).map((row) => row.requesterId),
     );
@@ -293,12 +298,13 @@ export async function listNotifications(userId: string): Promise<{ items: Notifi
       items: rows.map((row) => ({
         id: row.id,
         kind: row.kind as NotificationItem["kind"],
-        friendRequestPending: row.kind === "FRIEND_REQUEST" && pending.has(row.actorId),
+        friendRequestPending: row.kind === "FRIEND_REQUEST" && row.actorId !== null && pending.has(row.actorId),
         createdAt: row.createdAt.toISOString(),
         isRead: row.readAt !== null,
-        actor: summarize(authors.get(row.actorId)),
+        actor: row.actorId ? summarize(authors.get(row.actorId)) : null,
         postId: row.postId,
         postPreview: row.post ? row.post.body.slice(0, 80) : null,
+        subject: row.subject,
       })),
     };
   });

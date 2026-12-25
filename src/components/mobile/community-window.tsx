@@ -8,7 +8,7 @@ import {
   MessageSquareExclamationPoint, MessagesCircle, Phone, Sparkle, Users, type LucideIcon,
 } from "lucide-react";
 import {
-  loadCommunityFeedAction, loadAuthorAction, loadFriendsAction, loadGroupsAction, reportPostAction,
+  loadCommunityFeedAction, loadAuthorAction, loadConversationsAction, loadFriendsAction, loadGroupsAction, reportPostAction,
   setGroupMembershipAction, setPostLikedAction,
 } from "@/app/[locale]/community-actions";
 import { removeSavedItemAction, setSavedAction } from "@/app/[locale]/farmer-actions";
@@ -73,6 +73,18 @@ export function CommunityWindow({ initialSection = "feed", savedPost, startWith,
     return () => { active = false; };
   }, []);
 
+  // Unread messages for the Messages icon's badge; counted again on each move, so reading a chat clears it.
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  useEffect(() => {
+    let active = true;
+    loadConversationsAction().then((res) => {
+      if (active && res.ok) setUnreadMessages(res.data.reduce((sum, conversation) => sum + conversation.unread, 0));
+    });
+    return () => { active = false; };
+  }, [section, stack.length]);
+  const locale = useLocale();
+  const number = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en");
+
   const go = (next: Section) => { setStack([]); setSection(next); window.scrollTo({ top: 0 }); };
   const open = (next: Opened) => { setStack((list) => [...list, next]); window.scrollTo({ top: 0 }); };
   const back = () => (stack.length === 1 && stack[0].kind === "saved" ? onCloseSaved?.() : setStack((list) => list.slice(0, -1)));
@@ -89,12 +101,17 @@ export function CommunityWindow({ initialSection = "feed", savedPost, startWith,
             <button
               key={id}
               type="button"
-              aria-label={t(id)}
+              aria-label={id === "messages" && unreadMessages > 0 ? `${t(id)} (${unreadMessages})` : t(id)}
               aria-current={selected ? "page" : undefined}
               onClick={() => go(id)}
               className={`relative grid h-12 place-items-center outline-none transition-colors focus-visible:bg-muted ${selected ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
               <Icon aria-hidden="true" className="size-[1.35rem]" strokeWidth={selected ? 2.4 : 2} />
+              {id === "messages" && unreadMessages > 0 && (
+                <span aria-hidden="true" className="absolute left-1/2 top-1.5 ml-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] font-bold leading-none text-destructive-foreground">
+                  {unreadMessages > 9 ? "9+" : number.format(unreadMessages)}
+                </span>
+              )}
               {selected && <span aria-hidden="true" className="absolute inset-x-4 bottom-0 h-[3px] rounded-t-full bg-primary" />}
             </button>
           );
