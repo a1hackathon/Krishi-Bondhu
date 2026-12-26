@@ -33,7 +33,8 @@ const DOUBLE_TAP_MS = 400;
 export type ReadAloudProps = { "data-reading": "" | undefined; onClick: (event: MouseEvent<HTMLElement>) => void };
 
 export function useReadAloud(): (id: string) => ReadAloudProps {
-  const speak = useSpeak();
+  const t = useTranslations("voice");
+  const widget = useLocale() === "bn" ? "bn" : "en";
   const speech = useSpeech();
   return (id: string) => ({
     "data-reading": speech.id === id && speech.status !== "idle" ? "" : undefined,
@@ -47,7 +48,7 @@ export function useReadAloud(): (id: string) => ReadAloudProps {
       }
       lastTap = { id: "", at: 0 };
       window.getSelection()?.removeAllRanges(); // a double click selects a word
-      void speak(visibleText(event.currentTarget), id);
+      void speakText(visibleText(event.currentTarget), id, { errorText: t("speakFailed"), widget });
     },
   });
 }

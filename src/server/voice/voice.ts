@@ -150,6 +150,31 @@ function startReading(text: string, voiceName: string): Reading {
 }
 
 /** Checks the request; throws a VoiceError before any audio starts. */
+const REWRITE_MODEL = "gemini-flash-lite-latest";
+const SPOKEN_PROMPT = {
+  bn: "তুমি একটি কৃষি অ্যাপের কার্ডের লেখা কৃষককে পড়ে শোনানোর জন্য তৈরি করো। কার্ডের সব তথ্য (সংখ্যা, তারিখ, টাকা, নাম) ঠিক রেখে; দুটি সংখ্যার মাঝে / থাকলে তার মানে দ্বিতীয়টির মধ্যে প্রথমটি; স্বাভাবিক, সম্পূর্ণ বাংলা বাক্যে লেখো, যেন কেউ মুখে বলছে। নতুন তথ্য বা পরামর্শ যোগ করবে না। শুধু বলার লেখাটি দাও, কোনো চিহ্ন বা তালিকা ছাড়া।",
+  en: "You turn the text of a card in a farming app into words to be read aloud to a farmer. Keep every fact (numbers, dates, money, names) exact (two numbers with a slash between them mean the first out of the second) and write natural, complete English sentences, as a person would say them. Add no new facts or advice. Give only the words to speak, with no symbols or lists.",
+} as const;
+
+/**
+ * A widget's visible text (headings, numbers, short labels) made into complete spoken sentences.
+ * Gemini Flash Lite, as it keeps Bangla facts exact where the chat model invented words in testing.
+ * Falls back to the raw text when the model is unavailable, so read-aloud still works.
+ */
+export async function spokenSentences(text: string, language: "bn" | "en"): Promise<string> {
+  try {
+    const result = await gemini().models.generateContent({
+      model: REWRITE_MODEL,
+      contents: text,
+      config: { systemInstruction: SPOKEN_PROMPT[language], maxOutputTokens: 600, abortSignal: AbortSignal.timeout(8_000) },
+    });
+    const spoken = result.text?.replace(/[*#_`>|]/g, "").trim();
+    return spoken && spoken.length <= MAX_SPEECH_CHARACTERS && /[\p{L}\p{N}]/u.test(spoken) ? spoken : text;
+  } catch {
+    return text;
+  }
+}
+
 export function checkSpeech(text: unknown, voice: unknown): { text: string; voiceName: string } {
   if (voice !== "female" && voice !== "male") throw new VoiceError(400, "text");
   if (typeof text !== "string" || !/[\p{L}\p{N}]/u.test(text) || text.length > MAX_SPEECH_CHARACTERS) throw new VoiceError(400, "text");

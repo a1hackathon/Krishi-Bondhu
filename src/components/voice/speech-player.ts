@@ -53,8 +53,9 @@ export function stopSpeaking() {
 /**
  * Reads `text` aloud; `id` names what is being read (a message or widget) so its button can show Stop.
  * Calling it again with the same id while that is reading stops it instead.
+ * `widget` (the app language) asks the server to make a card's short text into full sentences first.
  */
-export async function speakText(text: string, id: string, options: { onEnd?: () => void; errorText: string }) {
+export async function speakText(text: string, id: string, options: { onEnd?: () => void; errorText: string; widget?: "bn" | "en" }) {
   const sameAsNow = state.id === id && state.status !== "idle";
   stopSpeaking();
   if (sameAsNow) return;
@@ -94,7 +95,7 @@ export async function speakText(text: string, id: string, options: { onEnd?: () 
     const response = await fetch("/api/v1/voice/speak", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: words, voice: voiceGender() }),
+      body: JSON.stringify({ text: words, voice: voiceGender(), widget: options.widget }),
       signal: job.request.signal,
     });
     if (!response.ok || !response.body) throw new Error("speak failed");
@@ -118,13 +119,14 @@ export async function speakText(text: string, id: string, options: { onEnd?: () 
   }
 }
 
-/** The text a person sees in an element, in reading order, without hidden parts or controls marked data-no-read. */
+/** The text a person sees in an element, in reading order, without hidden parts, button labels or parts marked data-no-read. */
 export function visibleText(element: HTMLElement): string {
   const lines: string[] = [];
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const parent = node.parentElement;
-      if (!parent || parent.closest('[aria-hidden="true"], [data-no-read], script, style')) return NodeFilter.FILTER_REJECT;
+      // Button labels ("Mark done", "See all") are actions, not content; read as content they mislead the rewrite.
+      if (!parent || parent.closest('[aria-hidden="true"], [data-no-read], script, style, button:not([data-read-through])')) return NodeFilter.FILTER_REJECT;
       return node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     },
   });

@@ -1,14 +1,16 @@
-import { checkSpeech, speak } from "@/server/voice/voice";
+import { checkSpeech, speak, spokenSentences } from "@/server/voice/voice";
 import { voiceCaller, voiceFailure } from "../shared";
 
-/** POST `{ text, voice: "female" | "male" }`; streams 16-bit mono PCM at 24 kHz while it is made. */
+/** POST `{ text, voice: "female" | "male", widget?: "bn" | "en" }` (widget: make the card text into sentences first); streams 16-bit mono PCM at 24 kHz while it is made. */
 export async function POST(request: Request) {
   const caller = await voiceCaller(request);
   if (caller instanceof Response) return caller;
   try {
     const body = await request.json().catch(() => null);
     const { text, voiceName } = checkSpeech(body?.text, body?.voice);
-    const audio = speak(text, voiceName, request.signal);
+    const widget = body?.widget === "bn" || body?.widget === "en" ? body.widget : null;
+    const words = widget ? await spokenSentences(text, widget) : text;
+    const audio = speak(words, voiceName, request.signal);
     // The first chunk is awaited here, so a failure before any audio still answers as JSON.
     const first = await audio.next();
     if (first.done) return request.signal.aborted ? new Response(null, { status: 499 }) : voiceFailure(new Error("no audio"), "Text to speech");
