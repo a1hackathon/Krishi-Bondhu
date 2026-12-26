@@ -5,7 +5,7 @@ export function AuthorAvatar({ url, fallback, className }: { url: string | null;
   if (url) {
     // Served by our authenticated route, so next/image optimisation does not apply.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" aria-hidden="true" className={`${className} object-cover`} />;
+    return <img loading="lazy" decoding="async" src={url} alt="" aria-hidden="true" className={`${className} object-cover`} />;
   }
   return <span aria-hidden="true" className={`${className} grid place-items-center`}>{fallback}</span>;
 }

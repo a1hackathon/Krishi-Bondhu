@@ -31,6 +31,7 @@ import { BackBar, firstLetter, iconButton } from "./community-ui";
 import { FriendsSection, MessagesSection, ThreadView, YourFriendsView } from "./community-social";
 import { timeAgo } from "@/components/farmer/community-feed";
 import { useReadAloud } from "@/components/voice/voice";
+import { LazyVideo } from "@/components/lazy-video";
 
 export type Section = "feed" | "friends" | "messages" | "profile" | "saved";
 const sections: { id: Section; icon: LucideIcon }[] = [
@@ -408,7 +409,7 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
             <button type="button" aria-label={post.group.name} onClick={() => links.onOpenGroup(post.group!.id)} className="block size-11 overflow-hidden rounded-xl bg-primary-soft outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {/* Static cover photo; the center part shows. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {post.group.coverUrl && <img src={post.group.coverUrl} alt="" className="size-full object-cover object-center" />}
+              {post.group.coverUrl && <img loading="lazy" decoding="async" src={post.group.coverUrl} alt="" className="size-full object-cover object-center" />}
             </button>
             <button type="button" aria-label={author.fullName} onClick={openAuthor} className="absolute -bottom-1.5 -right-1.5 rounded-full border-2 border-background outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {avatar("size-6 text-[0.65rem]")}
@@ -495,7 +496,7 @@ function MediaSlides({ media, onOpen }: { media: PostItem["media"]; onOpen?: () 
   const fit = onOpen ? (many ? "size-full object-cover" : "max-h-[32rem] object-cover") : (many ? "size-full object-contain" : "max-h-[75dvh] object-contain");
   const view = (m: PostItem["media"][number], i: number) =>
     m.type === "video" ? (
-      <video src={m.url} controls={!onOpen} muted={Boolean(onOpen)} autoPlay={!onOpen && i === 0} playsInline preload="metadata" aria-label={community("videoAlt")} className={`w-full bg-black ${fit}`} />
+      <LazyVideo src={m.url} controls={!onOpen} muted={Boolean(onOpen)} autoPlay={!onOpen && i === 0} playsInline preload="metadata" aria-label={community("videoAlt")} className={`w-full bg-black ${fit}`} />
     ) : (
       // Served by our authenticated route, so next/image optimization does not apply. White shows through transparent parts.
       // eslint-disable-next-line @next/next/no-img-element
@@ -724,7 +725,7 @@ function GroupView({ groupId, onBack, links }: { groupId: string; onBack: () => 
         header={() => (
           <div className="pb-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {group?.coverUrl ? <img src={group.coverUrl} alt="" className="aspect-[16/7] w-full object-cover" /> : <div className="aspect-[16/7] w-full bg-primary-soft" />}
+            {group?.coverUrl ? <img loading="lazy" decoding="async" src={group.coverUrl} alt="" className="aspect-[16/7] w-full object-cover" /> : <div className="aspect-[16/7] w-full bg-primary-soft" />}
             <div className="px-4 pt-3">
               <h2 className="text-xl font-bold">{group?.name}</h2>
               {group && (

@@ -134,7 +134,7 @@ export function ChatSheet({
                   {message.imageUrl && (
                     <a href={message.imageUrl} target="_blank" rel="noreferrer" className="mb-1.5 block">
                       {/* eslint-disable-next-line @next/next/no-img-element -- private, session-only image route */}
-                      <img src={message.imageUrl} alt={t("chatPhoto")} className="max-h-60 w-full rounded-xl object-cover" />
+                      <img loading="lazy" decoding="async" src={message.imageUrl} alt={t("chatPhoto")} className="max-h-60 w-full rounded-xl object-cover" />
                     </a>
                   )}
                   {message.body}

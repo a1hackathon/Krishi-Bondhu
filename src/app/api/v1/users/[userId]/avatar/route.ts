@@ -19,7 +19,8 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
   try {
     const avatar = await loadAuthorAvatar(user.id, id.data);
     if (!avatar) return new Response("Not found", { status: 404, headers });
-    return mediaResponse(request, avatar.mime, avatar.data, headers);
+    // A new avatar keeps the same address, so the browser keeps it only briefly; errors stay uncached.
+    return mediaResponse(request, avatar.mime, avatar.data, { ...headers, "Cache-Control": "private, max-age=300" });
   } catch (error) {
     logger.error("Failed to load profile picture.", { error: error instanceof Error ? error.message : "unknown" });
     return new Response("Unavailable", { status: 503, headers });

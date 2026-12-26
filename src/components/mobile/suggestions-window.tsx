@@ -12,6 +12,7 @@ import type { SuggestionItem } from "@/server/farmer/ai-types";
 import { isoDay } from "./task-order";
 import { fabClass } from "./window-toolbar";
 import { useReadAloud } from "@/components/voice/voice";
+import { LazyVideo } from "@/components/lazy-video";
 
 const cadences = ["ALL", "DAILY", "WEEKLY", "MONTHLY"] as const;
 type Cadence = (typeof cadences)[number];
@@ -119,7 +120,7 @@ export function SuggestionsWindow() {
               </button>
             </div>
             {item.videoUrl && (
-              <video src={item.videoUrl} controls playsInline preload="metadata" aria-label={item.title} className="aspect-video w-full bg-black" />
+              <LazyVideo src={item.videoUrl} controls playsInline preload="metadata" aria-label={item.title} className="aspect-video w-full bg-black" />
             )}
             {item.isActionable && (
               <button

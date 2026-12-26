@@ -19,7 +19,8 @@ export async function GET(request: Request, context: { params: Promise<{ message
   try {
     const image = await loadThreadMessageImage(user.id, id.data);
     if (!image) return new Response("Not found", { status: 404, headers });
-    return mediaResponse(request, image.mime, image.data, headers);
+    // Stored media never changes after upload, so the browser keeps it; errors stay uncached.
+    return mediaResponse(request, image.mime, image.data, { ...headers, "Cache-Control": "private, max-age=86400, immutable" });
   } catch (error) {
     logger.error("Failed to load chat photo.", { error: error instanceof Error ? error.message : "unknown" });
     return new Response("Unavailable", { status: 503, headers });

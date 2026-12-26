@@ -8,6 +8,7 @@ import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import { SectionError, useSection } from "@/components/farmer/farmer-shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SavedItem } from "@/server/farmer/saved";
+import { LazyVideo } from "@/components/lazy-video";
 
 
 const kinds = ["all", "post", "suggestion"] as const;
@@ -57,7 +58,7 @@ function SavedTile({ item, aiName, videoLabel, onOpen }: { item: SavedItem; aiNa
         {item.imageUrl && item.mediaType === "video" && (
           <>
             {/* The browser draws the first frame as the thumbnail; "#t=0.1" skips a blank opening frame. */}
-            <video src={`${item.imageUrl}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0 size-full bg-black object-cover" />
+            <LazyVideo src={`${item.imageUrl}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0 size-full bg-black object-cover" />
             <span className="absolute left-1/2 top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white">
               <Play aria-hidden="true" className="ml-0.5 size-5 fill-current" />
               <span className="sr-only">{videoLabel}</span>
@@ -67,7 +68,7 @@ function SavedTile({ item, aiName, videoLabel, onOpen }: { item: SavedItem; aiNa
         {item.imageUrl && item.mediaType !== "video" && (
           // Served by our authenticated route, so next/image optimisation does not apply.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt="" className="absolute inset-0 size-full object-cover" />
+          <img loading="lazy" decoding="async" src={item.imageUrl} alt="" className="absolute inset-0 size-full object-cover" />
         )}
         {!item.imageUrl && (
           <p className="absolute inset-0 overflow-hidden whitespace-pre-line px-3 pb-3 pt-12 text-sm leading-snug [mask-image:linear-gradient(to_bottom,black_75%,transparent)]">{item.text}</p>

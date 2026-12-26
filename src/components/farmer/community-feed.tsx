@@ -16,6 +16,7 @@ import type { NotificationItem, PostItem } from "@/server/community/community";
 import { AuthorContactDialog, CommentsSheet, FriendRequestButtons, ReportDialog } from "@/components/farmer/community-dialogs";
 import { ComposeDialog } from "@/components/farmer/community-compose";
 import { useNotificationText } from "@/components/mobile/notifications-button";
+import { LazyVideo } from "@/components/lazy-video";
 
 function initials(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -261,7 +262,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground">{post.body}</p>
 
                 {post.imageUrl && post.mediaType === "video" && (
-                  <video src={post.imageUrl} controls playsInline preload="metadata" aria-label={t("videoAlt")} className="mt-3 max-h-96 w-full rounded-xl border border-border bg-black" />
+                  <LazyVideo src={post.imageUrl} controls playsInline preload="metadata" aria-label={t("videoAlt")} className="mt-3 max-h-96 w-full rounded-xl border border-border bg-black" />
                 )}
                 {post.imageUrl && post.mediaType !== "video" && (
                   // Served by our authenticated route, so next/image optimization does not apply.
