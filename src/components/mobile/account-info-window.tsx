@@ -7,7 +7,9 @@ import { LocationPicker, type LocationSelection } from "@/components/location-pi
 import { inputClass } from "@/components/farmer/farmer-shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { loadLocationOptionsAction, updateProfileLocationAction, updateProfileNameAction } from "@/app/[locale]/workspace-actions";
+import { deleteAccountAction, loadLocationOptionsAction, updateProfileLocationAction, updateProfileNameAction } from "@/app/[locale]/workspace-actions";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { Trash2 } from "lucide-react";
 import type { LocationData } from "@/server/location/types";
 import type { AccountProfile } from "@/server/profile";
 import { MicField } from "@/components/voice/voice";
@@ -110,6 +112,8 @@ export function AccountInfoWindow({ profile }: { profile: AccountProfile }) {
         )}
       </Section>
 
+      {profile.role === "FARMER" && <DeleteAccount />}
+
       {dirty && (
         <div role="region" aria-label={t("saveChanges")} className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 px-4 lg:px-8 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in lg:bottom-6 lg:left-[18rem]">
           <div className="mx-auto flex max-w-lg flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-[0_12px_32px_-8px_oklch(0.3_0.04_140/0.4)] lg:max-w-2xl">
@@ -161,4 +165,40 @@ export function selectionFromProfile(profile: AccountProfile): LocationSelection
         areaId: location.areaId === null ? "" : String(location.areaId),
       }
     : { divisionId: "", districtId: "", upazilaId: "", areaId: "" };
+}
+
+/** Delete account, at the bottom of Account info, after a confirmation (farmers only). */
+function DeleteAccount() {
+  const t = useTranslations("profileMobile");
+  const locale = useLocale();
+  const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const remove = () => startTransition(async () => {
+    const res = await deleteAccountAction(locale);
+    if (res && !res.ok) setFailed(true);
+  });
+  return (
+    <section className="rounded-3xl border border-destructive/30 bg-destructive-soft/40 p-5">
+      <h2 className="text-base font-bold text-destructive">{t("deleteAccount")}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{t("deleteBody")}</p>
+      <Button type="button" variant="destructive" className="mt-4" onClick={() => { setFailed(false); setConfirming(true); }}>
+        <Trash2 aria-hidden="true" />{t("deleteAccount")}
+      </Button>
+      <DialogPrimitive.Root open={confirming} onOpenChange={(open) => { if (!pending) setConfirming(open); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(90vw,24rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-card p-6 shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95">
+            <DialogPrimitive.Title className="text-lg font-bold">{t("deleteTitle")}</DialogPrimitive.Title>
+            <DialogPrimitive.Description className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("deleteBody")}</DialogPrimitive.Description>
+            {failed && <p role="alert" className="mt-3 text-sm text-destructive">{t("deleteFailed")}</p>}
+            <div className="mt-6 flex justify-end gap-2">
+              <DialogPrimitive.Close asChild><Button type="button" variant="outline" disabled={pending}>{t("cancel")}</Button></DialogPrimitive.Close>
+              <Button type="button" variant="destructive" disabled={pending} onClick={remove}>{t("deleteConfirm")}</Button>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    </section>
+  );
 }

@@ -8,7 +8,7 @@ import { logger } from "@/server/logger";
 import { dhakaDateKey } from "@/server/consult/schedule";
 import { syncStageTasks } from "@/server/farmer/crop-stage-tasks";
 import {
-  addComment, createCommunityPost, detectMediaMime, listComments, listCommunityPosts, loadAuthorSummary, listNotifications,
+  addComment, createCommunityPost, deleteCommunityPost, detectMediaMime, editCommunityPost, searchCommunityPeople, listComments, listCommunityPosts, loadAuthorSummary, listNotifications,
   loadAuthorContact, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, markNotificationsRead, reportPost, setPostLiked,
   type AuthorContact, type AuthorSummary, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
 } from "@/server/community/community";
@@ -27,7 +27,9 @@ const messages = {
   en: {
     origin: "This request could not be verified. Refresh and try again.",
     session: "Your session has ended. Sign in again.",
-    farmerOnly: "Only Farmer accounts can use the community.",
+    farmerOnly: "Only Farmer and Krishi Doctor accounts can use the community.",
+    postEdited: "Your post has been updated.",
+    postDeleted: "Your post has been deleted.",
     invalid: "Check the highlighted fields and try again.",
     posted: "Your post has been shared.",
     commented: "Your comment has been added.",
@@ -42,7 +44,9 @@ const messages = {
   bn: {
     origin: "অনুরোধটি যাচাই করা যায়নি। পৃষ্ঠাটি রিফ্রেশ করে আবার চেষ্টা করুন।",
     session: "আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার সাইন ইন করুন।",
-    farmerOnly: "শুধুমাত্র কৃষক অ্যাকাউন্ট কমিউনিটিতে অংশ নিতে পারবে।",
+    farmerOnly: "শুধুমাত্র কৃষক ও কৃষি ডাক্তার অ্যাকাউন্ট কমিউনিটিতে অংশ নিতে পারবে।",
+    postEdited: "আপনার পোস্ট বদলানো হয়েছে।",
+    postDeleted: "আপনার পোস্ট মুছে ফেলা হয়েছে।",
     invalid: "চিহ্নিত ঘরগুলো দেখে আবার চেষ্টা করুন।",
     posted: "আপনার পোস্ট প্রকাশ হয়েছে।",
     commented: "আপনার মন্তব্য যোগ হয়েছে।",
@@ -62,6 +66,7 @@ function copyFor(locale: string) {
 
 // A post may be only a photo or video; text-only posts need at least one character (checked after the file).
 const postBodySchema = z.string().trim().max(500);
+const searchSchema = z.string().trim().min(2).max(60);
 const commentBodySchema = z.string().trim().min(1).max(300);
 const reasonSchema = z.string().trim().max(300).transform((value) => value || null);
 const uuidSchema = z.string().uuid();
@@ -70,11 +75,11 @@ async function canMutate(): Promise<boolean> {
   return isSameOriginAction(await headers());
 }
 
-/** Resolves the signed-in Farmer, or the reason the request was refused. */
+/** Resolves the signed-in community member (a Farmer or Krishi Doctor; RLS also requires a verified doctor), or the reason it was refused. */
 async function currentFarmer(): Promise<{ id: string } | "session" | "role"> {
   const user = await getCurrentUser();
   if (!user) return "session";
-  if (user.role !== "FARMER") return "role";
+  if (user.role !== "FARMER" && user.role !== "OFFICER") return "role";
   return { id: user.id };
 }
 
@@ -82,7 +87,7 @@ function refusal(t: ReturnType<typeof copyFor>, reason: "session" | "role"): Com
   return { ok: false, message: reason === "session" ? t.session : t.farmerOnly };
 }
 
-export async function loadCommunityFeedAction(before?: string, groupId?: string, authorId?: string, postId?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
+export async function loadCommunityFeedAction(before?: string, groupId?: string, authorId?: string, postId?: string, query?: string): Promise<CommunitySectionResult<{ items: PostItem[]; nextCursor: string | null }>> {
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return { ok: false };
   const cursor = before ? z.string().datetime().safeParse(before) : null;
@@ -93,8 +98,10 @@ export async function loadCommunityFeedAction(before?: string, groupId?: string,
   if (author && !author.success) return { ok: false };
   const post = postId ? uuidSchema.safeParse(postId) : null;
   if (post && !post.success) return { ok: false };
+  const search = query ? searchSchema.safeParse(query) : null;
+  if (search && !search.success) return { ok: false };
   try {
-    return { ok: true, data: await listCommunityPosts(farmer.id, { before: cursor?.data, groupId: group?.data, authorId: author?.data, postId: post?.data }) };
+    return { ok: true, data: await listCommunityPosts(farmer.id, { before: cursor?.data, groupId: group?.data, authorId: author?.data, postId: post?.data, query: search?.data }) };
   } catch (error) {
     logger.error("Failed to load community feed.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false };
@@ -368,3 +375,43 @@ export async function sendDirectMessageAction(otherId: unknown, body: unknown): 
   return asFarmer("send message", true, (me) => (me === id.data ? Promise.reject(new Error("self")) : sendDirectMessage(me, id.data, text.data)));
 }
 
+
+/** People whose name contains the words, for Community search. */
+export async function searchCommunityPeopleAction(query: unknown): Promise<CommunitySectionResult<AuthorSummary[]>> {
+  const search = searchSchema.safeParse(query);
+  if (!search.success) return { ok: false };
+  return asFarmer("search people", false, (memberId) => searchCommunityPeople(memberId, search.data));
+}
+
+/** Changes the text of the caller's own post. */
+export async function editCommunityPostAction(postId: unknown, body: unknown, locale: string): Promise<CommunityActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const id = uuidSchema.safeParse(postId);
+  const text = postBodySchema.safeParse(body);
+  if (!id.success || !text.success || !text.data) return { ok: false, message: t.invalid };
+  const member = await currentFarmer();
+  if (typeof member === "string") return refusal(t, member);
+  try {
+    return (await editCommunityPost(member.id, id.data, text.data)) ? { ok: true, message: t.postEdited } : { ok: false, message: t.failed };
+  } catch (error) {
+    logger.error("Failed to edit community post.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+
+/** Deletes the caller's own post. */
+export async function deleteCommunityPostAction(postId: unknown, locale: string): Promise<CommunityActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const id = uuidSchema.safeParse(postId);
+  if (!id.success) return { ok: false, message: t.invalid };
+  const member = await currentFarmer();
+  if (typeof member === "string") return refusal(t, member);
+  try {
+    return (await deleteCommunityPost(member.id, id.data)) ? { ok: true, message: t.postDeleted } : { ok: false, message: t.failed };
+  } catch (error) {
+    logger.error("Failed to delete community post.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}

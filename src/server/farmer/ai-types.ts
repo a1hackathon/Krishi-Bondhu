@@ -45,6 +45,8 @@ export type SuggestionItem = {
   saved: boolean;
   /** Set for a video suggestion: the video plays under the description. */
   videoUrl: string | null;
+  /** Set for a seasonal crop guide: details shown under the description. */
+  guide?: { startsInDays: number; fertilizer: string; steps: string; where: string } | null;
 };
 
 export type ConversationSummary = {

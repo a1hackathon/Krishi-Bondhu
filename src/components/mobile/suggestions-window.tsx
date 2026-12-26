@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bookmark, Lightbulb, Plus, RefreshCw } from "lucide-react";
+import { Bookmark, Lightbulb, Plus, RefreshCw, CalendarDays, FlaskConical, Sprout, Store } from "lucide-react";
 import { loadSuggestionsAction, refreshSuggestionsAction, setSavedAction } from "@/app/[locale]/farmer-actions";
 import { AddTaskDialog } from "@/components/farmer/task-and-cashflow-cards";
 import { SectionError, useSection } from "@/components/farmer/farmer-shared";
@@ -89,8 +89,24 @@ export function SuggestionsWindow() {
           <article key={item.id} {...read(`tip-${item.id}`)} className={`overflow-hidden ${item.videoUrl ? "pt-5" : "p-5"} ${tipStyle.card}`}>
             <div className={`flex items-start gap-3 ${item.videoUrl ? "px-5 pb-4" : ""}`}>
               <div className="min-w-0 flex-1">
+                {item.guide && (
+                  <p className={`mb-1 inline-flex items-center gap-1 rounded-full bg-black/5 px-2.5 py-0.5 text-xs font-semibold dark:bg-white/10 ${tipStyle.accent}`}>
+                    <CalendarDays aria-hidden="true" className="size-3.5" />
+                    {item.guide.startsInDays === 0 ? t("guideNow") : t("guideSoon", { days: item.guide.startsInDays })}
+                  </p>
+                )}
                 <h3 className={`text-base font-bold leading-snug ${tipStyle.accent}`}>{item.title}</h3>
                 {item.description && <p className="mt-1.5 text-sm leading-relaxed">{item.description}</p>}
+                {item.guide && (
+                  <dl className="mt-3 space-y-3 text-sm leading-relaxed">
+                    {([["guideFertilizer", item.guide.fertilizer, FlaskConical], ["guideSteps", item.guide.steps, Sprout], ["guideWhere", item.guide.where, Store]] as const).map(([label, text, Icon]) => (
+                      <div key={label} className="rounded-2xl bg-black/[0.035] p-3 dark:bg-white/5">
+                        <dt className={`flex items-center gap-1.5 font-semibold ${tipStyle.accent}`}><Icon aria-hidden="true" className="size-4" />{t(label)}</dt>
+                        <dd className="mt-1">{text}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
               <button
                 type="button"

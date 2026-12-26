@@ -98,6 +98,11 @@ function Suggestions({ initial, onOpenUser }: { initial: FriendSuggestion[]; onO
     setFailed(res.ok ? null : id);
     if (res.ok) setSent((s) => new Set(s).add(id));
   });
+  const cancel = (id: string) => startTransition(async () => {
+    const res = await friendAction(id, "remove");
+    setFailed(res.ok ? null : id);
+    if (res.ok) setSent((s) => { const next = new Set(s); next.delete(id); return next; });
+  });
   const remove = (id: string) => startTransition(async () => {
     const res = await dismissFriendSuggestionAction(id);
     setFailed(res.ok ? null : id);
@@ -112,7 +117,10 @@ function Suggestions({ initial, onOpenUser }: { initial: FriendSuggestion[]; onO
         <PersonRow key={p.id} person={p} detail={reason(p)} onOpen={() => onOpenUser(p.id)}>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {sent.has(p.id) ? (
-              <p className="text-xs font-semibold text-primary">{community("requestSent")}</p>
+              <>
+                <p className="text-xs font-semibold text-primary">{community("requestSent")}</p>
+                <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => cancel(p.id)}>{community("cancelRequestShort")}</Button>
+              </>
             ) : (
               <>
                 <Button type="button" size="sm" disabled={pending} onClick={() => add(p.id)}>{community("addFriend")}</Button>

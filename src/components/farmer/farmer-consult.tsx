@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, ChevronRight, MapPin, MessageCircle, Phone, X } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, MapPin, MessageCircle, Phone, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +17,6 @@ import { MicField } from "@/components/voice/voice";
 const SPECIALTY_FILTERS: Specialty[] = ["CROP_DOCTOR", "SOIL_FERTILIZER", "LIVESTOCK", "MARKET_ADVICE"];
 const REASON_MIN = 10;
 const REASON_MAX = 300;
-const LOCATION_MAX = 120;
 
 type Filter = "all" | "active" | Specialty;
 type Data = { experts: ExpertCard[]; consultations: ConsultationItem[] };
@@ -265,20 +264,16 @@ function BookingDialog({
   onBooked: (message: string) => void | Promise<void>;
 }) {
   const t = useTranslations("consult");
-  const slotId = useId();
   const callId = useId();
   const reasonId = useId();
-  const locationId = useId();
   const [slot, setSlot] = useState(expert.slots[0] ?? "");
   const [callType, setCallType] = useState<"CALL" | "VISIT">(expert.modes[0] ?? "CALL");
-  const [location, setLocation] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
   const reasonLength = reason.trim().length;
-  const locationOk = callType === "CALL" || (location.trim().length >= 3 && location.trim().length <= LOCATION_MAX);
-  const valid = Boolean(slot) && locationOk && reasonLength >= REASON_MIN && reasonLength <= REASON_MAX;
+  const valid = Boolean(slot) && reasonLength >= REASON_MIN && reasonLength <= REASON_MAX;
 
   function submit() {
     if (!valid) return setError(t("invalidBooking"));
@@ -288,7 +283,6 @@ function BookingDialog({
         officerId: expert.id,
         startsAt: slot,
         callType,
-        location: callType === "VISIT" ? location.trim() : undefined,
         reason: reason.trim(),
       }, locale);
       if (res.ok) await onBooked(res.message);
@@ -302,6 +296,8 @@ function BookingDialog({
     const key = dhakaDateKey(iso);
     groups.set(key, [...(groups.get(key) ?? []), iso]);
   }
+  const [day, setDay] = useState(() => (expert.slots[0] ? dhakaDateKey(expert.slots[0]) : ""));
+  const daySlots = groups.get(day) ?? [];
 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
@@ -319,17 +315,44 @@ function BookingDialog({
           </div>
 
           <div className="mt-5 space-y-5">
-            <div>
-              <label htmlFor={slotId} className="text-sm font-medium">{t("chooseSlot")}</label>
-              <select id={slotId} value={slot} onChange={(event) => setSlot(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input bg-field px-3 text-sm">
-                {Array.from(groups.entries()).map(([day, starts]) => (
-                  <optgroup key={day} label={formatDhakaDay(starts[0], locale)}>
-                    {starts.map((iso) => <option key={iso} value={iso}>{formatDhakaTime(iso, locale)}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-muted-foreground">{t("timeZoneNote")}</p>
-            </div>
+            <section aria-label={t("availability")} className="rounded-2xl bg-primary-soft/60 p-4">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-primary"><Clock aria-hidden="true" className="size-4" />{t("availability")}</p>
+              <ul className="mt-1.5 space-y-0.5 text-sm">
+                {availabilityLines(expert.hours, locale).map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </section>
+
+            {groups.size === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t("noSlots")}</p>
+            ) : (
+              <>
+                <fieldset>
+                  <legend className="text-sm font-medium">{t("chooseDay")}</legend>
+                  <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                    {Array.from(groups.entries()).map(([key, starts]) => (
+                      <button key={key} type="button" aria-pressed={day === key}
+                        onClick={() => { setDay(key); setSlot(starts[0]); }}
+                        className={`shrink-0 rounded-2xl border px-3 py-2 text-center text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${day === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}>
+                        <span className="block font-semibold">{formatDhakaDay(starts[0], locale)}</span>
+                        <span className="block text-xs opacity-80">{t("slotCount", { count: starts.length })}</span>
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="text-sm font-medium">{t("chooseSlot")}</legend>
+                  <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {daySlots.map((iso) => (
+                      <button key={iso} type="button" aria-pressed={slot === iso} onClick={() => setSlot(iso)}
+                        className={`min-h-11 rounded-xl border text-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring ${slot === iso ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}>
+                        {formatDhakaTime(iso, locale)}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("timeZoneNote")}</p>
+                </fieldset>
+              </>
+            )}
 
             <fieldset>
               <legend className="text-sm font-medium">{t("callTypeLabel")}</legend>
@@ -344,10 +367,10 @@ function BookingDialog({
               </div>
             </fieldset>
 
-            {callType === "VISIT" && (
-              <div>
-                <label htmlFor={locationId} className="text-sm font-medium">{t("visitLocation")}</label>
-                <MicField className="mt-1"><input id={locationId} value={location} maxLength={LOCATION_MAX} onChange={(event) => setLocation(event.target.value)} className="min-h-11 w-full rounded-xl border border-input bg-field px-3 text-sm" /></MicField>
+            {callType === "VISIT" && expert.office && (
+              <div className="flex items-start gap-2 rounded-2xl bg-muted p-3 text-sm">
+                <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                <p><span className="font-semibold">{t("visitAt")}</span> {expert.office}</p>
               </div>
             )}
 
@@ -427,3 +450,20 @@ function HistoryDialog({
 }
 
 export { BookingDialog, StatusBadge, EmptyCard, SectionError };
+
+/** "Sun – Thu: 9:00 AM – 1:00 PM" lines from weekly windows; days with the same hours are joined. */
+export function availabilityLines(hours: { weekday: number; startMinute: number; endMinute: number }[], locale: string): string[] {
+  const dayName = (weekday: number) => new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + weekday)));
+  const time = (minute: number) => new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+  const byHours = new Map<string, number[]>();
+  for (const window of hours) {
+    const key = `${time(window.startMinute)} – ${time(window.endMinute)}`;
+    byHours.set(key, [...(byHours.get(key) ?? []), window.weekday]);
+  }
+  return Array.from(byHours.entries()).map(([range, days]) => {
+    const sorted = [...new Set(days)].sort((a, b) => a - b);
+    const consecutive = sorted.length > 2 && sorted.every((d, i) => i === 0 || d === sorted[i - 1] + 1);
+    const names = consecutive ? `${dayName(sorted[0])} – ${dayName(sorted[sorted.length - 1])}` : sorted.map(dayName).join(", ");
+    return `${names}: ${range}`;
+  });
+}

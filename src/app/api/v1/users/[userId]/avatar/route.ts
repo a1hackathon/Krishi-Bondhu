@@ -14,7 +14,7 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
   if (!id.success) return new Response("Not found", { status: 404, headers });
 
   const user = await getCurrentUser();
-  if (!user || user.role !== "FARMER") return new Response("Not found", { status: 404, headers });
+  if (!user || (user.role !== "FARMER" && user.role !== "OFFICER")) return new Response("Not found", { status: 404, headers });
 
   try {
     const avatar = await loadAuthorAvatar(user.id, id.data);

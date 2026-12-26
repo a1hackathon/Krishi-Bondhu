@@ -29,6 +29,14 @@
     "noAreasForUpazila": "এই উপজেলার জন্য এলাকা দেওয়া নেই। শুধু উপজেলা নির্বাচন করলেই হবে।"
   },
   "consult": {
+    "availability": "যে সময় পাওয়া যাবে",
+    "chooseDay": "দিন বেছে নিন",
+    "slotCount": "{count}টি সময় খালি",
+    "visitAt": "দেখা করার জায়গা:",
+    "photoAdd": "ছবি যোগ করুন",
+    "photoRemove": "ছবি বাদ দিন",
+    "photoInvalid": "২ মেগাবাইটের মধ্যে JPEG, PNG বা WebP ছবি বেছে নিন।",
+    "chatPhoto": "চ্যাটের ছবি",
     "title": "কৃষি ডাক্তারের পরামর্শ",
     "subtitle": "যাচাইকৃত কৃষি ডাক্তারের সঙ্গে কল বা সাক্ষাতের সময় বুক করুন, অথবা মেসেজ করুন।",
     "filterLabel": "কৃষি ডাক্তার ফিল্টার",
@@ -111,6 +119,12 @@
     "home": "হোম", "suggestions": "টিপস", "community": "পরিবার", "consult": "পরামর্শ", "assistant": "কৃষি এআই", "defaultPlace": "ঢাকা", "weatherUnavailable": "আবহাওয়া পাওয়া যায়নি", "notifications": "বিজ্ঞপ্তি", "menu": "মেনু", "allAlerts": "সতর্কতা", "activeNow": "এখন চলছে", "hasFinished": "শেষ হয়ে গেছে", "noActiveAlerts": "এই মুহূর্তে কোনো সক্রিয় সতর্কতা নেই।", "noFinishedAlerts": "এখনো কোনো সতর্কতা শেষ হয়নি।", "alertsLoadFailed": "সতর্কতা লোড করা যায়নি।", "appName": "কৃষি বন্ধু", "version": "সংস্করণ {version}", "closeMenu": "মেনু বন্ধ করুন", "tasks": "কাজসমূহ", "you": "আমি", "loading": "লোড হচ্ছে"
   },
   "workspace": {
+    "searchPhone": "ফোন নম্বর দিয়ে খুঁজুন",
+    "searchPhoneHint": "ফোন নম্বরের অন্তত ৩টি সংখ্যা লিখুন।",
+    "noPhoneMatch": "{phone} আছে এমন ফোন নম্বরের কোনো কৃষক বা কৃষি ডাক্তার নেই।",
+    "reportDelete": "পোস্ট মুছুন",
+    "reportDeleteConfirm": "হ্যাঁ, পোস্ট মুছুন",
+    "reportDeleteHelp": "পোস্ট, এর লাইক, মন্তব্য ও রিপোর্ট সবার জন্য মুছে যাবে।",
     "adminHello": "শুভেচ্ছা, {name}",
     "adminAllClear": "আপনার জন্য কিছু অপেক্ষায় নেই",
     "adminWaiting": "{count, plural, other {#টি বিষয় আপনার দেখার অপেক্ষায়}}",
@@ -154,6 +168,11 @@
     "sectionError": "এই অংশটি লোড করা যায়নি", "retry": "আবার চেষ্টা", "loading": "লোড হচ্ছে…", "saving": "সংরক্ষণ হচ্ছে…", "save": "সংরক্ষণ", "cancel": "বাতিল", "close": "বন্ধ করুন"
   },
   "suggestions": {
+    "guideNow": "এখনই সময়",
+    "guideSoon": "{days} দিন পর শুরু",
+    "guideFertilizer": "সার",
+    "guideSteps": "কীভাবে করবেন",
+    "guideWhere": "কোথায় পাবেন",
     "tipOfTheDay": "আজকের সেরা টিপস",
     "save": "সংরক্ষণ করুন",
     "unsave": "সংরক্ষিত থেকে সরান",
@@ -177,6 +196,9 @@
     "dueDate": "শেষ তারিখ"
   },
   "community": {
+    "cancelRequestShort": "অনুরোধ বাদ দিন",
+    "postEdited": "আপনার পোস্ট বদলানো হয়েছে।",
+    "postDeleted": "আপনার পোস্ট মুছে ফেলা হয়েছে।",
     "save": "পোস্ট সংরক্ষণ করুন",
     "unsave": "সংরক্ষিত থেকে পোস্ট সরান",
     "title": "কমিউনিটি",
@@ -284,7 +306,7 @@
     "savedEmpty": "এখনো কিছু সংরক্ষণ করা হয়নি। পোস্ট বা টিপসের বুকমার্কে চাপ দিয়ে সংরক্ষণ করুন।",
     "krishiAi": "কৃষি এআই", "savedPost": "সংরক্ষিত পোস্ট", "language": "ভাষা", "theme": "অ্যাপ থিম", "postBy": "{name} এর পোস্ট", "tipBy": "কৃষি এআই এর টিপস", "back": "ফিরে যান", "unsave": "সংরক্ষিত থেকে সরান", "video": "ভিডিও"
   },
-  "communityMobile": { "chatWith": "{name}-এর সাথে চ্যাট", "unfriendName": "{name}-কে আনফ্রেন্ড করুন", "unfriendTitle": "{name}-কে আনফ্রেন্ড করবেন?", "unfriendBody": "আপনারা আর বন্ধু থাকবেন না। পরে আবার বন্ধুত্বের অনুরোধ পাঠাতে পারবেন।", "unfriend": "আনফ্রেন্ড", "cancel": "বাতিল", 
+  "communityMobile": {"searchCommunity": "কমিউনিটিতে খুঁজুন", "searchHint": "মানুষ ও পোস্ট খুঁজতে অন্তত ২টি অক্ষর লিখুন।", "searchPeople": "মানুষ", "searchPosts": "পোস্ট", "editPost": "পোস্ট এডিট করুন", "deletePost": "পোস্ট মুছে ফেলুন", "deletePostTitle": "পোস্টটি মুছে ফেলবেন?", "deletePostBody": "পোস্ট, এর লাইক ও মন্তব্য মুছে যাবে। এটি আর ফেরানো যাবে না।", "postText": "পোস্টের লেখা", "edited": "এডিট করা",  "chatWith": "{name}-এর সাথে চ্যাট", "unfriendName": "{name}-কে আনফ্রেন্ড করুন", "unfriendTitle": "{name}-কে আনফ্রেন্ড করবেন?", "unfriendBody": "আপনারা আর বন্ধু থাকবেন না। পরে আবার বন্ধুত্বের অনুরোধ পাঠাতে পারবেন।", "unfriend": "আনফ্রেন্ড", "cancel": "বাতিল", 
     "sections": "কমিউনিটির অংশ",
     "feed": "ফিড",
     "friends": "বন্ধুরা",

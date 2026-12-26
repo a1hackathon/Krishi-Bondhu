@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Phone, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
+import { Phone, ShieldCheck, UserCheck, UserX, UserPlus } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -308,9 +308,13 @@ export function FriendButton({ userId }: { userId: string }) {
         </Button>
       )}
       {status === "outgoing" && (
-        <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => run("remove")} aria-label={t("cancelRequest")}>
-          {t("requestSent")}
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-primary">{t("requestSent")}</span>
+          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run("remove")}>
+            <UserX aria-hidden="true" className="size-4" />
+            {t("cancelRequestShort")}
+          </Button>
+        </div>
       )}
       {status === "incoming" && (
         <Button type="button" size="sm" disabled={pending} onClick={() => run("accept")}>

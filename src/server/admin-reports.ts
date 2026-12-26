@@ -104,6 +104,14 @@ export async function resolveReport(adminId: string, postId: string): Promise<nu
   return Number(rows[0]?.count ?? 0);
 }
 
+/** Deletes a reported post with its likes, comments and reports; the moderation log keeps a DELETE row. */
+export async function deleteReportedPost(adminId: string, postId: string): Promise<boolean> {
+  const rows = await withAuthRlsContext({ userId: adminId }, (tx) => tx.$queryRaw<{ ok: boolean }[]>`
+    SELECT admin_delete_post(${postId}::uuid) AS ok
+  `);
+  return rows[0]?.ok === true;
+}
+
 export async function openReportCount(adminId: string): Promise<number> {
   const rows = await withAuthRlsContext({ userId: adminId }, (tx) => tx.$queryRaw<{ count: number }[]>`
     SELECT admin_open_report_count() AS count

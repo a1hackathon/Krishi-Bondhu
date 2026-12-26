@@ -15,7 +15,7 @@ export async function GET(request: Request, context: { params: Promise<{ postId:
   if (!id.success || !index.success) return new Response("Not found", { status: 404, headers });
 
   const user = await getCurrentUser();
-  if (!user || user.role !== "FARMER") return new Response("Not found", { status: 404, headers });
+  if (!user || (user.role !== "FARMER" && user.role !== "OFFICER")) return new Response("Not found", { status: 404, headers });
 
   try {
     const image = await loadPostImage(user.id, id.data, index.data);

@@ -31,12 +31,13 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- Officer: a verified expert with a profile and weekly availability.
 -- ---------------------------------------------------------------------------
-INSERT INTO "expert_profiles" ("userId", "title", "specialties", "feeTaka")
-SELECT officer, 'কৃষি ডাক্তার, উপজেলা কৃষি অফিস', '{CROP_DOCTOR,MARKET_ADVICE}', 0 FROM demo_ids
+INSERT INTO "expert_profiles" ("userId", "title", "specialties", "feeTaka", "office")
+SELECT officer, 'কৃষি ডাক্তার, উপজেলা কৃষি অফিস', '{CROP_DOCTOR,MARKET_ADVICE}', 0, 'উপজেলা কৃষি অফিস, ধামরাই, ঢাকা' FROM demo_ids
 ON CONFLICT ("userId") DO UPDATE SET
   "title" = EXCLUDED."title",
   "specialties" = EXCLUDED."specialties",
-  "feeTaka" = EXCLUDED."feeTaka";
+  "feeTaka" = EXCLUDED."feeTaka",
+  "office" = EXCLUDED."office";
 
 DELETE FROM "expert_weekly_hours" WHERE "userId" = (SELECT officer FROM demo_ids);
 

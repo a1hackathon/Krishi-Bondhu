@@ -15,6 +15,8 @@ export type PostItem = {
   id: string;
   body: string;
   createdAt: string;
+  /** When the author last changed the text, or null. */
+  editedAt: string | null;
   author: AuthorSummary;
   isOwn: boolean;
   /** Photo or video URL; see mediaType. */
@@ -98,19 +100,41 @@ async function loadAuthorContactRow(tx: Parameters<Parameters<typeof withAuthRls
   return rows[0];
 }
 
-export function summarize(row: AuthorRow | undefined): AuthorSummary {
-  const id = row?.id ?? "";
-  return { id, fullName: row?.fullName ?? "Farmer", isExpert: row?.isExpert ?? false, avatarUrl: row?.hasAvatar ? `/api/v1/users/${id}/avatar` : null };
+/** A Krishi Doctor's name always starts with Dr. (ডা. for a Bangla name), so members can tell doctors apart. */
+export function doctorName(fullName: string): string {
+  if (/^\s*(dr\.?|ডা\.|ডাঃ|ডাক্তার)(\s|$)/i.test(fullName)) return fullName;
+  return `${/[\u0980-\u09FF]/.test(fullName) ? "ডা." : "Dr."} ${fullName}`;
 }
 
-/** Newest posts first; with groupId, only that group's posts; with authorId, that farmer's; with postId, that one post. */
+export function summarize(row: AuthorRow | undefined): AuthorSummary {
+  const id = row?.id ?? "";
+  const name = row?.fullName ?? "Farmer";
+  return { id, fullName: row?.isExpert ? doctorName(name) : name, isExpert: row?.isExpert ?? false, avatarUrl: row?.hasAvatar ? `/api/v1/users/${id}/avatar` : null };
+}
+
+/** Members whose name contains the words, for Community search. */
+export async function searchCommunityPeople(userId: string, query: string): Promise<AuthorSummary[]> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const rows = await tx.$queryRaw<AuthorRow[]>`SELECT * FROM community_search_people(${query})`;
+    return rows.map(summarize);
+  });
+}
+
+/**
+ * Newest posts first; with groupId, only that group's posts; with authorId, that member's; with postId, that one post;
+ * with query, posts whose text or author's name contains it.
+ */
 export async function listCommunityPosts(
   userId: string,
-  { before, groupId, authorId, postId }: { before?: string; groupId?: string; authorId?: string; postId?: string } = {},
+  { before, groupId, authorId, postId, query }: { before?: string; groupId?: string; authorId?: string; postId?: string; query?: string } = {},
 ): Promise<{ items: PostItem[]; nextCursor: string | null }> {
   return withAuthRlsContext({ userId }, async (tx) => {
+    const matchingAuthors = query ? (await tx.$queryRaw<AuthorRow[]>`SELECT * FROM community_search_people(${query})`).map((row) => row.id) : [];
     const rows = await tx.communityPost.findMany({
-      where: { ...(before ? { createdAt: { lt: new Date(before) } } : {}), ...(groupId ? { groupId } : {}), ...(authorId ? { authorId } : {}), ...(postId ? { id: postId } : {}) },
+      where: {
+        ...(before ? { createdAt: { lt: new Date(before) } } : {}), ...(groupId ? { groupId } : {}), ...(authorId ? { authorId } : {}), ...(postId ? { id: postId } : {}),
+        ...(query ? { OR: [{ body: { contains: query, mode: "insensitive" as const } }, { authorId: { in: matchingAuthors } }] } : {}),
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: POST_PAGE_SIZE + 1,
       select: {
@@ -119,6 +143,7 @@ export async function listCommunityPosts(
         body: true,
         imageMime: true,
         createdAt: true,
+        editedAt: true,
         _count: { select: { likes: true, comments: true } },
         likes: { where: { userId }, select: { userId: true } },
         reports: { where: { reporterId: userId }, select: { id: true } },
@@ -133,6 +158,7 @@ export async function listCommunityPosts(
       id: row.id,
       body: row.body,
       createdAt: row.createdAt.toISOString(),
+      editedAt: row.editedAt?.toISOString() ?? null,
       author: summarize(authors.get(row.authorId)),
       isOwn: row.authorId === userId,
       imageUrl: row.imageMime ? `/api/v1/community/posts/${row.id}/image` : null,
@@ -154,6 +180,19 @@ export async function listCommunityPosts(
       nextCursor: rows.length > POST_PAGE_SIZE && last ? last.createdAt.toISOString() : null,
     };
   });
+}
+
+/** Changes the text of the caller's own post (RLS allows only the author). */
+export async function editCommunityPost(userId: string, postId: string, body: string): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const { count } = await tx.communityPost.updateMany({ where: { id: postId, authorId: userId }, data: { body, editedAt: new Date() } });
+    return count === 1;
+  });
+}
+
+/** Deletes the caller's own post with its likes, comments, reports and saves (RLS allows only the author). */
+export async function deleteCommunityPost(userId: string, postId: string): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => (await tx.communityPost.deleteMany({ where: { id: postId, authorId: userId } })).count === 1);
 }
 
 /** Creates a post; with groupId the author must be a member (enforced by RLS). */

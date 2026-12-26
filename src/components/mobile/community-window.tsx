@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   ArrowLeft, Bookmark, BookmarkOff, ChevronRight, CircleUser, Ellipsis, Heart, House, Image as ImageIcon, MessageCircle,
-  MessageSquareExclamationPoint, MessagesCircle, Phone, Sparkle, Users, type LucideIcon,
+  MessageSquareExclamationPoint, MessagesCircle, Pencil, Phone, Search, Sparkle, Trash2, Users, type LucideIcon,
 } from "lucide-react";
 import {
+  deleteCommunityPostAction, editCommunityPostAction, searchCommunityPeopleAction,
   loadCommunityFeedAction, loadAuthorAction, loadConversationsAction, loadFriendsAction, loadGroupsAction, reportPostAction,
   setGroupMembershipAction, setPostLikedAction,
 } from "@/app/[locale]/community-actions";
@@ -20,6 +22,9 @@ import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, ComposeDialog } from "@/compo
 import { AuthorContactDialog, CommentsPanel, CommentsSheet, FriendButton } from "@/components/farmer/community-dialogs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormDialog } from "@/components/farmer/farmer-shared";
+import { MicField } from "@/components/voice/voice";
+import { SearchField } from "./window-toolbar";
 import { SavedWindow } from "./saved-window";
 import { shortTimeParts } from "./short-time";
 import { BackBar, firstLetter, iconButton } from "./community-ui";
@@ -52,17 +57,22 @@ function useShortTime() {
 }
 
 /** The Community window: a sub top bar with Feed, Friends, Messages, Profile and Saved. */
-export function CommunityWindow({ initialSection = "feed", savedPost, startWith, onCloseSaved, onAskAi, onOpenSaved }: {
+export function CommunityWindow({ initialSection = "feed", savedPost, startWith, onCloseSaved, onAskAi, onOpenSaved, toolbar = null, staff = false }: {
   initialSection?: Section;
+  /** The shell's top-bar slot, for the Search button. */
+  toolbar?: HTMLElement | null;
+  /** A Krishi Doctor: no Saved section, Save or Ask AI (farmer features). */
+  staff?: boolean;
   /** Opens straight on a saved post; Back from it calls onCloseSaved. */
   savedPost?: { savedId: string; postId: string };
   /** Opens a person's profile or the chat with them on top of `initialSection` (from the Friends window). */
   startWith?: { kind: "user" | "thread"; id: string };
   onCloseSaved?: () => void;
-  onAskAi: (postId: string) => void;
-  onOpenSaved: (item: SavedItem) => void;
+  onAskAi?: (postId: string) => void;
+  onOpenSaved?: (item: SavedItem) => void;
 }) {
   const t = useTranslations("communityMobile");
+  const [query, setQuery] = useState<string | null>(null);
   const [section, setSection] = useState<Section>(initialSection);
   const [stack, setStack] = useState<Opened[]>(savedPost ? [{ kind: "saved", ...savedPost }] : startWith ? [startWith] : []);
   const opened = stack.at(-1);
@@ -86,18 +96,24 @@ export function CommunityWindow({ initialSection = "feed", savedPost, startWith,
   const locale = useLocale();
   const number = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en");
 
-  const go = (next: Section) => { setStack([]); setSection(next); window.scrollTo({ top: 0 }); };
-  const open = (next: Opened) => { setStack((list) => [...list, next]); window.scrollTo({ top: 0 }); };
+  const go = (next: Section) => { setQuery(null); setStack([]); setSection(next); window.scrollTo({ top: 0 }); };
+  const open = (next: Opened) => { setQuery(null); setStack((list) => [...list, next]); window.scrollTo({ top: 0 }); };
   const back = () => (stack.length === 1 && stack[0].kind === "saved" ? onCloseSaved?.() : setStack((list) => list.slice(0, -1)));
   const openThread = (id: string) => open({ kind: "thread", id });
   const openUser = (id: string) => (me && id === me.id ? go("profile") : open({ kind: "user", id }));
-  const links = { onAskAi, onOpenUser: openUser, onOpenGroup: (id: string) => open({ kind: "group", id }), onMessage: openThread, onSeeAllFriends: () => open({ kind: "friends" }) };
+  const links: Links = { onAskAi: staff ? undefined : onAskAi, staff, onOpenUser: openUser, onOpenGroup: (id: string) => open({ kind: "group", id }), onMessage: openThread, onSeeAllFriends: () => open({ kind: "friends" }) };
 
   return (
     <div data-testid="mobile-community" className="-mx-4 -mt-4">
-      <nav aria-label={t("sections")} hidden={stack[0]?.kind === "saved"} className="sticky top-[calc(4rem+1px+env(safe-area-inset-top))] z-20 grid grid-cols-5 border-b border-border bg-card">
-        {sections.map(({ id, icon: Icon }) => {
-          const selected = !opened && section === id;
+      {toolbar && query === null && stack[0]?.kind !== "saved" && createPortal(
+        <button type="button" aria-label={t("searchCommunity")} onClick={() => setQuery("")} className={iconButton}>
+          <Search aria-hidden="true" className="size-[1.3rem]" />
+        </button>,
+        toolbar,
+      )}
+      <nav aria-label={t("sections")} hidden={stack[0]?.kind === "saved"} className={`sticky top-[calc(4rem+1px+env(safe-area-inset-top))] z-20 grid ${staff ? "grid-cols-4" : "grid-cols-5"} border-b border-border bg-card`}>
+        {sections.filter(({ id }) => !(staff && id === "saved")).map(({ id, icon: Icon }) => {
+          const selected = !opened && query === null && section === id;
           return (
             <button
               key={id}
@@ -119,7 +135,8 @@ export function CommunityWindow({ initialSection = "feed", savedPost, startWith,
         })}
       </nav>
 
-      {opened?.kind === "saved" && (
+      {query !== null && !opened && <SearchView query={query} onQuery={setQuery} links={links} />}
+      {query === null && opened?.kind === "saved" && (
         <div>
           <SavedPostBar savedId={opened.savedId} onBack={back} />
           <PostList key={opened.postId} postId={opened.postId} links={links} />
@@ -129,19 +146,21 @@ export function CommunityWindow({ initialSection = "feed", savedPost, startWith,
       {opened?.kind === "group" && <GroupView key={opened.id} groupId={opened.id} onBack={back} links={links} />}
       {opened?.kind === "friends" && <YourFriendsView onBack={back} onOpenUser={openUser} />}
       {opened?.kind === "thread" && <ThreadView key={opened.id} userId={opened.id} onBack={back} onOpenUser={openUser} />}
-      {!opened && section === "feed" && (
+      {query === null && !opened && section === "feed" && (
         <PostList links={links} header={(reload) => <FeedComposer me={me} onOpenProfile={() => go("profile")} onPosted={reload} />} />
       )}
-      {!opened && section === "friends" && <FriendsSection onOpenUser={openUser} onOpenFriends={() => open({ kind: "friends" })} />}
-      {!opened && section === "messages" && <MessagesSection onOpen={openThread} />}
-      {!opened && section === "profile" && me && <UserView key={me.id} userId={me.id} links={links} />}
-      {!opened && section === "saved" && <div className="px-4 pt-4"><SavedWindow postsOnly onOpen={onOpenSaved} /></div>}
+      {query === null && !opened && section === "friends" && <FriendsSection onOpenUser={openUser} onOpenFriends={() => open({ kind: "friends" })} />}
+      {query === null && !opened && section === "messages" && <MessagesSection onOpen={openThread} />}
+      {query === null && !opened && section === "profile" && me && <UserView key={me.id} userId={me.id} links={links} />}
+      {query === null && !opened && section === "saved" && onOpenSaved && <div className="px-4 pt-4"><SavedWindow postsOnly onOpen={onOpenSaved} /></div>}
     </div>
   );
 }
 
 type Links = {
-  onAskAi: (postId: string) => void;
+  /** Absent for Krishi Doctors (Krishi AI is a farmer feature). */
+  onAskAi?: (postId: string) => void;
+  staff: boolean;
   onOpenUser: (id: string) => void;
   onOpenGroup: (id: string) => void;
   onMessage: (userId: string) => void;
@@ -211,7 +230,7 @@ function useToast(): [ReactNode, (message: string) => void] {
 
 /** Posts newest first (all, one group's or one farmer's), with load more, comments and the more sheet. */
 /** Posts as feed cards. With postId it shows that one post with its comments under it instead of in a sheet. */
-function PostList({ links, groupId, authorId, postId, header }: { links: Links; groupId?: string; authorId?: string; postId?: string; header?: (reload: () => void) => ReactNode }) {
+function PostList({ links, groupId, authorId, postId, query, header }: { links: Links; groupId?: string; authorId?: string; postId?: string; query?: string; header?: (reload: () => void) => ReactNode }) {
   const t = useTranslations("communityMobile");
   const community = useTranslations("community");
   const locale = useLocale();
@@ -223,12 +242,14 @@ function PostList({ links, groupId, authorId, postId, header }: { links: Links; 
   const [moreFor, setMoreFor] = useState<PostItem | null>(null);
   const [toast, setToast] = useToast();
 
-  const fetchFirst = useCallback(() => loadCommunityFeedAction(undefined, groupId, authorId, postId).then((res) => {
+  const [editing, setEditing] = useState<PostItem | null>(null);
+  const [deleting, setDeleting] = useState<PostItem | null>(null);
+  const fetchFirst = useCallback(() => loadCommunityFeedAction(undefined, groupId, authorId, postId, query).then((res) => {
     setFailed(!res.ok);
     if (!res.ok) return;
     setPosts(res.data.items);
     setCursor(res.data.nextCursor);
-  }), [groupId, authorId, postId]);
+  }), [groupId, authorId, postId, query]);
   const load = () => { void fetchFirst(); };
   useEffect(() => { void fetchFirst(); }, [fetchFirst]);
 
@@ -302,7 +323,7 @@ function PostList({ links, groupId, authorId, postId, header }: { links: Links; 
             variant="outline"
             disabled={loadingMore}
             onClick={() => startMore(async () => {
-              const res = await loadCommunityFeedAction(cursor, groupId, authorId);
+              const res = await loadCommunityFeedAction(cursor, groupId, authorId, undefined, query);
               if (!res.ok) return setToast(community("unavailable"));
               setPosts((list) => [...(list ?? []), ...res.data.items]);
               setCursor(res.data.nextCursor);
@@ -321,7 +342,29 @@ function PostList({ links, groupId, authorId, postId, header }: { links: Links; 
           onCommentAdded={() => update(commentsFor, (p) => ({ ...p, commentCount: p.commentCount + 1 }))}
         />
       )}
-      <MoreSheet post={moreFor} onClose={() => setMoreFor(null)} onSave={toggleSaved} onReport={report} />
+      <MoreSheet
+        post={moreFor}
+        canSave={!links.staff}
+        onClose={() => setMoreFor(null)}
+        onSave={toggleSaved}
+        onReport={report}
+        onEdit={(post) => { setMoreFor(null); setEditing(post); }}
+        onDelete={(post) => { setMoreFor(null); setDeleting(post); }}
+      />
+      {editing && (
+        <EditPostDialog
+          post={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(body) => { update(editing.id, (p) => ({ ...p, body, editedAt: new Date().toISOString() })); setEditing(null); setToast(community("postEdited")); }}
+        />
+      )}
+      {deleting && (
+        <DeletePostDialog
+          post={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => { setPosts((list) => list && list.filter((p) => p.id !== deleting.id)); setDeleting(null); setToast(community("postDeleted")); }}
+        />
+      )}
       {toast}
     </div>
   );
@@ -391,7 +434,9 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
                 <button type="button" onClick={openAuthor} className={`${textButton} text-[0.95rem] font-bold`}>{author.fullName}</button>
                 {expert}
               </p>
-              <time dateTime={post.createdAt} className="mt-0.5 block text-xs text-muted-foreground">{timeAgo(post.createdAt, now, locale, community("justNow"))}</time>
+              <time dateTime={post.createdAt} className="mt-0.5 block text-xs text-muted-foreground">
+                {timeAgo(post.createdAt, now, locale, community("justNow"))}{post.editedAt && ` · ${t("edited")}`}
+              </time>
             </>
           )}
         </div>
@@ -414,10 +459,10 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
           )}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-1 px-2 pb-1 pt-1">
+      <div className={`grid ${links.onAskAi ? "grid-cols-3" : "grid-cols-2"} gap-1 px-2 pb-1 pt-1`}>
         <ActionButton icon={Heart} label={t("like")} pressed={post.likedByMe} onClick={onLike} />
         <ActionButton icon={MessageCircle} label={t("comment")} onClick={onComments} />
-        <ActionButton icon={Sparkle} label={t("askAi")} onClick={() => links.onAskAi(post.id)} />
+        {links.onAskAi && <ActionButton icon={Sparkle} label={t("askAi")} onClick={() => links.onAskAi?.(post.id)} />}
       </div>
     </article>
   );
@@ -482,7 +527,10 @@ function MediaSlides({ media }: { media: PostItem["media"] }) {
   );
 }
 
-function MoreSheet({ post, onClose, onSave, onReport }: { post: PostItem | null; onClose: () => void; onSave: (post: PostItem) => void; onReport: (post: PostItem) => void }) {
+function MoreSheet({ post, canSave, onClose, onSave, onReport, onEdit, onDelete }: {
+  post: PostItem | null; canSave: boolean; onClose: () => void;
+  onSave: (post: PostItem) => void; onReport: (post: PostItem) => void; onEdit: (post: PostItem) => void; onDelete: (post: PostItem) => void;
+}) {
   const t = useTranslations("communityMobile");
   const row = "flex min-h-14 w-full items-center gap-4 rounded-xl px-3 text-left text-base font-medium outline-none transition-colors hover:bg-muted focus-visible:bg-muted disabled:opacity-50";
   return (
@@ -495,10 +543,24 @@ function MoreSheet({ post, onClose, onSave, onReport }: { post: PostItem | null;
           <DialogPrimitive.Description className="sr-only">{post?.body.slice(0, 80)}</DialogPrimitive.Description>
           {post && (
             <>
-              <button type="button" className={row} onClick={() => onSave(post)}>
-                {post.savedByMe ? <BookmarkOff aria-hidden="true" className="size-6" /> : <Bookmark aria-hidden="true" className="size-6" />}
-                {t(post.savedByMe ? "unsavePost" : "savePost")}
-              </button>
+              {post.isOwn && (
+                <>
+                  <button type="button" className={row} onClick={() => onEdit(post)}>
+                    <Pencil aria-hidden="true" className="size-6" />
+                    {t("editPost")}
+                  </button>
+                  <button type="button" className={`${row} text-destructive`} onClick={() => onDelete(post)}>
+                    <Trash2 aria-hidden="true" className="size-6" />
+                    {t("deletePost")}
+                  </button>
+                </>
+              )}
+              {canSave && (
+                <button type="button" className={row} onClick={() => onSave(post)}>
+                  {post.savedByMe ? <BookmarkOff aria-hidden="true" className="size-6" /> : <Bookmark aria-hidden="true" className="size-6" />}
+                  {t(post.savedByMe ? "unsavePost" : "savePost")}
+                </button>
+              )}
               {!post.isOwn && (
                 <button type="button" className={row} disabled={post.reportedByMe} onClick={() => onReport(post)}>
                   <MessageSquareExclamationPoint aria-hidden="true" className="size-6" />
@@ -669,5 +731,106 @@ function SavedPostBar({ savedId, onBack }: { savedId: string; onBack: () => void
       </div>
       {error && <p role="alert" className="px-4 pt-3 text-sm text-destructive">{error}</p>}
     </>
+  );
+}
+
+/** Changes the text of your own post; photos and videos stay as they are. */
+function EditPostDialog({ post, onClose, onSaved }: { post: PostItem; onClose: () => void; onSaved: (body: string) => void }) {
+  const t = useTranslations("communityMobile");
+  const common = useTranslations("farmer");
+  const locale = useLocale();
+  const [body, setBody] = useState(post.body);
+  const [error, setError] = useState("");
+  const [saving, startSave] = useTransition();
+  const save = () => startSave(async () => {
+    const res = await editCommunityPostAction(post.id, body, locale);
+    if (res.ok) onSaved(body.trim());
+    else setError(res.message);
+  });
+  return (
+    <FormDialog title={t("editPost")} onClose={onClose}>
+      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save(); }}>
+        <label className="block space-y-1.5 text-sm font-medium">
+          <span>{t("postText")}</span>
+          <MicField multiline>
+            <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={500} rows={5} required className="w-full resize-none rounded-xl border border-input bg-field px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          </MicField>
+        </label>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>{common("formCancel")}</Button>
+          <Button type="submit" disabled={saving || !body.trim()}>{saving ? common("saving") : common("save")}</Button>
+        </div>
+      </form>
+    </FormDialog>
+  );
+}
+
+function DeletePostDialog({ post, onClose, onDeleted }: { post: PostItem; onClose: () => void; onDeleted: () => void }) {
+  const t = useTranslations("communityMobile");
+  const common = useTranslations("farmer");
+  const locale = useLocale();
+  const [error, setError] = useState("");
+  const [deleting, startDelete] = useTransition();
+  const remove = () => startDelete(async () => {
+    const res = await deleteCommunityPostAction(post.id, locale);
+    if (res.ok) onDeleted();
+    else setError(res.message);
+  });
+  return (
+    <FormDialog title={t("deletePostTitle")} description={t("deletePostBody")} onClose={onClose}>
+      {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onClose}>{common("formCancel")}</Button>
+        <Button type="button" variant="destructive" disabled={deleting} onClick={remove}>{common("deleteConfirm")}</Button>
+      </div>
+    </FormDialog>
+  );
+}
+
+/** Community search: people whose name matches, then posts by text or author. */
+function SearchView({ query, onQuery, links }: { query: string; onQuery: (query: string | null) => void; links: Links }) {
+  const t = useTranslations("communityMobile");
+  const [debounced, setDebounced] = useState("");
+  const [people, setPeople] = useState<AuthorSummary[] | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  useEffect(() => {
+    if (debounced.length < 2) return;
+    let active = true;
+    searchCommunityPeopleAction(debounced).then((res) => { if (active) setPeople(res.ok ? res.data : []); });
+    return () => { active = false; };
+  }, [debounced]);
+  const ready = debounced.length >= 2;
+  return (
+    <div>
+      <div className="px-4 py-3">
+        <SearchField value={query} placeholder={t("searchCommunity")} onChange={onQuery} onClose={() => onQuery(null)} />
+      </div>
+      {!ready && <p className="px-6 py-10 text-center text-sm text-muted-foreground">{t("searchHint")}</p>}
+      {ready && people && people.length > 0 && (
+        <section aria-label={t("searchPeople")} className="border-t border-border pb-2">
+          <h2 className="px-4 pb-1 pt-3 text-sm font-semibold text-muted-foreground">{t("searchPeople")}</h2>
+          <ul>
+            {people.map((person) => (
+              <li key={person.id}>
+                <button type="button" onClick={() => links.onOpenUser(person.id)} className="flex w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted focus-visible:bg-muted">
+                  <AuthorAvatar url={person.avatarUrl} fallback={firstLetter(person.fullName)} className="size-10 rounded-full bg-primary-soft text-base font-bold text-primary" />
+                  <span className="min-w-0 flex-1 truncate font-semibold">{person.fullName}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ready && (
+        <section aria-label={t("searchPosts")}>
+          <h2 className="px-4 pb-2 pt-3 text-sm font-semibold text-muted-foreground">{t("searchPosts")}</h2>
+          <PostList key={debounced} links={links} query={debounced} />
+        </section>
+      )}
+    </div>
   );
 }

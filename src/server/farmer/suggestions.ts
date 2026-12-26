@@ -4,6 +4,7 @@ import { withAuthRlsContext } from "@/server/auth/rls";
 import { getFarmerShadowCopy, type FarmerShadowCopy } from "./shadow-copy";
 import type { SuggestionCadence } from "@/generated/prisma/client";
 import type { SuggestionItem } from "./ai-types";
+import { CROP_GUIDES, seasonalGuides } from "./crop-guides";
 import { VIDEO_TIPS, videoTipCaption, videoTipTitle } from "./video-tips";
 
 export type { SuggestionItem };
@@ -229,7 +230,7 @@ export async function listFarmerSuggestions(
     }
 
     const saved = await tx.savedItem.findMany({
-      where: { userId, suggestionTitle: { in: [...rows.map((row) => row.title), ...VIDEO_TIPS.map(videoTipTitle)] } },
+      where: { userId, suggestionTitle: { in: [...rows.map((row) => row.title), ...VIDEO_TIPS.map(videoTipTitle), ...CROP_GUIDES.map((g) => JSON.stringify(g.title))] } },
       select: { suggestionTitle: true },
     });
     return { rows, savedTitles: new Set(saved.map((item) => item.suggestionTitle)) };
@@ -250,6 +251,23 @@ export async function listFarmerSuggestions(
     saved: suggestions.savedTitles.has(s.title),
     videoUrl: null,
   }));
+  // Seasonal crop guides come first: in season now, then starting within 90 days.
+  const loc = (text: { en: string; bn: string }) => (locale === "en" ? text.en : text.bn);
+  const guides: SuggestionItem[] = seasonalGuides().map(({ guide, startsInDays }) => ({
+    id: guide.id,
+    cadence: "WEEKLY",
+    title: loc(guide.title),
+    description: loc(guide.summary),
+    isActionable: true,
+    suggestedTaskTitle: loc(guide.task),
+    suggestedTaskDueDays: Math.max(1, startsInDays),
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 7 * ONE_DAY_MS).toISOString(),
+    saved: suggestions.savedTitles.has(JSON.stringify(guide.title)),
+    videoUrl: null,
+    guide: { startsInDays, fertilizer: loc(guide.fertilizer), steps: loc(guide.steps), where: loc(guide.where) },
+  }));
+  items.unshift(...guides);
   // Videos sit among the text suggestions (second and fifth place), not in a section of their own.
   VIDEO_TIPS.forEach((tip, i) => {
     items.splice(Math.min(1 + i * 3, items.length), 0, {

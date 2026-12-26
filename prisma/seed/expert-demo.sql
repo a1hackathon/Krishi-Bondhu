@@ -23,18 +23,19 @@ ON CONFLICT ("phoneNumber") DO UPDATE SET
   "updatedAt" = now();
 
 -- Profiles are keyed by the seeded user id; a conflict refreshes the demo details.
-INSERT INTO "expert_profiles" ("userId", "title", "specialties", "feeTaka")
-SELECT u.id, v.title, v.specialties::varchar(20)[], v.fee
+INSERT INTO "expert_profiles" ("userId", "title", "specialties", "feeTaka", "office")
+SELECT u.id, v.title, v.specialties::varchar(20)[], v.fee, v.office
 FROM (VALUES
-  ('01900000101', 'Crop Doctor, Agronomist', '{CROP_DOCTOR,SOIL_FERTILIZER}', 0),
-  ('01900000102', 'Livestock Specialist',    '{LIVESTOCK}',                  200),
-  ('01900000103', 'Market & Farm Advisor',   '{MARKET_ADVICE,SOIL_FERTILIZER}', 150)
-) AS v(phone, title, specialties, fee)
+  ('01900000101', 'Crop Doctor, Agronomist', '{CROP_DOCTOR,SOIL_FERTILIZER}', 0,   'Upazila Agriculture Office, Savar, Dhaka'),
+  ('01900000102', 'Livestock Specialist',    '{LIVESTOCK}',                  200, 'Upazila Livestock Office, Dhamrai, Dhaka'),
+  ('01900000103', 'Market & Farm Advisor',   '{MARKET_ADVICE,SOIL_FERTILIZER}', 150, 'Agricultural Marketing Office, Manikganj Sadar')
+) AS v(phone, title, specialties, fee, office)
 JOIN "users" u ON u."phoneNumber" = v.phone AND u.role = 'OFFICER'
 ON CONFLICT ("userId") DO UPDATE SET
   "title" = EXCLUDED."title",
   "specialties" = EXCLUDED."specialties",
-  "feeTaka" = EXCLUDED."feeTaka";
+  "feeTaka" = EXCLUDED."feeTaka",
+  "office" = EXCLUDED."office";
 
 -- Replace the demo availability so re-running does not duplicate windows.
 DELETE FROM "expert_weekly_hours"

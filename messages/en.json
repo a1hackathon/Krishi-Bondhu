@@ -29,6 +29,14 @@
     "noAreasForUpazila": "No areas are listed for this Upazila. Selecting the Upazila is enough."
   },
   "consult": {
+    "availability": "Available hours",
+    "chooseDay": "Choose a day",
+    "slotCount": "{count, plural, one {# time free} other {# times free}}",
+    "visitAt": "Visit at:",
+    "photoAdd": "Add a photo",
+    "photoRemove": "Remove photo",
+    "photoInvalid": "Choose a JPEG, PNG or WebP photo up to 2 MB.",
+    "chatPhoto": "Photo in the chat",
     "title": "Consult a Krishi Doctor",
     "subtitle": "Book a call or visit with a verified Krishi Doctor, or message them.",
     "filterLabel": "Filter Krishi Doctors",
@@ -111,6 +119,12 @@
     "home": "Home", "suggestions": "Suggestions", "community": "Community", "consult": "Consult", "assistant": "Krishi AI", "defaultPlace": "Dhaka", "weatherUnavailable": "Weather unavailable", "notifications": "Notifications", "menu": "Menu", "allAlerts": "Alerts", "activeNow": "Active Now", "hasFinished": "Has finished", "noActiveAlerts": "No active alerts right now.", "noFinishedAlerts": "No finished alerts yet.", "alertsLoadFailed": "Could not load alerts.", "appName": "Krishi Bondhu", "version": "Version {version}", "closeMenu": "Close menu", "tasks": "Tasks", "you": "Me", "loading": "Loading"
   },
   "workspace": {
+    "searchPhone": "Search by phone number",
+    "searchPhoneHint": "Type at least 3 digits of the phone number.",
+    "noPhoneMatch": "No Farmer or Krishi Doctor has a phone number with {phone}.",
+    "reportDelete": "Delete post",
+    "reportDeleteConfirm": "Yes, delete post",
+    "reportDeleteHelp": "The post, its likes, comments and reports will be removed for everyone.",
     "adminHello": "Hello, {name}",
     "adminAllClear": "Nothing is waiting for you",
     "adminWaiting": "{count, plural, one {# item needs your attention} other {# items need your attention}}",
@@ -154,6 +168,11 @@
     "sectionError": "Could not load this section", "retry": "Retry", "loading": "Loading…", "saving": "Saving…", "save": "Save", "cancel": "Cancel", "close": "Close"
   },
   "suggestions": {
+    "guideNow": "In season now",
+    "guideSoon": "Starts in {days} days",
+    "guideFertilizer": "Fertiliser",
+    "guideSteps": "How to do it",
+    "guideWhere": "Where to get it",
     "tipOfTheDay": "Tip of the day",
     "save": "Save",
     "unsave": "Remove from saved",
@@ -177,6 +196,9 @@
     "dueDate": "Due date"
   },
   "community": {
+    "cancelRequestShort": "Cancel request",
+    "postEdited": "Your post has been updated.",
+    "postDeleted": "Your post has been deleted.",
     "save": "Save post",
     "unsave": "Remove post from saved",
     "title": "Community",
@@ -284,7 +306,7 @@
     "savedEmpty": "Nothing saved yet. Tap the bookmark on a post or a tip to save it.",
     "krishiAi": "Krishi AI", "savedPost": "Saved post", "language": "Language", "theme": "App theme", "postBy": "{name}'s post", "tipBy": "Krishi AI's tip", "back": "Back", "unsave": "Remove from saved", "video": "Video"
   },
-  "communityMobile": { "chatWith": "Chat with {name}", "unfriendName": "Unfriend {name}", "unfriendTitle": "Unfriend {name}?", "unfriendBody": "You will no longer be friends. You can send a friend request again later.", "unfriend": "Unfriend", "cancel": "Cancel", 
+  "communityMobile": {"searchCommunity": "Search Community", "searchHint": "Type at least 2 letters to find people and posts.", "searchPeople": "People", "searchPosts": "Posts", "editPost": "Edit post", "deletePost": "Delete post", "deletePostTitle": "Delete this post?", "deletePostBody": "The post, its likes and comments will be removed. This cannot be undone.", "postText": "Post text", "edited": "edited",  "chatWith": "Chat with {name}", "unfriendName": "Unfriend {name}", "unfriendTitle": "Unfriend {name}?", "unfriendBody": "You will no longer be friends. You can send a friend request again later.", "unfriend": "Unfriend", "cancel": "Cancel", 
     "sections": "Community sections",
     "feed": "Feed",
     "friends": "Friends",

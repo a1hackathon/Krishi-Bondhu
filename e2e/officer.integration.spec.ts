@@ -51,7 +51,7 @@ test.describe.serial("officer workspace", () => {
     await context?.close();
   });
 
-  test("officer sees the officer navigation, Home counts, and no farmer-only Consult", async () => {
+  test("officer sees the officer navigation (with Community), Home counts, and no farmer-only Consult", async () => {
     await openWorkspace(page);
 
     const nav = visibleNav(page);
@@ -59,7 +59,8 @@ test.describe.serial("officer workspace", () => {
     await expect(nav.getByRole("button", { name: "Messages" })).toBeVisible();
     // Role protection: the farmer-only sections are not in the officer navigation.
     await expect(nav.getByRole("button", { name: "Consult", exact: true })).toHaveCount(0);
-    await expect(nav.getByRole("button", { name: "Community", exact: true })).toHaveCount(0);
+    // Verified Krishi Doctors share the farmers' Community.
+    await expect(nav.getByRole("button", { name: "Community", exact: true })).toBeVisible();
 
     // Home: the three counts and today's appointments.
     await expect(page.getByText("Appointments today", { exact: true })).toBeVisible({ timeout: actionTimeout });

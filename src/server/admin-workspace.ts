@@ -63,11 +63,10 @@ export async function loadAdminRecentActivity(adminId: string, limit = 10): Prom
 
 export async function listAccounts(
   adminId: string,
-  filter: { role: AccountListRole; districtId: number | null; upazilaId: number | null; page: number },
+  filter: { role: AccountListRole; districtId: number | null; upazilaId: number | null; page: number; phone?: string | null },
 ): Promise<AccountListPage> {
   const offset = Math.max(0, filter.page) * ACCOUNT_PAGE_SIZE;
-  const rows = await withAuthRlsContext({ userId: adminId }, (tx) => tx.$queryRaw<
-    {
+  type Row = {
       id: string;
       fullName: string;
       phoneNumber: string;
@@ -80,14 +79,17 @@ export async function listAccounts(
       districtName: string | null;
       createdAt: Date;
       total_count: bigint;
-    }[]
-  >`SELECT * FROM admin_list_users(
+    };
+  const rows = await withAuthRlsContext({ userId: adminId }, (tx) => (filter.phone
+    // Phone search covers Farmers and Krishi Doctors, any district (at most 50).
+    ? tx.$queryRaw<Row[]>`SELECT * FROM admin_search_users(${filter.phone}::text)`
+    : tx.$queryRaw<Row[]>`SELECT * FROM admin_list_users(
       ${filter.role}::text,
       ${filter.districtId}::int,
       ${filter.upazilaId}::int,
       ${ACCOUNT_PAGE_SIZE}::int,
       ${offset}::int
-    )`);
+    )`));
   return {
     total: rows.length > 0 ? Number(rows[0].total_count) : 0,
     pageSize: ACCOUNT_PAGE_SIZE,

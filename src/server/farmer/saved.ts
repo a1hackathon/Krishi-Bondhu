@@ -3,6 +3,7 @@ import "server-only";
 import { withAuthRlsContext } from "@/server/auth/rls";
 import { loadAuthors, mediaTypeOf } from "@/server/community/community";
 import { parseLocalized } from "./suggestions";
+import { CROP_GUIDES } from "./crop-guides";
 import { VIDEO_TIPS, videoTipCaption, videoTipTitle } from "./video-tips";
 
 export type SavedItem = {
@@ -55,8 +56,12 @@ export async function listSavedItems(userId: string, locale?: string): Promise<S
 export async function setSuggestionSaved(userId: string, suggestionId: string, saved: boolean): Promise<boolean> {
   return withAuthRlsContext({ userId }, async (tx) => {
     const tip = VIDEO_TIPS.find((v) => v.id === suggestionId);
+    const guide = CROP_GUIDES.find((g) => g.id === suggestionId);
     const suggestion = tip
       ? { title: videoTipTitle(tip), description: videoTipCaption(tip) }
+      : guide
+      // The saved copy keeps the season summary (the column holds 500 characters); the full guide is in Suggestions.
+      ? { title: JSON.stringify(guide.title), description: JSON.stringify(guide.summary) }
       : await tx.aiSuggestion.findFirst({ where: { id: suggestionId, userId }, select: { title: true, description: true } });
     if (!suggestion) return false;
     if (saved) {

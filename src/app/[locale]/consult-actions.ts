@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
+import { detectMediaMime } from "@/server/community/community";
 import { isSameOriginAction } from "@/server/auth/csrf";
 import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
@@ -21,6 +22,7 @@ const messages = {
     farmerOnly: "Only Farmer accounts can book consultations.",
     officerOnly: "Only verified Officer accounts can open this view.",
     invalid: "Check the highlighted fields and try again.",
+    photoInvalid: "Choose a JPEG, PNG or WebP photo up to 2 MB.",
     booked: "Your consultation is booked.",
     taken: "That time was just taken. Choose another slot.",
     unavailable: "That expert or time is no longer available.",
@@ -36,6 +38,7 @@ const messages = {
     farmerOnly: "শুধুমাত্র কৃষক অ্যাকাউন্ট পরামর্শ বুক করতে পারবে।",
     officerOnly: "শুধুমাত্র যাচাইকৃত কর্মকর্তা অ্যাকাউন্ট এই পাতা দেখতে পারবে।",
     invalid: "চিহ্নিত ঘরগুলো দেখে আবার চেষ্টা করুন।",
+    photoInvalid: "২ মেগাবাইটের মধ্যে JPEG, PNG বা WebP ছবি বেছে নিন।",
     booked: "আপনার পরামর্শ বুক হয়েছে।",
     taken: "সময়টি এইমাত্র বুক হয়ে গেছে। অন্য সময় বেছে নিন।",
     unavailable: "এই বিশেষজ্ঞ বা সময়টি আর পাওয়া যাচ্ছে না।",
@@ -56,7 +59,6 @@ const bookingSchema = z.object({
   officerId: uuidSchema,
   startsAt: z.string().datetime(),
   callType: z.enum(["CALL", "VISIT"]),
-  location: z.string().trim().max(120).optional(),
   reason: z.string().trim().min(10).max(300),
 });
 const messageSchema = z.string().trim().min(1).max(500);
@@ -101,7 +103,6 @@ export async function bookConsultationAction(input: unknown, locale: string): Pr
   if (!(await canMutate())) return { ok: false, message: t.origin };
   const parsed = bookingSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: t.invalid };
-  if (parsed.data.callType === "VISIT" && (parsed.data.location?.length ?? 0) < 3) return { ok: false, message: t.invalid };
   const farmer = await currentUserWithRole("FARMER");
   if (typeof farmer === "string") return { ok: false, message: refusal(t, farmer, false) };
   try {
@@ -109,7 +110,6 @@ export async function bookConsultationAction(input: unknown, locale: string): Pr
       officerId: parsed.data.officerId,
       startsAt: new Date(parsed.data.startsAt),
       callType: parsed.data.callType,
-      location: parsed.data.callType === "VISIT" ? parsed.data.location ?? null : null,
       reason: parsed.data.reason,
     });
     return { ok: outcome === "booked", message: bookingMessage(t, outcome) };
@@ -165,21 +165,35 @@ export async function loadThreadAction(threadId: unknown): Promise<ConsultSectio
   }
 }
 
-export async function sendThreadMessageAction(threadId: unknown, body: unknown, locale: string): Promise<ConsultActionState> {
+/** Sends a chat message: text, a photo (FormData "image": JPEG, PNG or WebP up to 2 MB), or both. */
+export async function sendThreadMessageAction(threadId: unknown, body: unknown, locale: string, photo?: FormData): Promise<ConsultActionState> {
   const t = copyFor(locale);
   if (!(await canMutate())) return { ok: false, message: t.origin };
   const id = uuidSchema.safeParse(threadId);
-  const text = messageSchema.safeParse(body);
+  const file = photo?.get("image");
+  const image = file instanceof File && file.size > 0 ? await checkedChatImage(file) : null;
+  if (image === "bad") return { ok: false, message: t.photoInvalid };
+  const text = (image ? messageSchema.or(z.literal("")) : messageSchema).safeParse(typeof body === "string" ? body.trim() : body);
   if (!id.success || !text.success) return { ok: false, message: t.invalid };
   const user = await currentUserWithRole("ANY");
   if (typeof user === "string") return { ok: false, message: refusal(t, user, false) };
   try {
-    const sent = await sendThreadMessage(user.id, id.data, text.data);
+    const sent = await sendThreadMessage(user.id, id.data, text.data, image);
     return sent ? { ok: true, message: t.sent } : { ok: false, message: t.chatUnavailable };
   } catch (error) {
     logger.error("Failed to send chat message.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false, message: t.failed };
   }
+}
+
+const MAX_CHAT_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/** The photo's real type from its first bytes (not the browser's claim), or "bad". */
+async function checkedChatImage(file: File): Promise<{ mime: string; data: Buffer } | "bad"> {
+  if (file.size > MAX_CHAT_IMAGE_BYTES) return "bad";
+  const data = Buffer.from(await file.arrayBuffer());
+  const mime = detectMediaMime(data);
+  return mime && mime.startsWith("image/") ? { mime, data } : "bad";
 }
 
 export async function loadOfficerHomeAction(): Promise<ConsultSectionResult<OfficerSchedule>> {

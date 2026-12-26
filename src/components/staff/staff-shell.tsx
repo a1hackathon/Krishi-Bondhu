@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { CalendarDays, ClipboardList, House, MessageCircle, Siren, Sprout, UserRound, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, House, MessageCircle, Search, Siren, Sprout, UserGroup, UserRound, Users, type LucideIcon } from "lucide-react";
 import { loadOpenReportCountAction } from "@/app/[locale]/workspace-actions";
 import { AccountDirectory, AdminHome, AlertDirectory, ReportDirectory } from "@/components/admin/admin-workspace";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import { AccountInfoWindow } from "@/components/mobile/account-info-window";
 import { MeWindow } from "@/components/mobile/me-window";
+import { CommunityWindow } from "@/components/mobile/community-window";
+import { SearchField } from "@/components/mobile/window-toolbar";
+import type { AccountListRole } from "@/server/admin-workspace";
 import { OfficerHome, OfficerMessages, OfficerScheduleView } from "@/components/officer/officer-workspace";
 import { OfficerVerificationPanel } from "./officer-verification";
 import type { AccountProfile } from "@/server/profile";
 
-type Window = "home" | "schedule" | "messages" | "accounts" | "alerts" | "reports" | "you" | "accountInfo";
+type Window = "home" | "schedule" | "messages" | "community" | "accounts" | "alerts" | "reports" | "you" | "accountInfo";
 type Tab = { id: Window; icon: LucideIcon };
 
 const tabsByRole: Record<"OFFICER" | "ADMIN", Tab[]> = {
@@ -20,6 +24,7 @@ const tabsByRole: Record<"OFFICER" | "ADMIN", Tab[]> = {
     { id: "home", icon: House },
     { id: "schedule", icon: CalendarDays },
     { id: "messages", icon: MessageCircle },
+    { id: "community", icon: UserGroup },
     { id: "you", icon: UserRound },
   ],
   ADMIN: [
@@ -45,7 +50,11 @@ export function StaffShell({ profile, appVersion, startOnMe = false }: { profile
   const beforeMe = useRef<Window>("home");
   useEffect(() => () => { if (active !== "you" && active !== "accountInfo") beforeMe.current = active; }, [active]);
   const tabShown: Window = active === "accountInfo" ? "you" : active;
-  const label = (id: Window) => (id === "you" || id === "accountInfo" ? nav(id) : t(id === "accounts" ? "accounts" : id));
+  const label = (id: Window) => (id === "you" || id === "accountInfo" || id === "community" ? nav(id) : t(id));
+  // Accounts: which list, chosen there or by a Home tile; the top bar's search slot (Accounts and Community).
+  const [accountsRole, setAccountsRole] = useState<AccountListRole>("FARMER");
+  const openAccounts = (role: AccountListRole) => { setAccountsRole(role); setActive("accounts"); };
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
 
   // Open reports, shown as a badge on the Reports tab.
   const [openReports, setOpenReports] = useState<number | null>(null);
@@ -71,6 +80,7 @@ export function StaffShell({ profile, appVersion, startOnMe = false }: { profile
             {active === "home" ? <><span className="lg:hidden">{nav("appName")}</span><span className="hidden lg:inline">{t("home")}</span></> : label(active)}
           </h1>
           <div aria-hidden="true" className="hidden flex-1 lg:block" />
+          {(active === "accounts" || active === "community") && <div ref={setToolbar} className="flex shrink-0 items-center" />}
           <button type="button" aria-label={nav("you")} onClick={() => setActive("you")} className="hidden shrink-0 rounded-full outline-none ring-offset-2 ring-offset-card transition hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-ring lg:block">
             <AuthorAvatar url={profile.avatarUrl} fallback={profile.fullName.trim().charAt(0).toUpperCase()} className="size-10 rounded-full bg-primary font-semibold text-primary-foreground" />
           </button>
@@ -99,10 +109,11 @@ export function StaffShell({ profile, appVersion, startOnMe = false }: { profile
 
       <main aria-label={label(active)} className="min-h-dvh lg:pl-72">
         <div className={`mx-auto max-w-lg px-4 pb-40 lg:max-w-2xl lg:px-8 lg:pb-12 lg:pt-24 ${active === "you" ? "pt-[calc(0.5rem+env(safe-area-inset-top))]" : "pt-[calc(5rem+env(safe-area-inset-top))]"}`}>
-          {active === "home" && (profile.role === "OFFICER" ? <OfficerHome name={profile.fullName} onSeeSchedule={() => setActive("schedule")} /> : <AdminHome name={profile.fullName} onOpenReports={() => setActive("reports")} />)}
+          {active === "home" && (profile.role === "OFFICER" ? <OfficerHome name={profile.fullName} onSeeSchedule={() => setActive("schedule")} /> : <AdminHome name={profile.fullName} onOpenReports={() => setActive("reports")} onOpenAccounts={openAccounts} />)}
           {active === "schedule" && <OfficerScheduleView />}
           {active === "messages" && <OfficerMessages />}
-          {active === "accounts" && <AccountsWindow />}
+          {active === "accounts" && <AccountsWindow role={accountsRole} onRole={setAccountsRole} toolbar={toolbar} />}
+          {active === "community" && <CommunityWindow toolbar={toolbar} staff />}
           {active === "alerts" && <AlertDirectory />}
           {active === "reports" && <ReportDirectory onCountChange={setOpenReports} />}
           {active === "you" && <MeWindow profile={profile} links={{ onBack: () => setActive(beforeMe.current), onOpenAccount: () => setActive("accountInfo") }} />}
@@ -140,11 +151,26 @@ export function StaffShell({ profile, appVersion, startOnMe = false }: { profile
 }
 
 /** Admin accounts: Farmers or Krishi Doctors (with those waiting for verification first), chosen by a segmented bar. */
-function AccountsWindow() {
+function AccountsWindow({ role, onRole: setRole, toolbar }: { role: AccountListRole; onRole: (role: AccountListRole) => void; toolbar: HTMLElement | null }) {
   const t = useTranslations("workspace");
-  const [role, setRole] = useState<"FARMER" | "OFFICER">("FARMER");
+  const [query, setQuery] = useState<string | null>(null);
+  const digits = (query ?? "").replace(/\D/g, "");
+  if (query !== null) {
+    return (
+      <div className="space-y-5">
+        <SearchField value={query} placeholder={t("searchPhone")} onChange={setQuery} onClose={() => setQuery(null)} />
+        {digits.length >= 3 ? <AccountDirectory key={digits} role={role} phone={digits} /> : <p className="px-2 py-8 text-center text-sm text-muted-foreground">{t("searchPhoneHint")}</p>}
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
+      {toolbar && createPortal(
+        <button type="button" aria-label={t("searchPhone")} onClick={() => setQuery("")} className="grid size-11 place-items-center rounded-full text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+          <Search aria-hidden="true" className="size-[1.3rem]" />
+        </button>,
+        toolbar,
+      )}
       <div role="group" aria-label={t("accounts")} className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
         {(["FARMER", "OFFICER"] as const).map((value) => (
           <button

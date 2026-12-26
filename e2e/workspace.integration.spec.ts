@@ -59,11 +59,15 @@ test("signed-in farmer lands in the app, navigates, edits name and location, the
   await expect(page.getByRole("heading", { level: 2, name: "Welcome back" })).toBeVisible({ timeout: actionTimeout });
 });
 
-test("farmer deletes their account from Me; the phone number can sign up again", async ({ page }) => {
+test("farmer deletes their account from Account info; the phone number can sign up again", async ({ page }) => {
   const phone = await signUpFarmer(page, "Leaving");
   await openWindow(page, "Me");
+  // Delete account sits at the bottom of Account info, not in Me's ⋮ menu.
   await page.getByTestId("mobile-profile").getByRole("button", { name: "More options" }).click();
-  await page.getByRole("menuitem", { name: "Delete account" }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete account" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Account info/ }).first().click();
+  await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByRole("dialog", { name: "Delete your account?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Welcome back" })).toBeVisible({ timeout: actionTimeout });
 

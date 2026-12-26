@@ -17,6 +17,7 @@ import {
   loadReportListAction,
   loadReportPreviewAction,
   moderateAccountAction,
+  deleteReportedPostAction,
   resolveReportAction,
   type ProfileActionState,
   type ReportPreviewPayload,
@@ -66,7 +67,12 @@ const metricTones = {
  * Admin Home: a greeting cover, four numbers in soft tinted tiles (a waiting queue turns amber and opens Reports),
  * then recent activity as one card.
  */
-export function AdminHome({ name, onOpenReports }: { name: string; onOpenReports: () => void }) {
+export function AdminHome({ name, onOpenReports, onOpenAccounts }: {
+  name: string;
+  onOpenReports: () => void;
+  /** Opens Accounts on Farmers or Krishi Doctors (the pending ones are listed first there). */
+  onOpenAccounts: (role: AccountListRole) => void;
+}) {
   const t = useTranslations("workspace");
   const locale = useLocale();
   const [data, setData] = useState<HomeData | null>(null);
@@ -94,10 +100,10 @@ export function AdminHome({ name, onOpenReports }: { name: string; onOpenReports
   const number = (value: number) => value.toLocaleString(locale === "bn" ? "bn-BD" : "en-GB");
   const waiting = data.metrics.pendingOfficerCount + data.metrics.openReportCount;
   const metrics = [
-    { label: t("metricFarmers"), value: data.metrics.farmerCount, icon: Users, tone: "primary" },
-    { label: t("metricVerifiedOfficers"), value: data.metrics.verifiedOfficerCount, icon: ShieldCheck, tone: "info" },
+    { label: t("metricFarmers"), value: data.metrics.farmerCount, icon: Users, tone: "primary", onClick: () => onOpenAccounts("FARMER") },
+    { label: t("metricVerifiedOfficers"), value: data.metrics.verifiedOfficerCount, icon: ShieldCheck, tone: "info", onClick: () => onOpenAccounts("OFFICER") },
     // Queues that need the admin turn amber while anything is waiting.
-    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount, icon: Hourglass, tone: data.metrics.pendingOfficerCount > 0 ? "warning" : "calm" },
+    { label: t("metricPendingOfficers"), value: data.metrics.pendingOfficerCount, icon: Hourglass, tone: data.metrics.pendingOfficerCount > 0 ? "warning" : "calm", onClick: () => onOpenAccounts("OFFICER") },
     { label: t("metricOpenReports"), value: data.metrics.openReportCount, icon: Flag, tone: data.metrics.openReportCount > 0 ? "warning" : "calm", onClick: onOpenReports },
   ] satisfies { label: string; value: number; icon: typeof Users; tone: keyof typeof metricTones; onClick?: () => void }[];
 
@@ -154,7 +160,11 @@ export function AdminHome({ name, onOpenReports }: { name: string; onOpenReports
   );
 }
 
-export function AccountDirectory({ role }: { role: AccountListRole }) {
+export function AccountDirectory({ role, phone = null }: {
+  role: AccountListRole;
+  /** Digits of a phone number to find (3 or more); searches Farmers and Krishi Doctors in every district. */
+  phone?: string | null;
+}) {
   const t = useTranslations("workspace");
   const locale = useLocale();
   const [location, setLocation] = useState<LocationData | null>(null);
@@ -177,7 +187,7 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
 
   useEffect(() => {
     let active = true;
-    loadAccountListAction({ role, districtId, upazilaId, page })
+    loadAccountListAction({ role, districtId, upazilaId, page, phone })
       .then((list) => {
         if (!active) return;
         if (list) {
@@ -189,7 +199,7 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
       })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [role, districtId, upazilaId, page, reloadKey]);
+  }, [role, districtId, upazilaId, page, phone, reloadKey]);
 
   function openModeration(account: AccountListRow, action: ModerationAction) {
     setPending({ userId: account.id, name: account.fullName, action });
@@ -222,7 +232,7 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      {!phone && <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1.5 text-sm font-medium">
           {t("accountsFilterDistrict")}
           <select
@@ -250,7 +260,7 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
             ))}
           </select>
         </label>
-      </div>
+      </div>}
 
       {moderationResult?.message && (
         <p role="status" className={`rounded-xl px-4 py-3 text-sm ${moderationResult.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>{moderationResult.message}</p>
@@ -260,7 +270,7 @@ export function AccountDirectory({ role }: { role: AccountListRole }) {
 
       {result && !failed && (
         result.rows.length === 0 ? (
-          <p className="rounded-3xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("noAccounts")}</p>
+          <p className="rounded-3xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{phone ? t("noPhoneMatch", { phone }) : t("noAccounts")}</p>
         ) : (
           <ul className="space-y-3">
             {result.rows.map((account) => {
@@ -575,6 +585,7 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
   const [previewPostId, setPreviewPostId] = useState<string | null>(null);
   const [previewData, setPreviewData] = useState<ReportPreviewPayload | undefined>(undefined);
   const [doneTarget, setDoneTarget] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ProfileActionState | null>(null);
   const [busy, startAction] = useTransition();
 
@@ -628,6 +639,14 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
   function closeCheck() {
     setPreviewPostId(null);
     setPreviewData(undefined);
+  }
+
+  function deletePost(postId: string) {
+    startAction(async () => {
+      const next = await deleteReportedPostAction({ postId }, locale);
+      setOutcome(next);
+      if (next.ok) setReloadKey((key) => key + 1);
+    });
   }
 
   function markDone(postId: string) {
@@ -690,7 +709,13 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {doneTarget === report.postId ? (
+                  {deleteTarget === report.postId ? (
+                    <>
+                      <p className="w-full text-right text-xs text-destructive">{t("reportDeleteHelp")}</p>
+                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setDeleteTarget(null)}>{t("cancel")}</Button>
+                      <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => { setDeleteTarget(null); deletePost(report.postId); }}>{t("reportDeleteConfirm")}</Button>
+                    </>
+                  ) : doneTarget === report.postId ? (
                     <>
                       <p className="w-full text-right text-xs text-muted-foreground">{t("reportDoneHelp")}</p>
                       <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setDoneTarget(null)}>{t("cancel")}</Button>
@@ -700,6 +725,7 @@ export function ReportDirectory({ onCountChange }: { onCountChange?: (count: num
                     <>
                       <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => openCheck(report.postId)}>{t("reportCheck")}</Button>
                       <Button type="button" size="sm" disabled={busy} onClick={() => setDoneTarget(report.postId)}>{t("reportDone")}</Button>
+                      <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => { setDoneTarget(null); setDeleteTarget(report.postId); }}>{t("reportDelete")}</Button>
                     </>
                   )}
                 </div>

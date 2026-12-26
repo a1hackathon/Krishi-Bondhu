@@ -64,14 +64,16 @@ test("M7: farmer browses experts, chats, books a call, and cancels", async ({ pa
   const booking = page.getByRole("dialog");
   await expect(booking.getByText("Book with Dr. Rahima Khatun")).toBeVisible();
   await booking.getByLabel("What do you need help with?").fill(reason);
-  const slotPicker = booking.getByLabel("Time slot");
+  // The dialog shows the doctor's weekly hours, then day buttons and that day's free times.
+  await expect(booking.getByRole("region", { name: "Available hours" })).toBeVisible();
+  const slots = booking.getByRole("group", { name: "Time slot" }).getByRole("button");
   const taken = booking.getByText("That time was just taken. Choose another slot.");
-  const optionCount = await slotPicker.locator("option").count();
+  const optionCount = await slots.count();
   expect(optionCount, "the expert has free slots to book").toBeGreaterThan(0);
-  const offset = testInfo.parallelIndex * 10;
+  const offset = testInfo.parallelIndex * 3;
   let booked = false;
   for (let attempt = 0; attempt < optionCount && !booked; attempt++) {
-    await slotPicker.selectOption({ index: (offset + attempt) % optionCount });
+    await slots.nth((offset + attempt) % optionCount).click();
     await booking.getByRole("button", { name: "Confirm booking", exact: true }).click();
     const outcome = await Promise.race([
       booking.waitFor({ state: "hidden", timeout: actionTimeout }).then(() => "booked" as const),

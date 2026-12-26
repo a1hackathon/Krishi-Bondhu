@@ -14,7 +14,7 @@ import {
   loadReportComments,
   loadReportPreview,
   openReportCount,
-  resolveReport,
+  deleteReportedPost, resolveReport,
   type ReportComment,
   type ReportListPage,
   type ReportPreview,
@@ -62,7 +62,7 @@ const messages = {
     alertSubmitted: "Alert sent for admin confirmation.", alertIssued: "Alert issued.",
     alertConfirmed: "Alert confirmed.", alertCompleted: "Alert marked done.",
     alertNoChange: "No change was made. The alert may have already been confirmed, completed, or has ended.",
-    reportResolved: "Report marked done.", reportNoChange: "No change was made. This post has no open reports.",
+    reportResolved: "Report marked done.", reportPostDeleted: "The post has been deleted.", reportNoChange: "No change was made. This post has no open reports.",
   },
   bn: {
     origin: "অনুরোধটি যাচাই করা যায়নি। পৃষ্ঠাটি রিফ্রেশ করে আবার চেষ্টা করুন।",
@@ -84,7 +84,7 @@ const messages = {
     alertSubmitted: "সতর্কতা অ্যাডমিন নিশ্চিতকরণের জন্য পাঠানো হয়েছে।", alertIssued: "সতর্কতা জারি করা হয়েছে।",
     alertConfirmed: "সতর্কতা নিশ্চিত করা হয়েছে।", alertCompleted: "সতর্কতা সম্পন্ন হিসেবে চিহ্নিত হয়েছে।",
     alertNoChange: "কোনো পরিবর্তন হয়নি। সতর্কতাটি হয়তো ইতিমধ্যে নিশ্চিত, সম্পন্ন বা শেষ হয়ে গেছে।",
-    reportResolved: "প্রতিবেদনটি সম্পন্ন হিসেবে চিহ্নিত হয়েছে।", reportNoChange: "কোনো পরিবর্তন হয়নি। এই পোস্টে খোলা কোনো প্রতিবেদন নেই।",
+    reportResolved: "প্রতিবেদনটি সম্পন্ন হিসেবে চিহ্নিত হয়েছে।", reportPostDeleted: "পোস্টটি মুছে ফেলা হয়েছে।", reportNoChange: "কোনো পরিবর্তন হয়নি। এই পোস্টে খোলা কোনো প্রতিবেদন নেই।",
   },
 } as const;
 
@@ -172,6 +172,7 @@ const accountFilterSchema = z.object({
   districtId: z.number().int().positive().nullable(),
   upazilaId: z.number().int().positive().nullable(),
   page: z.number().int().min(0).max(10000),
+  phone: z.string().trim().regex(/^\+?[0-9 -]{3,16}$/).nullable().optional(),
 });
 
 export async function loadAccountListAction(input: unknown): Promise<AccountListPage | null> {
@@ -444,4 +445,21 @@ export async function deleteAccountAction(locale: string): Promise<{ ok: false }
   }
   await signOut();
   redirect(locale === "bn" ? "/bn" : "/en");
+}
+
+/** Deletes a reported post (Admins only). */
+export async function deleteReportedPostAction(input: unknown, locale: string): Promise<ProfileActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = postIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t.reportNoChange };
+  try {
+    const user = await getCurrentUser();
+    if (!user) return { ok: false, message: t.session };
+    if (user.role !== "ADMIN") return { ok: false, message: t.adminOnly };
+    return (await deleteReportedPost(user.id, parsed.data.postId)) ? { ok: true, message: t.reportPostDeleted } : { ok: false, message: t.reportNoChange };
+  } catch (error) {
+    logger.error("Delete reported post failed.", { errorCode: error instanceof Error ? error.name : "unknown" });
+    return { ok: false, message: t.unavailable };
+  }
 }

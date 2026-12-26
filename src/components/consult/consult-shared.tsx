@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { X } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { loadThreadAction, sendThreadMessageAction } from "@/app/[locale]/consult-actions";
 import type { ThreadDetail } from "@/server/consult/consult";
@@ -47,6 +47,8 @@ export function ChatSheet({
   const [thread, setThread] = useState<ThreadDetail | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed" | "missing">("loading");
   const [draft, setDraft] = useState("");
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState("");
   const [sending, startSend] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
@@ -79,13 +81,23 @@ export function ChatSheet({
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [thread]);
 
+  function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) return setNotice(t("photoInvalid"));
+    setNotice("");
+    setPhoto({ file, url: URL.createObjectURL(file) });
+  }
+
   function send() {
     const body = draft.trim();
-    if (!body) return;
+    if (!body && !photo) return;
     startSend(async () => {
-      const res = await sendThreadMessageAction(threadId, body, locale);
+      let form: FormData | undefined;
+      if (photo) { form = new FormData(); form.set("image", photo.file); }
+      const res = await sendThreadMessageAction(threadId, body, locale, form);
       if (res.ok) {
         setDraft("");
+        setPhoto(null);
         setNotice("");
         await reload();
       } else {
@@ -119,6 +131,12 @@ export function ChatSheet({
             {thread?.messages.map((message) => (
               <div key={message.id} className={`flex ${message.isOwn ? "justify-end" : "justify-start"}`}>
                 <p className={`max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${message.isOwn ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
+                  {message.imageUrl && (
+                    <a href={message.imageUrl} target="_blank" rel="noreferrer" className="mb-1.5 block">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- private, session-only image route */}
+                      <img src={message.imageUrl} alt={t("chatPhoto")} className="max-h-60 w-full rounded-xl object-cover" />
+                    </a>
+                  )}
                   {message.body}
                   <span className="mt-1 block text-[0.65rem]">{formatDhakaTime(message.createdAt, locale)}</span>
                 </p>
@@ -127,6 +145,14 @@ export function ChatSheet({
           </div>
 
           {notice && <p role="status" className="mt-2 text-sm text-destructive">{notice}</p>}
+          {photo && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl bg-muted p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
+              <img src={photo.url} alt={t("chatPhoto")} className="size-14 rounded-xl object-cover" />
+              <span className="min-w-0 flex-1 truncate text-sm">{photo.file.name}</span>
+              <Button type="button" variant="ghost" size="icon" aria-label={t("photoRemove")} onClick={() => setPhoto(null)}><X aria-hidden="true" /></Button>
+            </div>
+          )}
           <form
             className="mt-3 flex items-end gap-2"
             onSubmit={(event) => {
@@ -134,6 +160,12 @@ export function ChatSheet({
               send();
             }}
           >
+            <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true"
+              onChange={(event) => { choosePhoto(event.target.files?.[0]); event.target.value = ""; }} />
+            <button type="button" aria-label={t("photoAdd")} disabled={sending || loadState !== "ready"} onClick={() => photoInput.current?.click()}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+              <ImagePlus aria-hidden="true" className="size-5" />
+            </button>
             <label htmlFor={draftId} className="sr-only">{t("messageLabel")}</label>
             <MicField multiline className="min-w-0 flex-1"><textarea
               id={draftId}
@@ -144,7 +176,7 @@ export function ChatSheet({
               placeholder={t("messagePlaceholder")}
               className="min-h-11 resize-none rounded-xl border border-input bg-field px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             /></MicField>
-            <Button type="submit" disabled={sending || !draft.trim() || loadState !== "ready"}>
+            <Button type="submit" disabled={sending || (!draft.trim() && !photo) || loadState !== "ready"}>
               {sending ? t("sending") : t("send")}
             </Button>
           </form>

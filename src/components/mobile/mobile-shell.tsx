@@ -100,7 +100,7 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
           {/* On desktop the title sits centred over the content column, right of the sidebar. */}
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight lg:pointer-events-none lg:absolute lg:inset-y-0 lg:left-72 lg:right-0 lg:m-auto lg:flex lg:max-w-md lg:items-center lg:justify-center lg:text-xl">{shown === "home" ? <><span className="lg:hidden">{nav("appName")}</span><span className="hidden lg:inline">{nav("home")}</span></> : nav(shown)}</h1>
           <div aria-hidden="true" className="hidden flex-1 lg:block" />
-          {listWindows.includes(active) ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
+          {listWindows.includes(active) || active === "community" ? <div ref={setToolbar} className="flex items-center" /> : <WeatherLabel place={weatherPlace ?? nav("defaultPlace")} />}
           <NotificationsButton />
           <button type="button" aria-label={nav("you")} onClick={() => open("you")} className="ml-1 hidden shrink-0 rounded-full outline-none ring-offset-2 ring-offset-card transition hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-ring lg:block">
             <AuthorAvatar url={profile.avatarUrl} fallback={profile.fullName.trim().charAt(0).toUpperCase()} className="size-10 rounded-full bg-primary font-semibold text-primary-foreground" />
@@ -133,6 +133,7 @@ export function MobileShell({ profile, weatherPlace, appVersion, startOnMe = fal
         )}
         {(active === "community" || (active === "savedItem" && openSaved?.item.kind === "post" && openSaved.item.postId)) && (
           <CommunityWindow
+            toolbar={toolbar}
             key={active}
             initialSection={communityStart}
             startWith={active === "community" ? communityTarget ?? undefined : undefined}

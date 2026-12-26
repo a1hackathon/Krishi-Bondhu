@@ -2,16 +2,15 @@
 
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { DropdownMenu as MenuPrimitive, Dialog as DialogPrimitive } from "radix-ui";
+import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import {
   ArrowLeft, Bookmark, Camera, ChevronRight, CircleUserRound, EllipsisVertical, Languages, LoaderCircle, LogOut, Moon,
-  Palette, Sun, Trash2, UserRoundCog, Users, type LucideIcon,
+  Palette, Sun, UserRoundCog, Users, type LucideIcon,
 } from "lucide-react";
 import { signOutAction } from "@/app/[locale]/auth-actions";
-import { deleteAccountAction, uploadAvatarAction } from "@/app/[locale]/workspace-actions";
+import { uploadAvatarAction } from "@/app/[locale]/workspace-actions";
 import { AuthorAvatar } from "@/components/farmer/author-avatar";
 import { useTheme } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { AccountProfile } from "@/server/profile";
 import { centerSquare, MAX_AVATAR_FILE_BYTES } from "./avatar-crop";
@@ -37,7 +36,7 @@ export function MeWindow({ profile, links }: { profile: AccountProfile; links: L
     <div data-testid="mobile-profile" className="pb-6">
       <div className="-mx-2 flex h-12 items-center justify-between">
         <button type="button" aria-label={t("back")} onClick={links.onBack} className={roundButton}><ArrowLeft aria-hidden="true" className="size-6" /></button>
-        <MoreMenu canDelete={farmer} />
+        <MoreMenu />
       </div>
 
       {farmer ? <ProfilePicture profile={profile} /> : (
@@ -161,57 +160,29 @@ function ProfilePicture({ profile }: { profile: AccountProfile }) {
   );
 }
 
-/** ⋮ menu: Delete account (farmers, after a confirmation) and Log out. */
-function MoreMenu({ canDelete }: { canDelete: boolean }) {
+/** ⋮ menu: Log out. (Delete account is at the bottom of Account info.) */
+function MoreMenu() {
   const t = useTranslations("profileMobile");
   const locale = useLocale();
-  const [confirming, setConfirming] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const logOut = () => startTransition(async () => {
     const form = new FormData();
     form.set("locale", locale);
     await signOutAction(form);
   });
-  const remove = () => startTransition(async () => {
-    const res = await deleteAccountAction(locale);
-    if (res && !res.ok) setFailed(true);
-  });
   const item = "flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none data-[highlighted]:bg-muted";
   return (
-    <>
-      <MenuPrimitive.Root>
-        <MenuPrimitive.Trigger aria-label={t("moreOptions")} className={`${roundButton} data-[state=open]:bg-muted`}>
-          <EllipsisVertical aria-hidden="true" className="size-6" />
-        </MenuPrimitive.Trigger>
-        <MenuPrimitive.Portal>
-          <MenuPrimitive.Content align="end" sideOffset={4} className="z-50 min-w-56 rounded-2xl border border-border bg-card p-1.5 shadow-xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
-            {canDelete && (
-              <MenuPrimitive.Item className={`${item} text-destructive`} onSelect={() => { setFailed(false); setConfirming(true); }}>
-                <Trash2 aria-hidden="true" className="size-5" />{t("deleteAccount")}
-              </MenuPrimitive.Item>
-            )}
-            <MenuPrimitive.Item className={item} onSelect={logOut}>
-              <LogOut aria-hidden="true" className="size-5" />{t("logOut")}
-            </MenuPrimitive.Item>
-          </MenuPrimitive.Content>
-        </MenuPrimitive.Portal>
-      </MenuPrimitive.Root>
-
-      <DialogPrimitive.Root open={confirming} onOpenChange={(open) => { if (!pending) setConfirming(open); }}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(90vw,24rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-card p-6 shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95">
-            <DialogPrimitive.Title className="text-lg font-bold">{t("deleteTitle")}</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("deleteBody")}</DialogPrimitive.Description>
-            {failed && <p role="alert" className="mt-3 text-sm text-destructive">{t("deleteFailed")}</p>}
-            <div className="mt-6 flex justify-end gap-2">
-              <DialogPrimitive.Close asChild><Button type="button" variant="outline" disabled={pending}>{t("cancel")}</Button></DialogPrimitive.Close>
-              <Button type="button" variant="destructive" disabled={pending} onClick={remove}>{t("deleteConfirm")}</Button>
-            </div>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
-    </>
+    <MenuPrimitive.Root>
+      <MenuPrimitive.Trigger aria-label={t("moreOptions")} className={`${roundButton} data-[state=open]:bg-muted`}>
+        <EllipsisVertical aria-hidden="true" className="size-6" />
+      </MenuPrimitive.Trigger>
+      <MenuPrimitive.Portal>
+        <MenuPrimitive.Content align="end" sideOffset={4} className="z-50 min-w-56 rounded-2xl border border-border bg-card p-1.5 shadow-xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
+          <MenuPrimitive.Item className={item} onSelect={logOut}>
+            <LogOut aria-hidden="true" className="size-5" />{t("logOut")}
+          </MenuPrimitive.Item>
+        </MenuPrimitive.Content>
+      </MenuPrimitive.Portal>
+    </MenuPrimitive.Root>
   );
 }

@@ -118,6 +118,8 @@ FROM (VALUES ('00000000-0000-4000-8000-00000000e301', 'certificate-tanvir.pdf'),
 ON CONFLICT ("userId") DO NOTHING;
 
 -- Reports from demo farmers on other farmers' posts.
+-- Posts shift as farmers post, so these fixed-id reports are cleared and placed again on each run.
+DELETE FROM "community_reports" WHERE id IN ('00000000-0000-4000-8000-00000000e401', '00000000-0000-4000-8000-00000000e402', '00000000-0000-4000-8000-00000000e403');
 INSERT INTO "community_reports" ("id", "postId", "reporterId", "reason", "status")
 SELECT v.id::uuid, p.id, ('00000000-0000-4000-8000-0000000c00' || v.reporter)::uuid, v.reason, 'OPEN'
 FROM (VALUES

@@ -24,8 +24,12 @@ export type ExpertCard = {
   availableNow: boolean;
   /** Bookable slot starts (ISO), up to HORIZON_DAYS ahead. */
   slots: string[];
-  /** CALL (online) and/or VISIT (physical). */
+  /** CALL (online) and/or VISIT (physical). VISIT is offered only when the doctor has an office. */
   modes: CallType[];
+  /** Where a visit takes place: the doctor's office, or null. */
+  office: string | null;
+  /** Weekly hours (Dhaka), weekday 0 = Sunday, for "available Sun–Thu, 9:00–1:00". */
+  hours: WeeklyWindow[];
   /** In the calling farmer's favourites. */
   favorite: boolean;
 };
@@ -42,7 +46,7 @@ export type ConsultationItem = {
 };
 
 export type ThreadSummary = { id: string; counterpart: Contact | null; lastMessage: string | null; lastMessageAt: string };
-export type MessageItem = { id: string; body: string; createdAt: string; isOwn: boolean };
+export type MessageItem = { id: string; body: string; createdAt: string; isOwn: boolean; imageUrl: string | null };
 export type ThreadDetail = { id: string; counterpart: Contact | null; messages: MessageItem[] };
 
 export type OfficerSchedule = {
@@ -54,9 +58,10 @@ export type OfficerSchedule = {
 };
 
 export type BookingOutcome = "booked" | "expert-unavailable" | "slot-unavailable" | "slot-taken";
-export type BookingInput = { officerId: string; startsAt: Date; callType: CallType; location: string | null; reason: string };
+/** A visit's location is always the doctor's office, set by the server. */
+export type BookingInput = { officerId: string; startsAt: Date; callType: CallType; reason: string };
 
-type ExpertRow = { id: string; fullName: string; title: string; specialties: string[]; feeTaka: number; modes: string[] };
+type ExpertRow = { id: string; fullName: string; title: string; specialties: string[]; feeTaka: number; modes: string[]; office: string | null };
 type WindowRow = { userId: string; weekday: number; startMinute: number; endMinute: number };
 type BookedRow = { officerId: string; startsAt: Date };
 type ContactRow = { id: string; role: string; fullName: string; phoneNumber: string };
@@ -72,7 +77,7 @@ type ConsultationRow = {
   status: string;
 };
 type ThreadRow = { id: string; farmerId: string; officerId: string; lastBody: string | null; lastAt: Date | null; createdAt: Date };
-type MessageRow = { id: string; senderId: string; body: string; createdAt: Date };
+type MessageRow = { id: string; senderId: string; body: string; createdAt: Date; hasImage: boolean };
 
 /** Lets a unique-slot violation escape the transaction so the caller can report it cleanly. */
 class SlotTakenError extends Error {}
@@ -127,7 +132,9 @@ async function loadExperts(tx: Tx, nowMs: number, onlyOfficerId?: string): Promi
       feeTaka: expert.feeTaka,
       availableNow: starts.some((start) => start < nowMs + DAY_MS),
       slots: starts.map((start) => new Date(start).toISOString()),
-      modes: expert.modes as CallType[],
+      modes: (expert.modes as CallType[]).filter((mode) => mode === "CALL" || expert.office),
+      office: expert.office,
+      hours: (windowsBy.get(expert.id) ?? []).sort((a, b) => a.weekday - b.weekday || a.startMinute - b.startMinute),
       favorite: favorites.has(expert.id),
     };
   });
@@ -156,7 +163,7 @@ export async function bookConsultation(farmerId: string, input: BookingInput): P
         await tx.$executeRaw`
           INSERT INTO consultations ("farmerId", "officerId", "startsAt", "endsAt", "callType", "location", "reason", "status")
           VALUES (${farmerId}::uuid, ${input.officerId}::uuid, ${input.startsAt}, ${new Date(input.startsAt.getTime() + SLOT_MS)},
-                  ${input.callType}, ${input.callType === "VISIT" ? input.location : null}, ${input.reason}, 'BOOKED')`;
+                  ${input.callType}, ${input.callType === "VISIT" ? expert.office : null}, ${input.reason}, 'BOOKED')`;
       } catch (error) {
         if (isUniqueViolation(error)) throw new SlotTakenError();
         throw error;
@@ -289,7 +296,7 @@ export async function loadThread(userId: string, threadId: string): Promise<Thre
     const counterpartId = thread.farmerId === userId ? thread.officerId : thread.farmerId;
     const contacts = await loadContacts(tx, [counterpartId]);
     const messages = await tx.$queryRaw<MessageRow[]>`
-      SELECT id, "senderId", body, "createdAt" FROM expert_messages
+      SELECT id, "senderId", body, "createdAt", "imageData" IS NOT NULL AS "hasImage" FROM expert_messages
       WHERE "threadId" = ${threadId}::uuid ORDER BY "createdAt" ASC LIMIT 200`;
     return {
       id: thread.id,
@@ -299,17 +306,28 @@ export async function loadThread(userId: string, threadId: string): Promise<Thre
         body: message.body,
         createdAt: new Date(message.createdAt).toISOString(),
         isOwn: message.senderId === userId,
+        imageUrl: message.hasImage ? `/api/v1/consult/messages/${message.id}/image` : null,
       })),
     };
   });
 }
 
 /** Adds a message from the signed-in party. The insert policy rejects anyone outside the thread. */
-export async function sendThreadMessage(userId: string, threadId: string, body: string): Promise<boolean> {
+/** Sends text, a photo (already type checked), or both. RLS allows only the thread's farmer and Krishi Doctor. */
+export async function sendThreadMessage(userId: string, threadId: string, body: string, image: { mime: string; data: Buffer } | null = null): Promise<boolean> {
   return withAuthRlsContext({ userId }, async (tx) => {
     const inserted = await tx.$executeRaw`
-      INSERT INTO expert_messages ("threadId", "senderId", body)
-      VALUES (${threadId}::uuid, ${userId}::uuid, ${body})`;
+      INSERT INTO expert_messages ("threadId", "senderId", body, "imageMime", "imageData")
+      VALUES (${threadId}::uuid, ${userId}::uuid, ${body}, ${image?.mime ?? null}, ${image?.data ?? null})`;
     return inserted > 0;
+  });
+}
+
+/** A chat photo, for either person in the thread (RLS on expert_messages decides). */
+export async function loadThreadMessageImage(userId: string, messageId: string): Promise<{ mime: string; data: Buffer } | null> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const [row] = await tx.$queryRaw<{ imageMime: string | null; imageData: Buffer | null }[]>`
+      SELECT "imageMime", "imageData" FROM expert_messages WHERE id = ${messageId}::uuid`;
+    return row?.imageMime && row.imageData ? { mime: row.imageMime, data: Buffer.from(row.imageData) } : null;
   });
 }

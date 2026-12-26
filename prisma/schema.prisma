@@ -253,12 +253,13 @@ model AiMessage {
 }
 
 model CommunityPost {
-  id        String   @id @default(uuid()) @db.Uuid
-  authorId  String   @db.Uuid
-  body      String   @db.VarChar(500)
-  imageData Bytes?   @db.ByteA
-  imageMime String?  @db.VarChar(20)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  id        String    @id @default(uuid()) @db.Uuid
+  authorId  String    @db.Uuid
+  body      String    @db.VarChar(500)
+  imageData Bytes?    @db.ByteA
+  imageMime String?   @db.VarChar(20)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  editedAt  DateTime? @db.Timestamptz(6)
 
   author        User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
   likes         CommunityPostLike[]
@@ -358,6 +359,8 @@ model ExpertProfile {
   title       String   @db.VarChar(80)
   specialties String[] @db.VarChar(20)
   feeTaka     Int      @default(0)
+  /// Where farmers come for a visit; shown when booking and used as the visit location.
+  office      String?  @db.VarChar(160)
   /// CALL (online) and/or VISIT (physical).
   modes       String[] @default(["CALL", "VISIT"]) @db.VarChar(5)
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
@@ -421,6 +424,8 @@ model ExpertMessage {
   threadId  String   @db.Uuid
   senderId  String   @db.Uuid
   body      String   @db.VarChar(500)
+  imageMime String?  @db.VarChar(20)
+  imageData Bytes?   @db.ByteA
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
   thread ExpertThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
@@ -494,14 +499,14 @@ model FarmAlertAction {
 
 model CommunityReportAction {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  postId      String   @db.Uuid
+  postId      String?  @db.Uuid
   actorId     String   @db.Uuid
   kind        String   @db.VarChar(10)
   reportCount Int
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
 
-  post  CommunityPost @relation(fields: [postId], references: [id])
-  actor User          @relation(fields: [actorId], references: [id])
+  post  CommunityPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  actor User           @relation(fields: [actorId], references: [id])
 
   @@index([postId, createdAt])
   @@map("community_report_actions")
