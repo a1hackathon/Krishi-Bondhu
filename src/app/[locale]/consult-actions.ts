@@ -3,12 +3,13 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { detectMediaMime } from "@/server/community/community";
+import { validWeeklyHours } from "@/server/consult/schedule";
 import { isSameOriginAction } from "@/server/auth/csrf";
 import { getCurrentUser } from "@/server/auth/service";
 import { logger } from "@/server/logger";
 import {
   bookConsultation, cancelConsultation, listExperts, listFarmerConsultations, setExpertFavorite, listOfficerThreads,
-  loadOfficerSchedule, loadThread, openThread, sendThreadMessage,
+  loadOfficerSchedule, loadThread, setOfficerHours, openThread, sendThreadMessage,
   type BookingOutcome, type ConsultationItem, type ExpertCard, type OfficerSchedule, type ThreadDetail, type ThreadSummary,
 } from "@/server/consult/consult";
 
@@ -31,6 +32,8 @@ const messages = {
     sent: "Message sent.",
     chatUnavailable: "This chat could not be opened.",
     failed: "Could not save. Please try again.",
+    hoursSaved: "Your available hours are saved.",
+    hoursInvalid: "Each time range must end after it starts and must not overlap another on the same day.",
   },
   bn: {
     origin: "অনুরোধটি যাচাই করা যায়নি। পৃষ্ঠাটি রিফ্রেশ করে আবার চেষ্টা করুন।",
@@ -47,6 +50,8 @@ const messages = {
     sent: "বার্তা পাঠানো হয়েছে।",
     chatUnavailable: "এই চ্যাটটি খোলা যায়নি।",
     failed: "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+    hoursSaved: "আপনার সময়সূচি সংরক্ষণ হয়েছে।",
+    hoursInvalid: "প্রতিটি সময়ের শেষ শুরুর পরে হতে হবে, আর একই দিনের অন্য সময়ের সঙ্গে মিলতে পারবে না।",
   },
 } as const;
 
@@ -194,6 +199,26 @@ async function checkedChatImage(file: File): Promise<{ mime: string; data: Buffe
   const data = Buffer.from(await file.arrayBuffer());
   const mime = detectMediaMime(data);
   return mime && mime.startsWith("image/") ? { mime, data } : "bad";
+}
+
+const hoursSchema = z.array(z.object({ weekday: z.number().int(), startMinute: z.number().int(), endMinute: z.number().int() })).max(21)
+  .refine(validWeeklyHours);
+
+/** Saves the Krishi Doctor's weekly hours; farmers then book only inside them. */
+export async function saveOfficerHoursAction(hours: unknown, locale: string): Promise<ConsultActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const parsed = hoursSchema.safeParse(hours);
+  if (!parsed.success) return { ok: false, message: t.hoursInvalid };
+  const officer = await currentUserWithRole("OFFICER");
+  if (typeof officer === "string") return { ok: false, message: refusal(t, officer, true) };
+  try {
+    await setOfficerHours(officer.id, parsed.data);
+    return { ok: true, message: t.hoursSaved };
+  } catch (error) {
+    logger.error("Failed to save officer hours.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
 }
 
 export async function loadOfficerHomeAction(): Promise<ConsultSectionResult<OfficerSchedule>> {

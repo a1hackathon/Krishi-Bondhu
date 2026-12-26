@@ -73,8 +73,9 @@ test.describe.serial("officer workspace", () => {
     await openWorkspace(page);
     await visibleNav(page).getByRole("button", { name: "Schedule" }).click();
 
-    // Seven day sections, including days with no appointments (the empty state).
-    await expect(page.getByRole("main").locator("section[aria-label]")).toHaveCount(7, { timeout: actionTimeout });
+    // The doctor's own hours (editable), then seven day sections, including days with no appointments.
+    await expect(page.getByRole("region", { name: "Available hours" }).getByRole("button", { name: "Change" })).toBeVisible({ timeout: actionTimeout });
+    await expect(page.getByRole("main").locator("section[aria-label]")).toHaveCount(8);
     await expect(page.getByText("No appointments", { exact: true }).first()).toBeVisible();
     // The demo dataset books farmers with this Krishi Doctor inside the window (re-run the seed to refresh it).
     await expect(page.getByRole("main").getByText("Reason", { exact: true }).first()).toBeVisible();

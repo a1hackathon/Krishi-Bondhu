@@ -55,6 +55,8 @@ export type OfficerSchedule = {
   consultedFarmers: number;
   /** Today (Dhaka) first, then the following six days; empty days are included. */
   days: { date: string; items: ConsultationItem[] }[];
+  /** The doctor's own weekly hours, when farmers can book. */
+  hours: WeeklyWindow[];
 };
 
 export type BookingOutcome = "booked" | "expert-unavailable" | "slot-unavailable" | "slot-taken";
@@ -247,7 +249,20 @@ export async function loadOfficerSchedule(officerId: string): Promise<OfficerSch
       weekCount: rows.length,
       consultedFarmers: distinct?.n ?? 0,
       days,
+      hours: await tx.expertWeeklyHour.findMany({
+        where: { userId: officerId },
+        orderBy: [{ weekday: "asc" }, { startMinute: "asc" }],
+        select: { weekday: true, startMinute: true, endMinute: true },
+      }),
     };
+  });
+}
+
+/** Replaces the doctor's weekly hours. Booked appointments stay as they are. */
+export async function setOfficerHours(officerId: string, hours: WeeklyWindow[]): Promise<void> {
+  await withAuthRlsContext({ userId: officerId }, async (tx) => {
+    await tx.expertWeeklyHour.deleteMany({ where: { userId: officerId } });
+    await tx.expertWeeklyHour.createMany({ data: hours.map((h) => ({ userId: officerId, ...h })) });
   });
 }
 

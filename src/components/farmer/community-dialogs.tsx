@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Phone, ShieldCheck, UserCheck, UserX, UserPlus } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import {
   addCommentAction,
+  changeCommentAction,
   friendAction,
   loadAuthorContactAction,
   loadFriendStatusAction,
@@ -21,7 +22,7 @@ const overlayClass = "fixed inset-0 z-50 bg-black/45 backdrop-blur-sm";
 
 /** Bottom sheet listing a post's comments, newest last, with a composer. */
 /** The comments of a post and the add-comment form; inline on a page or inside CommentsSheet. */
-export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }: { postId: string; locale: string; onCommentAdded: () => void; inline?: boolean }) {
+export function CommentsPanel({ postId, locale, onCountChange, inline = false }: { postId: string; locale: string; onCountChange: (delta: number) => void; inline?: boolean }) {
   const t = useTranslations("community");
   const common = useTranslations("farmer");
   const draftId = useId();
@@ -30,6 +31,9 @@ export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [sending, startSend] = useTransition();
+  const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
 
   const reload = () => {
     loadCommentsAction(postId).then((res) => {
@@ -59,15 +63,63 @@ export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }
     const text = draft.trim();
     if (!text) return;
     startSend(async () => {
-      const res = await addCommentAction(postId, text, locale);
+      const res = await addCommentAction(postId, text, locale, replyTo?.id);
       setStatus({ ok: res.ok, text: res.message });
       if (res.ok) {
         setDraft("");
-        onCommentAdded();
+        setReplyTo(null);
+        onCountChange(1);
         reload();
       }
     });
   };
+
+  const saveEdit = () => {
+    if (!editing || !editing.text.trim()) return;
+    startSend(async () => {
+      const res = await changeCommentAction(editing.id, editing.text.trim(), locale);
+      setStatus({ ok: res.ok, text: res.message });
+      if (res.ok) { setEditing(null); reload(); }
+    });
+  };
+  const remove = (comment: CommentItem) => {
+    if (!window.confirm(t("deleteCommentConfirm"))) return;
+    const removed = 1 + (comments ?? []).filter((c) => c.parentId === comment.id).length;
+    startSend(async () => {
+      const res = await changeCommentAction(comment.id, null, locale);
+      setStatus({ ok: res.ok, text: res.message });
+      if (res.ok) { onCountChange(-removed); reload(); }
+    });
+  };
+  const linkButton = "rounded px-1 py-1 text-xs font-semibold text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring";
+  const renderComment = (comment: CommentItem) => (
+    <div className="rounded-2xl bg-muted p-3">
+      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        {comment.author.fullName}
+        {comment.author.isExpert && (
+          <span className="rounded-full bg-success-soft px-2 py-0.5 text-[0.65rem] font-semibold text-success">{t("expert")}</span>
+        )}
+        {comment.editedAt && <span className="text-xs font-normal text-muted-foreground">· {t("commentEdited")}</span>}
+      </p>
+      {editing?.id === comment.id ? (
+        <div className="mt-2 space-y-2">
+          <textarea aria-label={t("editComment")} value={editing.text} onChange={(e) => setEditing({ id: comment.id, text: e.target.value })} maxLength={300} rows={2}
+            className="w-full resize-none rounded-xl border border-input bg-field p-2 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>{common("cancel")}</Button>
+            <Button type="button" size="sm" disabled={sending || !editing.text.trim()} onClick={saveEdit}>{common("save")}</Button>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{comment.body}</p>
+      )}
+      <div className="mt-1 flex gap-2">
+        <button type="button" className={linkButton} onClick={() => { setReplyTo(comment); draftRef.current?.focus(); }}>{t("reply")}</button>
+        {comment.isOwn && <button type="button" className={linkButton} onClick={() => setEditing({ id: comment.id, text: comment.body })}>{t("editComment")}</button>}
+        {comment.isOwn && <button type="button" className={`${linkButton} hover:text-destructive`} onClick={() => remove(comment)}>{t("deleteComment")}</button>}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -84,28 +136,32 @@ export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }
             {comments && comments.length === 0 && (
               <p className="py-6 text-center text-sm text-muted-foreground">{t("noComments")}</p>
             )}
-            {comments?.map((comment) => (
-              <div key={comment.id} className="rounded-2xl bg-muted p-3">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  {comment.author.fullName}
-                  {comment.author.isExpert && (
-                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-[0.65rem] font-semibold text-success">{t("expert")}</span>
-                  )}
-                </p>
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{comment.body}</p>
+            {comments?.filter((c) => !c.parentId).map((comment) => (
+              <div key={comment.id} className="space-y-2">
+                {renderComment(comment)}
+                {comments.filter((reply) => reply.parentId === comment.id).map((reply) => (
+                  <div key={reply.id} className="ml-6 border-l-2 border-border pl-3">{renderComment(reply)}</div>
+                ))}
               </div>
             ))}
           </div>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-2 border-t border-border pt-4">
             <label htmlFor={draftId} className="sr-only">{t("commentPlaceholder")}</label>
+            {replyTo && (
+              <p className="flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary">
+                {t("replyingTo", { name: replyTo.author.fullName })}
+                <button type="button" aria-label={t("cancelReply")} onClick={() => setReplyTo(null)} className="rounded-full p-1 outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">✕</button>
+              </p>
+            )}
             <MicField multiline><textarea
+              ref={draftRef}
               id={draftId}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               maxLength={300}
               rows={2}
-              placeholder={t("commentPlaceholder")}
+              placeholder={replyTo ? t("replyPlaceholder") : t("commentPlaceholder")}
               className="w-full resize-none rounded-xl border border-input bg-field p-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
             /></MicField>
             {status && (
@@ -121,7 +177,7 @@ export function CommentsPanel({ postId, locale, onCommentAdded, inline = false }
   );
 }
 
-export function CommentsSheet({ postId, locale, onClose, onCommentAdded }: { postId: string; locale: string; onClose: () => void; onCommentAdded: () => void }) {
+export function CommentsSheet({ postId, locale, onClose, onCountChange }: { postId: string; locale: string; onClose: () => void; onCountChange: (delta: number) => void }) {
   const t = useTranslations("community");
   const common = useTranslations("farmer");
   return (
@@ -136,7 +192,7 @@ export function CommentsSheet({ postId, locale, onClose, onCommentAdded }: { pos
             </DialogPrimitive.Close>
           </div>
           <DialogPrimitive.Description className="sr-only">{t("commentsTitle")}</DialogPrimitive.Description>
-          <CommentsPanel postId={postId} locale={locale} onCommentAdded={onCommentAdded} />
+          <CommentsPanel postId={postId} locale={locale} onCountChange={onCountChange} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

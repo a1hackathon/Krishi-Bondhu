@@ -88,6 +88,16 @@
     "send": "পাঠান"
   },
   "officer": {
+    "hoursTitle": "যে সময় পাওয়া যাবে",
+    "hoursNone": "কোনো সময় ঠিক করা নেই: কৃষকরা এখন আপনাকে বুক করতে পারবেন না।",
+    "hoursEdit": "বদলান",
+    "hoursHelp": "কৃষকরা শুধু এই সময়ের মধ্যে ৩০ মিনিটের সময় বুক করতে পারবেন (বাংলাদেশ সময়)। আগে বুক করা সাক্ষাৎ থেকে যাবে।",
+    "hoursOff": "পাওয়া যাবে না",
+    "hoursFrom": "{day} শুরু",
+    "hoursTo": "{day} শেষ",
+    "hoursRemove": "এই সময় বাদ দিন",
+    "hoursAdd": "সময় যোগ করুন",
+    "hoursSaving": "সংরক্ষণ হচ্ছে…",
     "hello": "শুভেচ্ছা, {name}",
     "todaySummary": "{count, plural, =0 {আজ কোনো সাক্ষাৎ নেই} other {আজ #টি সাক্ষাৎ আছে}}",
     "seeSchedule": "পুরো সূচি দেখুন",
@@ -196,6 +206,14 @@
     "dueDate": "শেষ তারিখ"
   },
   "community": {
+    "reply": "উত্তর দিন",
+    "replyingTo": "{name}-কে উত্তর দিচ্ছেন",
+    "cancelReply": "উত্তর বাতিল",
+    "replyPlaceholder": "উত্তর লিখুন…",
+    "editComment": "সম্পাদনা",
+    "deleteComment": "মুছুন",
+    "deleteCommentConfirm": "মন্তব্যটি মুছবেন? এর উত্তরগুলোও মুছে যাবে।",
+    "commentEdited": "সম্পাদিত",
     "cancelRequestShort": "অনুরোধ বাদ দিন",
     "postEdited": "আপনার পোস্ট বদলানো হয়েছে।",
     "postDeleted": "আপনার পোস্ট মুছে ফেলা হয়েছে।",
@@ -306,7 +324,7 @@
     "savedEmpty": "এখনো কিছু সংরক্ষণ করা হয়নি। পোস্ট বা টিপসের বুকমার্কে চাপ দিয়ে সংরক্ষণ করুন।",
     "krishiAi": "কৃষি এআই", "savedPost": "সংরক্ষিত পোস্ট", "language": "ভাষা", "theme": "অ্যাপ থিম", "postBy": "{name} এর পোস্ট", "tipBy": "কৃষি এআই এর টিপস", "back": "ফিরে যান", "unsave": "সংরক্ষিত থেকে সরান", "video": "ভিডিও"
   },
-  "communityMobile": {"searchCommunity": "কমিউনিটিতে খুঁজুন", "searchHint": "মানুষ ও পোস্ট খুঁজতে অন্তত ২টি অক্ষর লিখুন।", "searchPeople": "মানুষ", "searchPosts": "পোস্ট", "editPost": "পোস্ট এডিট করুন", "deletePost": "পোস্ট মুছে ফেলুন", "deletePostTitle": "পোস্টটি মুছে ফেলবেন?", "deletePostBody": "পোস্ট, এর লাইক ও মন্তব্য মুছে যাবে। এটি আর ফেরানো যাবে না।", "postText": "পোস্টের লেখা", "edited": "এডিট করা",  "chatWith": "{name}-এর সাথে চ্যাট", "unfriendName": "{name}-কে আনফ্রেন্ড করুন", "unfriendTitle": "{name}-কে আনফ্রেন্ড করবেন?", "unfriendBody": "আপনারা আর বন্ধু থাকবেন না। পরে আবার বন্ধুত্বের অনুরোধ পাঠাতে পারবেন।", "unfriend": "আনফ্রেন্ড", "cancel": "বাতিল", 
+  "communityMobile": {"openPost": "পোস্টটি খুলুন", "searchCommunity": "কমিউনিটিতে খুঁজুন", "searchHint": "মানুষ ও পোস্ট খুঁজতে অন্তত ২টি অক্ষর লিখুন।", "searchPeople": "মানুষ", "searchPosts": "পোস্ট", "editPost": "পোস্ট এডিট করুন", "deletePost": "পোস্ট মুছে ফেলুন", "deletePostTitle": "পোস্টটি মুছে ফেলবেন?", "deletePostBody": "পোস্ট, এর লাইক ও মন্তব্য মুছে যাবে। এটি আর ফেরানো যাবে না।", "postText": "পোস্টের লেখা", "edited": "এডিট করা",  "chatWith": "{name}-এর সাথে চ্যাট", "unfriendName": "{name}-কে আনফ্রেন্ড করুন", "unfriendTitle": "{name}-কে আনফ্রেন্ড করবেন?", "unfriendBody": "আপনারা আর বন্ধু থাকবেন না। পরে আবার বন্ধুত্বের অনুরোধ পাঠাতে পারবেন।", "unfriend": "আনফ্রেন্ড", "cancel": "বাতিল", 
     "sections": "কমিউনিটির অংশ",
     "feed": "ফিড",
     "friends": "বন্ধুরা",

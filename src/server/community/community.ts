@@ -33,7 +33,7 @@ export type PostItem = {
   savedByMe: boolean;
 };
 
-export type CommentItem = { id: string; body: string; createdAt: string; author: AuthorSummary; isOwn: boolean };
+export type CommentItem = { id: string; body: string; createdAt: string; editedAt: string | null; parentId: string | null; author: AuthorSummary; isOwn: boolean };
 
 export type NotificationItem = {
   id: string;
@@ -271,24 +271,33 @@ export async function listComments(userId: string, postId: string): Promise<Comm
       where: { postId },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: 200,
-      select: { id: true, authorId: true, body: true, createdAt: true },
+      select: { id: true, authorId: true, body: true, createdAt: true, editedAt: true, parentId: true },
     });
     const authors = await loadAuthors(tx, rows.map((row) => row.authorId));
     return rows.map((row) => ({
       id: row.id,
       body: row.body,
       createdAt: row.createdAt.toISOString(),
+      editedAt: row.editedAt?.toISOString() ?? null,
+      parentId: row.parentId,
       author: summarize(authors.get(row.authorId)),
       isOwn: row.authorId === userId,
     }));
   });
 }
 
-export async function addComment(userId: string, postId: string, body: string): Promise<boolean> {
+/** Adds a comment, or a reply when parentId is given; a reply to a reply joins the same top-level thread. */
+export async function addComment(userId: string, postId: string, body: string, parentId: string | null = null): Promise<boolean> {
   return withAuthRlsContext({ userId }, async (tx) => {
     const post = await tx.communityPost.findFirst({ where: { id: postId }, select: { id: true, authorId: true } });
     if (!post) return false;
-    await tx.communityComment.create({ data: { postId, authorId: userId, body } });
+    let threadId: string | null = null;
+    if (parentId) {
+      const parent = await tx.communityComment.findFirst({ where: { id: parentId, postId }, select: { id: true, parentId: true } });
+      if (!parent) return false;
+      threadId = parent.parentId ?? parent.id;
+    }
+    await tx.communityComment.create({ data: { postId, authorId: userId, body, parentId: threadId } });
     if (post.authorId !== userId) {
       await insertNotification(tx, { recipientId: post.authorId, actorId: userId, postId, kind: "COMMENT" });
     }
@@ -374,5 +383,21 @@ export async function loadPostForAssistant(userId: string, postId: string): Prom
     const author = summarize(authors.get(post.authorId));
     const role = author.isExpert ? "verified officer" : "farmer";
     return `Community post by ${author.fullName} (${role}), read-only: "${post.body.slice(0, 500)}"`;
+  });
+}
+
+/** Edits the caller's own comment; false if it is not theirs. */
+export async function editComment(userId: string, commentId: string, body: string): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const { count } = await tx.communityComment.updateMany({ where: { id: commentId, authorId: userId }, data: { body, editedAt: new Date() } });
+    return count === 1;
+  });
+}
+
+/** Deletes the caller's own comment and its replies; false if it is not theirs. */
+export async function deleteComment(userId: string, commentId: string): Promise<boolean> {
+  return withAuthRlsContext({ userId }, async (tx) => {
+    const { count } = await tx.communityComment.deleteMany({ where: { id: commentId, authorId: userId } });
+    return count === 1;
   });
 }

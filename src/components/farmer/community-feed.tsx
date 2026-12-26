@@ -358,7 +358,7 @@ export function FarmerCommunity({ onAskAi }: { onAskAi: (postId: string) => void
           postId={commentPostId}
           locale={locale}
           onClose={() => setCommentPostId(null)}
-          onCommentAdded={() => updatePost(commentPostId, (p) => ({ ...p, commentCount: p.commentCount + 1 }))}
+          onCountChange={(n) => updatePost(commentPostId, (p) => ({ ...p, commentCount: p.commentCount + n }))}
         />
       )}
 

@@ -8,7 +8,7 @@ import { logger } from "@/server/logger";
 import { dhakaDateKey } from "@/server/consult/schedule";
 import { syncStageTasks } from "@/server/farmer/crop-stage-tasks";
 import {
-  addComment, createCommunityPost, deleteCommunityPost, detectMediaMime, editCommunityPost, searchCommunityPeople, listComments, listCommunityPosts, loadAuthorSummary, listNotifications,
+  addComment, deleteComment, editComment, createCommunityPost, deleteCommunityPost, detectMediaMime, editCommunityPost, searchCommunityPeople, listComments, listCommunityPosts, loadAuthorSummary, listNotifications,
   loadAuthorContact, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, markNotificationsRead, reportPost, setPostLiked,
   type AuthorContact, type AuthorSummary, type CommentItem, type ImageInput, type NotificationItem, type PostItem,
 } from "@/server/community/community";
@@ -29,6 +29,8 @@ const messages = {
     session: "Your session has ended. Sign in again.",
     farmerOnly: "Only Farmer and Krishi Doctor accounts can use the community.",
     postEdited: "Your post has been updated.",
+    commentEdited: "Comment updated.",
+    commentDeleted: "Comment deleted.",
     postDeleted: "Your post has been deleted.",
     invalid: "Check the highlighted fields and try again.",
     posted: "Your post has been shared.",
@@ -46,6 +48,8 @@ const messages = {
     session: "আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার সাইন ইন করুন।",
     farmerOnly: "শুধুমাত্র কৃষক ও কৃষি ডাক্তার অ্যাকাউন্ট কমিউনিটিতে অংশ নিতে পারবে।",
     postEdited: "আপনার পোস্ট বদলানো হয়েছে।",
+    commentEdited: "মন্তব্য বদলানো হয়েছে।",
+    commentDeleted: "মন্তব্য মুছে ফেলা হয়েছে।",
     postDeleted: "আপনার পোস্ট মুছে ফেলা হয়েছে।",
     invalid: "চিহ্নিত ঘরগুলো দেখে আবার চেষ্টা করুন।",
     posted: "আপনার পোস্ট প্রকাশ হয়েছে।",
@@ -170,16 +174,17 @@ export async function loadCommentsAction(postId: unknown): Promise<CommunitySect
   }
 }
 
-export async function addCommentAction(postId: unknown, body: unknown, locale: string): Promise<CommunityActionState> {
+export async function addCommentAction(postId: unknown, body: unknown, locale: string, parentId?: unknown): Promise<CommunityActionState> {
   const t = copyFor(locale);
   if (!(await canMutate())) return { ok: false, message: t.origin };
   const id = uuidSchema.safeParse(postId);
+  const parent = uuidSchema.nullable().safeParse(parentId ?? null);
   const text = commentBodySchema.safeParse(body);
-  if (!id.success || !text.success) return { ok: false, message: t.invalid };
+  if (!id.success || !text.success || !parent.success) return { ok: false, message: t.invalid };
   const farmer = await currentFarmer();
   if (typeof farmer === "string") return refusal(t, farmer);
   try {
-    const added = await addComment(farmer.id, id.data, text.data);
+    const added = await addComment(farmer.id, id.data, text.data, parent.data);
     return added ? { ok: true, message: t.commented } : { ok: false, message: t.notFound };
   } catch (error) {
     logger.error("Failed to add comment.", { error: error instanceof Error ? error.message : "unknown" });
@@ -396,6 +401,24 @@ export async function editCommunityPostAction(postId: unknown, body: unknown, lo
     return (await editCommunityPost(member.id, id.data, text.data)) ? { ok: true, message: t.postEdited } : { ok: false, message: t.failed };
   } catch (error) {
     logger.error("Failed to edit community post.", { error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, message: t.failed };
+  }
+}
+
+/** Edits (body given) or deletes (body null) the caller's own comment. */
+export async function changeCommentAction(commentId: unknown, body: unknown, locale: string): Promise<CommunityActionState> {
+  const t = copyFor(locale);
+  if (!(await canMutate())) return { ok: false, message: t.origin };
+  const id = uuidSchema.safeParse(commentId);
+  const text = commentBodySchema.nullable().safeParse(body);
+  if (!id.success || !text.success) return { ok: false, message: t.invalid };
+  const member = await currentFarmer();
+  if (typeof member === "string") return refusal(t, member);
+  try {
+    const done = text.data === null ? await deleteComment(member.id, id.data) : await editComment(member.id, id.data, text.data);
+    return done ? { ok: true, message: text.data === null ? t.commentDeleted : t.commentEdited } : { ok: false, message: t.failed };
+  } catch (error) {
+    logger.error("Failed to change comment.", { error: error instanceof Error ? error.message : "unknown" });
     return { ok: false, message: t.failed };
   }
 }

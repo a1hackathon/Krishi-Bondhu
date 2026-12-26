@@ -69,3 +69,13 @@ export function isBookableSlot(windows: WeeklyWindow[], startMs: number, nowMs: 
 export function isCompleted(endsAtMs: number, nowMs: number): boolean {
   return endsAtMs <= nowMs;
 }
+
+/** True when every window is a whole-slot range inside one day and no two on the same weekday overlap. */
+export function validWeeklyHours(windows: WeeklyWindow[]): boolean {
+  const ok = windows.every((w) => Number.isInteger(w.weekday) && w.weekday >= 0 && w.weekday <= 6
+    && Number.isInteger(w.startMinute) && Number.isInteger(w.endMinute)
+    && w.startMinute >= 0 && w.endMinute <= 1440 && w.startMinute < w.endMinute
+    && w.startMinute % SLOT_MINUTES === 0 && w.endMinute % SLOT_MINUTES === 0);
+  const sorted = [...windows].sort((a, b) => a.weekday - b.weekday || a.startMinute - b.startMinute);
+  return ok && sorted.every((w, i) => i === 0 || sorted[i - 1].weekday !== w.weekday || sorted[i - 1].endMinute <= w.startMinute);
+}

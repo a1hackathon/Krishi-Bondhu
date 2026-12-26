@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarClock, CalendarDays, Siren, Stethoscope, Users, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Clock, Pencil, Plus, Siren, Stethoscope, Users, X } from "lucide-react";
+import { availabilityLines } from "@/components/farmer/farmer-consult";
+import { FormDialog } from "@/components/farmer/farmer-shared";
+import type { WeeklyWindow } from "@/server/consult/schedule";
 import { AppointmentCard } from "@/components/mobile/consult-window";
 import { fabClass } from "@/components/mobile/window-toolbar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,7 +14,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ChatSheet, dhakaDateKey, formatDhakaDay, formatDhakaTime, overlayClass } from "@/components/consult/consult-shared";
 import {
-  loadOfficerHomeAction, loadOfficerThreadsAction, type ConsultSectionResult,
+  loadOfficerHomeAction, loadOfficerThreadsAction, saveOfficerHoursAction, type ConsultSectionResult,
 } from "@/app/[locale]/consult-actions";
 import {
   loadLocationOptionsAction, submitOfficerAlertAction, type ProfileActionState,
@@ -260,11 +263,27 @@ export function OfficerScheduleView() {
   const locale = useLocale();
   const { state, retry } = useSection(loadOfficerHomeAction);
   const nowMs = useNow();
+  const [editingHours, setEditingHours] = useState(false);
 
   if (state.status === "loading") return <ListSkeleton />;
   if (state.status === "failed") return <SectionError onRetry={retry} />;
+  const lines = availabilityLines(state.data.hours, locale);
   return (
     <div className="space-y-6">
+      <section aria-label={t("hoursTitle")} className="rounded-3xl border border-primary/25 bg-primary-soft/60 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-1.5 text-base font-bold text-primary"><Clock aria-hidden="true" className="size-4" />{t("hoursTitle")}</h2>
+            <ul className="mt-1 space-y-0.5 text-sm">
+              {lines.length === 0 ? <li className="text-muted-foreground">{t("hoursNone")}</li> : lines.map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          </div>
+          <Button type="button" size="sm" variant="outline" className="shrink-0 border-primary/40 text-primary" onClick={() => setEditingHours(true)}>
+            <Pencil aria-hidden="true" />{t("hoursEdit")}
+          </Button>
+        </div>
+      </section>
+      {editingHours && <HoursDialog hours={state.data.hours} onClose={() => setEditingHours(false)} onSaved={() => { setEditingHours(false); retry(); }} />}
       {state.data.days.map((day, index) => {
         const title = formatDhakaDay(`${day.date}T12:00:00+06:00`, locale);
         return (
@@ -281,6 +300,72 @@ export function OfficerScheduleView() {
         );
       })}
     </div>
+  );
+}
+
+type HourRow = { key: number; start: string; end: string };
+const toTime = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+const toMinute = (time: string) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
+
+/** Edits the weekly hours: each day can have one or more time ranges, in 30-minute steps (Dhaka time). */
+function HoursDialog({ hours, onClose, onSaved }: { hours: WeeklyWindow[]; onClose: () => void; onSaved: () => void }) {
+  const t = useTranslations("officer");
+  const common = useTranslations("farmer");
+  const locale = useLocale();
+  const [keySeq, setKeySeq] = useState(hours.length);
+  const [days, setDays] = useState<HourRow[][]>(() => Array.from({ length: 7 }, (_, weekday) =>
+    hours.map((h, key) => ({ ...h, key })).filter((h) => h.weekday === weekday).map((h) => ({ key: h.key, start: toTime(h.startMinute), end: toTime(h.endMinute) }))));
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, startSave] = useTransition();
+  const dayName = (weekday: number) => new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + weekday)));
+  const setDay = (weekday: number, rows: HourRow[]) => setDays((all) => all.map((d, i) => (i === weekday ? rows : d)));
+  const addRow = (weekday: number) => {
+    const last = days[weekday].at(-1);
+    const start = last ? Math.min(toMinute(last.end) + 60, 1380) : 540;
+    setDay(weekday, [...days[weekday], { key: keySeq, start: toTime(start), end: toTime(Math.min(start + 180, 1440 - 30)) }]);
+    setKeySeq((k) => k + 1);
+  };
+  const save = () => startSave(async () => {
+    const windows = days.flatMap((rows, weekday) => rows.map((row) => ({ weekday, startMinute: toMinute(row.start), endMinute: toMinute(row.end) })));
+    const res = await saveOfficerHoursAction(windows, locale);
+    setStatus({ ok: res.ok, text: res.message });
+    if (res.ok) onSaved();
+  });
+  const input = "h-11 min-w-0 flex-1 rounded-xl border border-input bg-field px-2 text-sm tabular-nums outline-none focus:border-primary focus:ring-4 focus:ring-primary/10";
+
+  return (
+    <FormDialog title={t("hoursTitle")} description={t("hoursHelp")} onClose={onClose}>
+      <div className="space-y-4">
+        {days.map((rows, weekday) => (
+          <fieldset key={weekday} className="rounded-2xl border border-border p-3">
+            <legend className="px-1 text-sm font-semibold">{dayName(weekday)}</legend>
+            {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("hoursOff")}</p>}
+            <ul className="space-y-2">
+              {rows.map((row, i) => (
+                <li key={row.key} className="flex items-center gap-2">
+                  <input type="time" step={1800} aria-label={t("hoursFrom", { day: dayName(weekday) })} value={row.start} className={input}
+                    onChange={(e) => setDay(weekday, rows.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)))} />
+                  <span aria-hidden="true">–</span>
+                  <input type="time" step={1800} aria-label={t("hoursTo", { day: dayName(weekday) })} value={row.end} className={input}
+                    onChange={(e) => setDay(weekday, rows.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)))} />
+                  <Button type="button" variant="ghost" size="icon" aria-label={t("hoursRemove")} onClick={() => setDay(weekday, rows.filter((_, j) => j !== i))}>
+                    <X aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <Button type="button" variant="ghost" size="sm" className="mt-1 text-primary" onClick={() => addRow(weekday)}>
+              <Plus aria-hidden="true" />{t("hoursAdd")}
+            </Button>
+          </fieldset>
+        ))}
+        {status && <p role="status" className={`text-sm ${status.ok ? "text-success" : "text-destructive"}`}>{status.text}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>{common("cancel")}</Button>
+          <Button type="button" disabled={saving} onClick={save}>{saving ? t("hoursSaving") : common("save")}</Button>
+        </div>
+      </div>
+    </FormDialog>
   );
 }
 

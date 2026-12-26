@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   ArrowLeft, Bookmark, BookmarkOff, ChevronRight, CircleUser, Ellipsis, Heart, House, Image as ImageIcon, MessageCircle,
-  MessageSquareExclamationPoint, MessagesCircle, Pencil, Phone, Search, Sparkle, Trash2, Users, type LucideIcon,
+  MessageSquareExclamationPoint, MessagesCircle, Pencil, Phone, Play, Search, X, Sparkle, Trash2, Users, type LucideIcon,
 } from "lucide-react";
 import {
   deleteCommunityPostAction, editCommunityPostAction, searchCommunityPeopleAction,
@@ -309,7 +309,7 @@ function PostList({ links, groupId, authorId, postId, query, header }: { links: 
               {postId && (
                 <section id="post-comments" aria-label={community("commentsTitle")} className="scroll-mt-32 border-t border-border px-4 pb-6 pt-4">
                   <h3 className="mb-3 text-base font-bold">{community("commentsTitle")}</h3>
-                  <CommentsPanel inline postId={post.id} locale={locale} onCommentAdded={() => update(post.id, (p) => ({ ...p, commentCount: p.commentCount + 1 }))} />
+                  <CommentsPanel inline postId={post.id} locale={locale} onCountChange={(n) => update(post.id, (p) => ({ ...p, commentCount: p.commentCount + n }))} />
                 </section>
               )}
             </li>
@@ -339,7 +339,7 @@ function PostList({ links, groupId, authorId, postId, query, header }: { links: 
           postId={commentsFor}
           locale={locale}
           onClose={() => setCommentsFor(null)}
-          onCommentAdded={() => update(commentsFor, (p) => ({ ...p, commentCount: p.commentCount + 1 }))}
+          onCountChange={(n) => update(commentsFor, (p) => ({ ...p, commentCount: p.commentCount + n }))}
         />
       )}
       <MoreSheet
@@ -398,6 +398,7 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
   const expert = author.isExpert && <span className="ml-1.5 rounded-full bg-success-soft px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold text-success">{community("expert")}</span>;
   const textButton = "max-w-full truncate rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
   const read = useReadAloud();
+  const [viewing, setViewing] = useState(false);
 
   return (
     <article aria-label={t("postBy", { name: author.fullName })} {...read(`post-${post.id}`)} className="bg-background pt-3">
@@ -446,7 +447,8 @@ function PostCard({ post, links, onLike, onComments, onMore }: { post: PostItem;
       </header>
 
       {post.body && <p className="mt-3 whitespace-pre-wrap px-4 text-[0.95rem] leading-6">{post.body}</p>}
-      {post.media.length > 0 && <MediaSlides media={post.media} />}
+      {post.media.length > 0 && <MediaSlides media={post.media} onOpen={() => setViewing(true)} />}
+      {viewing && <PostViewer post={post} onClose={() => setViewing(false)} />}
 
       {/* Zero counts are hidden; with no likes and no comments the whole row is. */}
       {(post.likeCount > 0 || post.commentCount > 0) && (
@@ -483,20 +485,33 @@ function ActionButton({ icon: Icon, label, pressed, onClick }: { icon: LucideIco
 }
 
 /** One photo or video, or a swipeable slideshow with one dot per item. */
-function MediaSlides({ media }: { media: PostItem["media"] }) {
+function MediaSlides({ media, onOpen }: { media: PostItem["media"]; onOpen?: () => void }) {
   const t = useTranslations("communityMobile");
   const community = useTranslations("community");
   const [index, setIndex] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   const many = media.length > 1;
-  const item = (m: PostItem["media"][number], i: number) =>
+  // In the feed a tap opens the post viewer (the video plays there); in the viewer the whole item shows.
+  const fit = onOpen ? (many ? "size-full object-cover" : "max-h-[32rem] object-cover") : (many ? "size-full object-contain" : "max-h-[75dvh] object-contain");
+  const view = (m: PostItem["media"][number], i: number) =>
     m.type === "video" ? (
-      <video src={m.url} controls playsInline preload="metadata" aria-label={community("videoAlt")} className={`w-full bg-black ${many ? "size-full object-contain" : "max-h-[32rem]"}`} />
+      <video src={m.url} controls={!onOpen} muted={Boolean(onOpen)} autoPlay={!onOpen && i === 0} playsInline preload="metadata" aria-label={community("videoAlt")} className={`w-full bg-black ${fit}`} />
     ) : (
-      // Served by our authenticated route, so next/image optimization does not apply.
+      // Served by our authenticated route, so next/image optimization does not apply. White shows through transparent parts.
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={m.url} alt={many ? t("mediaOf", { index: i + 1, count: media.length }) : community("imageAlt")} loading="lazy" className={`w-full bg-muted object-cover ${many ? "size-full" : "max-h-[32rem]"}`} />
+      <img src={m.url} alt={many ? t("mediaOf", { index: i + 1, count: media.length }) : community("imageAlt")} loading="lazy" className={`w-full bg-white ${fit}`} />
     );
+  const item = (m: PostItem["media"][number], i: number) =>
+    onOpen ? (
+      <button type="button" aria-label={t("openPost")} onClick={onOpen} className="relative block size-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        {view(m, i)}
+        {m.type === "video" && (
+          <span aria-hidden="true" className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white">
+            <Play className="size-7 fill-current" />
+          </span>
+        )}
+      </button>
+    ) : view(m, i);
 
   if (!many) return <div className="mt-3">{item(media[0], 0)}</div>;
   return (
@@ -524,6 +539,33 @@ function MediaSlides({ media }: { media: PostItem["media"] }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** A post opened from the feed: its photos or videos in full, then the author's name and the caption. */
+function PostViewer({ post, onClose }: { post: PostItem; onClose: () => void }) {
+  const t = useTranslations("communityMobile");
+  const common = useTranslations("farmer");
+  return (
+    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content className="fixed inset-0 z-50 overflow-y-auto bg-black text-white focus:outline-none">
+          <DialogPrimitive.Description className="sr-only">{t("postBy", { name: post.author.fullName })}</DialogPrimitive.Description>
+          <div className="sticky top-0 z-10 flex justify-end p-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+            <DialogPrimitive.Close aria-label={common("close")} className="grid size-11 place-items-center rounded-full bg-white/10 outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white">
+              <X aria-hidden="true" className="size-5" />
+            </DialogPrimitive.Close>
+          </div>
+          <div className="mx-auto w-full max-w-3xl pb-10">
+            <MediaSlides media={post.media} />
+            <div className="px-4 pt-4">
+              <DialogPrimitive.Title className="text-base font-bold">{post.author.fullName}</DialogPrimitive.Title>
+              {post.body && <p className="mt-1.5 whitespace-pre-wrap text-[0.95rem] leading-6 text-white/90">{post.body}</p>}
+            </div>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 

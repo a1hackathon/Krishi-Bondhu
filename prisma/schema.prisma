@@ -301,16 +301,22 @@ model CommunityPostLike {
 }
 
 model CommunityComment {
-  id        String   @id @default(uuid()) @db.Uuid
-  postId    String   @db.Uuid
-  authorId  String   @db.Uuid
-  body      String   @db.VarChar(300)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  id        String    @id @default(uuid()) @db.Uuid
+  postId    String    @db.Uuid
+  authorId  String    @db.Uuid
+  body      String    @db.VarChar(300)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  /// Set on a reply: the top-level comment it answers.
+  parentId  String?   @db.Uuid
+  editedAt  DateTime? @db.Timestamptz(6)
 
-  post   CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post    CommunityPost      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  CommunityComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies CommunityComment[] @relation("CommentReplies")
 
   @@index([postId, createdAt])
+  @@index([parentId])
   @@map("community_comments")
 }
 
