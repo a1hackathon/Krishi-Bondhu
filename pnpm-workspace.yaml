@@ -3,6 +3,7 @@ allowBuilds:
   unrs-resolver: false
   "@parcel/watcher": false
   "@swc/core": false
+  protobufjs: false
   esbuild: true
   prisma: true
   "@prisma/engines": true
